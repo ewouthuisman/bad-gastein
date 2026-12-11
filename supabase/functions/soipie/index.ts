@@ -4,6 +4,7 @@ import { complete, type ChatMessage } from '../_shared/llm.ts';
 import { buildContext } from '../_shared/context.ts';
 import { fetchWeather, weatherSummary } from '../_shared/weather.ts';
 import { viennaDate } from '../_shared/time.ts';
+import { offlineReply } from '../_shared/offline.ts';
 
 const PER_USER_PER_DAY = 25;
 const GROUP_PER_DAY = 150;
@@ -53,7 +54,7 @@ Deno.serve(async (req) => {
   ]);
   const context = await buildContext(db, now, { weather });
 
-  await db.from('chat_messages').insert({ user_id: userId, role: 'user', content: text });
+  const { data: asked } = await db.from('chat_messages').insert({ user_id: userId, role: 'user', content: text }).select('id').single();
   const messages: ChatMessage[] = [
     { role: 'system', content: `${SYSTEM}\n\nJe praat nu met ${me?.display_name ?? 'iemand uit de groep'}.\n\n${context}` },
     ...((history ?? []).reverse() as ChatMessage[]),
@@ -64,8 +65,11 @@ Deno.serve(async (req) => {
   try {
     reply = await complete(messages, { maxTokens: 600, log: { source: 'soipie', userId } });
   } catch (e) {
+    // Every model is out of quota or down: answer without AI instead of failing. Not stored, so it never ends up in the
+    // history we send to the model, and the question does not count against the daily limit.
     console.error('soipie llm failed', (e as Error).message);
-    return json({ error: 'Soipie is even van de kaart (AI niet bereikbaar). Probeer het zo nog eens.' }, 503);
+    if (asked) await db.from('chat_messages').delete().eq('id', asked.id);
+    return json({ reply: offlineReply(text, weather), offline: true, quota: quota() });
   }
   await db.from('chat_messages').insert({ user_id: userId, role: 'assistant', content: reply });
   return json({ reply, quota: quota(1) });

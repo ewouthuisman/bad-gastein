@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
         },
         { role: 'user', content: `Groep: ${snap.group}% (${snap.mode.label}).\nPer persoon:\n${facts}` },
       ],
-      { maxTokens: 700, log: { source: 'soipen-comment' } },
+      { maxTokens: 700, log: { source: 'soipen-comment' }, prefer: 'cheap' },
     );
     const match = text.match(/\{[\s\S]*\}/);
     lines = match ? JSON.parse(match[0]) : null;
