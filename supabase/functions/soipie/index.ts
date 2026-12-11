@@ -19,9 +19,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   const userId = await callerId(req);
   if (!userId) return json({ error: 'unauthorized' }, 401);
-  const { message } = (await req.json()) as { message?: string };
-  const text = message?.trim().slice(0, 1000);
-  if (!text) return json({ error: 'empty message' }, 400);
+  const { message, action } = (await req.json()) as { message?: string; action?: string };
 
   const db = adminClient();
   const now = new Date();
@@ -32,9 +30,21 @@ Deno.serve(async (req) => {
     .eq('role', 'user')
     .gte('created_at', new Date(now.getTime() - 26 * 3_600_000).toISOString());
   const todays = (recent ?? []).filter((m) => viennaDate(new Date(m.created_at)) === today);
-  if (todays.length >= GROUP_PER_DAY || todays.filter((m) => m.user_id === userId).length >= PER_USER_PER_DAY) {
-    return json({ error: LIMIT_MESSAGE }, 429);
-  }
+  const quota = (extra = 0) => {
+    const mine = todays.filter((m) => m.user_id === userId).length + extra;
+    const group = todays.length + extra;
+    return {
+      mine: { used: mine, limit: PER_USER_PER_DAY, left: Math.max(0, PER_USER_PER_DAY - mine) },
+      group: { used: group, limit: GROUP_PER_DAY, left: Math.max(0, GROUP_PER_DAY - group) },
+    };
+  };
+  // Status check for the UI: how many messages are left today. No LLM call.
+  if (action === 'status') return json({ quota: quota() });
+
+  const text = message?.trim().slice(0, 1000);
+  if (!text) return json({ error: 'empty message' }, 400);
+  const q = quota();
+  if (q.mine.left <= 0 || q.group.left <= 0) return json({ error: LIMIT_MESSAGE, quota: q }, 429);
 
   const [{ data: history }, { data: me }, weather] = await Promise.all([
     db.from('chat_messages').select('role, content').eq('user_id', userId).order('created_at', { ascending: false }).limit(10),
@@ -52,11 +62,11 @@ Deno.serve(async (req) => {
 
   let reply: string;
   try {
-    reply = await complete(messages, { maxTokens: 600 });
+    reply = await complete(messages, { maxTokens: 600, log: { source: 'soipie', userId } });
   } catch (e) {
     console.error('soipie llm failed', (e as Error).message);
     return json({ error: 'Soipie is even van de kaart (AI niet bereikbaar). Probeer het zo nog eens.' }, 503);
   }
   await db.from('chat_messages').insert({ user_id: userId, role: 'assistant', content: reply });
-  return json({ reply });
+  return json({ reply, quota: quota(1) });
 });

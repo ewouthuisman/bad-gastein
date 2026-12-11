@@ -26,3 +26,7 @@
 - Soipie-chat: foutmelding "Soipie is even van de kaart (AI niet bereikbaar)" (HTTP 503).
 - Soipen-commentaar: valt terug op vaste zinnen uit `fallbackLines.ts`.
 - Tweede provider: OpenRouter, maar alleen als `OPENROUTER_API_KEY` als secret staat. Op 2026-10-20 stond die niet.
+
+## Hoeveel berichten zijn er nog? En de log
+- Elke gebruiker ziet onder de chat hoeveel berichten er vandaag nog over zijn (per persoon en voor de groep). De functie `soipie` geeft dit terug met `{ action: 'status' }`, zonder AI-aanroep. De dag loopt op Weense tijd.
+- Admins zien in Beheer onder "Soipie-log" het groepsverbruik en de laatste 100 AI-pogingen uit tabel `llm_log` (model, status, snelheid, `MAX_TOKENS` = afgekapt, fout). Alleen admins kunnen die tabel lezen (RLS).
