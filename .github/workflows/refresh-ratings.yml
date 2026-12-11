@@ -1,0 +1,71 @@
+name: Refresh Google ratings
+
+# Google only allows caching Places data for 30 days, so refresh every 21 days.
+# Runs daily and only does work when the oldest entry in place-ratings.json is 21+ days old.
+# Needs the repo secret GOOGLE_PLACES_API_KEY (Places API (New) enabled).
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Refresh even if the data is younger than 21 days'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: refresh-ratings
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Is a refresh due?
+        id: due
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ "$(date -u +%Y%m%d)" -gt 20270310 ]; then
+            echo "Trip is over, nothing to do."; echo "due=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          age_days=$(node -e '
+            const fs = require("fs");
+            const f = "public/data/place-ratings.json";
+            if (!fs.existsSync(f)) { console.log(9999); process.exit(0); }
+            const times = Object.values(JSON.parse(fs.readFileSync(f, "utf8"))).map((e) => Date.parse(e.fetchedAt)).filter(Number.isFinite);
+            console.log(times.length ? Math.floor((Date.now() - Math.min(...times)) / 86400000) : 9999);
+          ')
+          echo "Oldest rating is $age_days days old"
+          if [ "$age_days" -ge 21 ] || [ "$FORCE" = "true" ]; then echo "due=true" >> "$GITHUB_OUTPUT"; else echo "due=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Refresh ratings
+        if: steps.due.outputs.due == 'true'
+        env:
+          GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
+        run: |
+          npm ci
+          npx tsx scripts/fetch-google-places.ts --refresh
+      - name: Commit and deploy
+        if: steps.due.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- public/data/place-ratings.json; then echo "No changes"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/place-ratings.json
+          git commit -m "data: refresh Google Places ratings"
+          git push origin HEAD:main
+          # Pushes made with GITHUB_TOKEN do not trigger other workflows, so start the deploy explicitly.
+          gh workflow run deploy.yml --ref main

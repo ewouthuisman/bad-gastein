@@ -27,9 +27,9 @@ iemand de app even te openen.
 - **Pistenetwerk corrigeren:** rondje rechtsboven → *Beheer* → zoek een piste op nummer of naam en
   blokkeer hem, verander de kleur of zet er een notitie bij. Ontbrekende stukjes lopen/schaatsen voeg je
   toe met *Verbinding toevoegen*. Zie [docs/route-check.md](docs/route-check.md) voor routes die nu niet lukken.
-- **Pistekaart:** plak in *Beheer* de PDF-link van de officiële winterkaart zodra Skigastein die publiceert.
+- **Pistekaart:** plak in *Beheer* (rondje rechtsboven → Beheer → veld *Link naar officiële pistekaart (PDF)*) de PDF-link van de officiële winterkaart zodra Skigastein die publiceert (downloads: skigastein.com/en/press-portal/downloads). Het wordt een knop in de Berg-tab onder *Pistekaarten*. Geen codewijziging nodig.
 - **Google-scores en recensies:** `GOOGLE_PLACES_API_KEY=… npx tsx scripts/fetch-google-places.ts` (Places API (New)) schrijft
-  `public/data/place-ratings.json`; commit die. Google staat caching maar 30 dagen toe, draai het dus kort voor vertrek (`--refresh` ververst alles).
+  `public/data/place-ratings.json`; commit die. Google staat caching maar 30 dagen toe. De workflow `Refresh Google ratings` ververst alles automatisch elke 21 dagen (dagelijkse check, tot 10 mrt 2027); zet daarvoor het repo-secret `GOOGLE_PLACES_API_KEY` (Settings → Secrets → Actions). Handmatig starten kan via Actions → *Run workflow* (met *force*).
 - **Admin maken:** in de Supabase SQL-editor: `update profiles set role = 'admin' where display_name = 'Naam';`
 
 ## Ontwikkelen
@@ -50,7 +50,7 @@ npm run dev
 - Tests: `npx vitest run` (app) en `npx supabase test db` (database/RLS).
 - Pistenetwerk opnieuw bouwen: `npx tsx scripts/fetch-osm.ts` (alleen als je verse OSM-data wilt),
   `npx tsx scripts/build-ski-graph.ts`, daarna `npx tsx scripts/check-routes.ts`.
-- Busdienstregeling vervangen: zet het PDF in `data/` en draai `npx tsx scripts/build-bus.ts <pdf>` (vereist `pdftotext`).
+- Busdienstregeling vervangen: zet het PDF in `data/` (bijv. `data/linie-550-winter-2026-27.pdf`), draai `npx tsx scripts/build-bus.ts data/<bestand>.pdf` (vereist `pdftotext`, pakket `poppler-utils`) en commit het resultaat `public/data/bus.json`. Het wordt automatisch gedeployed.
   Nu staat er Postbus lijn 550/553, zomer 2026 (geen skibus). De haltecoördinaten komen uit `scripts/build-bus.ts`:
   haltes bij een liftstation nemen die positie over, de rest is bij benadering ertussen geplaatst. Controleer ze.
 
