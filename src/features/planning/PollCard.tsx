@@ -4,6 +4,7 @@ import type { AppPlace } from '../map/places';
 import type { PlaceKind } from '../nav/types';
 import { AREA_LABEL, type AreaKey } from '../nav/areas';
 import { safeUrl } from '../../lib/safeUrl';
+import { formatRating, formatWalk, groupByCuisine } from './placeList';
 
 export type PollKind = 'lunch_place' | 'apres_place' | 'dinner_place' | 'ski_area' | 'ski_time' | 'lunch_time' | 'apres_or_spa';
 
@@ -84,8 +85,8 @@ export function PollCard(props: PollCardProps) {
         .filter((p) => poll.kind !== 'lunch_place' || (!!area && p.area === area))
         .filter((p) => !options.some((o) => o.label === p.name))
         .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
-        .slice(0, 40)
     : [];
+  const groups = picking && placeKind ? groupByCuisine(candidates, places.find((p) => p.kind === 'house')) : [];
   const placeOf = (o: PollOption) => places.find((p) => p.dbId === o.place_id || p.id === o.place_id);
 
   if (decided && !embedded) {
@@ -165,12 +166,22 @@ export function PollCard(props: PollCardProps) {
           <div className="card" role="dialog" aria-label="Plek voorstellen">
             <h2>Plek voorstellen</h2>
             <input className="search" placeholder="Zoeken…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Zoeken" />
-            <div className="pick-list">
-              {candidates.map((p) => (
-                <button key={p.id} type="button" className="btn small" onClick={() => { props.onPropose({ place: p }); setPicking(false); }}>
-                  {p.name}
-                </button>
+            {groups.length > 0 && <div className="place-head muted" aria-hidden="true"><span /><span>Google</span><span>Lopen vanaf huis</span></div>}
+            <div className="place-list">
+              {groups.map((g) => (
+                <section key={g.cuisine} aria-label={g.cuisine}>
+                  <h3>{g.cuisine}</h3>
+                  {g.places.map(({ place: p, walk }) => (
+                    <button key={p.id} type="button" className="place-row" aria-label={p.name}
+                      onClick={() => { props.onPropose({ place: p }); setPicking(false); }}>
+                      <span className="name">{p.name}</span>
+                      <span className="rating">{formatRating(p)}</span>
+                      <span className="walk">{walk ? formatWalk(walk) : '–'}</span>
+                    </button>
+                  ))}
+                </section>
               ))}
+              {!groups.length && <p className="muted">Geen plekken gevonden.</p>}
             </div>
             <label className="field">Nieuwe plek<input value={newName} onChange={(e) => setNewName(e.target.value)} /></label>
             <label className="field">Link (optioneel)<input value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" /></label>

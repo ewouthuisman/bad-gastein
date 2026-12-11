@@ -73,6 +73,7 @@
    "253396469"
   ],
   "osmId": "node/1846515591",
+  "cuisine": "spanish",
   "area": "gibfelbahn"
  },
  {
@@ -106,6 +107,7 @@
   ],
   "osmId": "node/2073355200",
   "website": "https://bergstadl-badgastein.at/",
+  "cuisine": "regional",
   "area": "stubnerkogel"
  },
  {
@@ -116,7 +118,8 @@
   "lng": 13.1328399,
   "nodeId": null,
   "nodeIds": [],
-  "osmId": "node/2078675155"
+  "osmId": "node/2078675155",
+  "cuisine": "italian"
  },
  {
   "id": "osm:node/2078697750",
@@ -189,7 +192,8 @@
   "nodeId": null,
   "nodeIds": [],
   "osmId": "node/3287306520",
-  "website": "http://www.evas-fischerstueberl.at/"
+  "website": "http://www.evas-fischerstueberl.at/",
+  "cuisine": "fish"
  },
  {
   "id": "osm:node/3693783125",
@@ -270,6 +274,7 @@
    "9721127572"
   ],
   "osmId": "node/5199731689",
+  "cuisine": "regional",
   "area": "stubnerkogel"
  },
  {
@@ -298,7 +303,8 @@
   "nodeId": null,
   "nodeIds": [],
   "osmId": "node/5646355406",
-  "website": "https://www.hapimag.com/de/wo/oesterreich/bad-gastein-salzburger-land/angebote/gastronomie.html"
+  "website": "https://www.hapimag.com/de/wo/oesterreich/bad-gastein-salzburger-land/angebote/gastronomie.html",
+  "cuisine": "regional"
  },
  {
   "id": "osm:node/5650462056",
@@ -319,6 +325,7 @@
   ],
   "osmId": "node/5650462056",
   "website": "https://www.jungerstube.com/",
+  "cuisine": "regional",
   "area": "stubnerkogel"
  },
  {
@@ -447,6 +454,7 @@
    "253392139"
   ],
   "osmId": "node/6110706514",
+  "cuisine": "regional",
   "area": "gibfelbahn"
  },
  {
@@ -457,7 +465,8 @@
   "lng": 13.1337778,
   "nodeId": null,
   "nodeIds": [],
-  "osmId": "node/6140833204"
+  "osmId": "node/6140833204",
+  "cuisine": "pizza"
  },
  {
   "id": "osm:node/6183343502",
@@ -489,6 +498,7 @@
   "nodeIds": [],
   "osmId": "node/6185501613",
   "website": "https://www.wigrae.at/",
+  "cuisine": "regional",
   "area": "graukogel"
  },
  {
@@ -499,7 +509,8 @@
   "lng": 13.1326814,
   "nodeId": null,
   "nodeIds": [],
-  "osmId": "node/6185821773"
+  "osmId": "node/6185821773",
+  "cuisine": "regional"
  },
  {
   "id": "osm:node/6186091163",
@@ -550,7 +561,8 @@
   "lng": 13.1327626,
   "nodeId": null,
   "nodeIds": [],
-  "osmId": "node/6186274020"
+  "osmId": "node/6186274020",
+  "cuisine": "kebab"
  },
  {
   "id": "osm:node/6186274021",
@@ -587,6 +599,7 @@
   ],
   "osmId": "node/6186274023",
   "website": "https://www.facebook.com/theblondebeans/",
+  "cuisine": "coffee_shop",
   "area": "stubnerkogel"
  },
  {
@@ -681,7 +694,8 @@
   "nodeId": null,
   "nodeIds": [],
   "osmId": "node/6779341100",
-  "website": "https://www.gasteiner-wirtshaus.at/"
+  "website": "https://www.gasteiner-wirtshaus.at/",
+  "cuisine": "regional"
  },
  {
   "id": "osm:node/6788797963",
@@ -727,6 +741,7 @@
   ],
   "osmId": "node/9705895146",
   "website": "https://www.gasteinertal.com/jungeralm/",
+  "cuisine": "regional",
   "area": "stubnerkogel"
  },
  {
@@ -738,7 +753,8 @@
   "nodeId": null,
   "nodeIds": [],
   "osmId": "node/11232452209",
-  "website": "https://www.good-gastein-pizza.com/"
+  "website": "https://www.good-gastein-pizza.com/",
+  "cuisine": "italian"
  },
  {
   "id": "osm:node/11247683687",
@@ -788,7 +804,8 @@
   "lng": 13.1343996,
   "nodeId": null,
   "nodeIds": [],
-  "osmId": "node/12031693860"
+  "osmId": "node/12031693860",
+  "cuisine": "pizza"
  },
  {
   "id": "osm:node/12144378199",
@@ -851,6 +868,7 @@
   ],
   "osmId": "node/13674656986",
   "website": "https://www.infernogrossarl.com/de",
+  "cuisine": "italian",
   "area": "gibfelbahn"
  },
  {
@@ -865,6 +883,7 @@
   ],
   "osmId": "way/30514349",
   "website": "https://www.gasteinalm.at/",
+  "cuisine": "burger;pizza;regional",
   "area": "stubnerkogel"
  },
  {
@@ -885,6 +904,7 @@
    "4411337690"
   ],
   "osmId": "way/34609773",
+  "cuisine": "regional",
   "area": "graukogel"
  },
  {
@@ -922,6 +942,7 @@
   ],
   "osmId": "way/82169182",
   "website": "https://www.hamburger-skihuette.at/",
+  "cuisine": "alpine_hut",
   "area": "stubnerkogel"
  },
  {
@@ -939,6 +960,7 @@
   ],
   "osmId": "way/82169191",
   "website": "http://www.weitmoserschloss.at/de/schlossalm.html",
+  "cuisine": "regional",
   "area": "stubnerkogel"
  },
  {
@@ -952,6 +974,7 @@
    "9721456421"
   ],
   "osmId": "way/82169298",
+  "cuisine": "alpine_hut",
   "area": "stubnerkogel"
  },
  {
@@ -986,6 +1009,7 @@
   ],
   "osmId": "way/82169419",
   "website": "https://www.baersteinalm.at/",
+  "cuisine": "regional",
   "area": "stubnerkogel"
  },
  {
@@ -1023,6 +1047,7 @@
    "1879655841"
   ],
   "osmId": "way/88124316",
+  "cuisine": "international",
   "area": "goldbergbahn"
  },
  {
@@ -1043,6 +1068,7 @@
    "253395924"
   ],
   "osmId": "way/98497719",
+  "cuisine": "regional",
   "area": "gibfelbahn"
  },
  {
@@ -1058,6 +1084,7 @@
   ],
   "osmId": "way/101525391",
   "website": "https://www.angertal.at/de/hirschenhuette/",
+  "cuisine": "regional",
   "area": "stubnerkogel"
  },
  {
@@ -1074,6 +1101,7 @@
   ],
   "osmId": "way/101525468",
   "website": "https://www.angertal.at/de/waldgasthof/index.htm",
+  "cuisine": "regional",
   "area": "stubnerkogel"
  },
  {
@@ -1105,6 +1133,7 @@
    "9721127832"
   ],
   "osmId": "way/132522841",
+  "cuisine": "alpine_hut",
   "area": "stubnerkogel"
  },
  {
@@ -1141,6 +1170,7 @@
   ],
   "osmId": "way/143828134",
   "website": "http://www.bellevue-alm.com/",
+  "cuisine": "regional",
   "area": "stubnerkogel"
  },
  {
@@ -1176,6 +1206,7 @@
    "863257212"
   ],
   "osmId": "way/178987912",
+  "cuisine": "regional",
   "area": "gibfelbahn"
  },
  {
@@ -1216,6 +1247,7 @@
    "863257356"
   ],
   "osmId": "way/178987941",
+  "cuisine": "regional",
   "area": "gibfelbahn"
  },
  {
@@ -1236,6 +1268,7 @@
    "253395041"
   ],
   "osmId": "way/178987946",
+  "cuisine": "regional",
   "area": "gibfelbahn"
  },
  {
@@ -1254,6 +1287,7 @@
    "9680884007"
   ],
   "osmId": "way/178996826",
+  "cuisine": "regional",
   "area": "gibfelbahn"
  },
  {
@@ -1323,6 +1357,7 @@
   ],
   "osmId": "way/207704212",
   "website": "https://www.wengeralm.at/de/bergrestaurant-gastein.html",
+  "cuisine": "alpine_hut",
   "area": "gibfelbahn"
  },
  {
@@ -1339,6 +1374,7 @@
   ],
   "osmId": "way/209749219",
   "website": "https://huetten.wanderdoerfer.at/huette/kressebenalm/",
+  "cuisine": "regional",
   "area": "stubnerkogel"
  },
  {
@@ -1350,7 +1386,8 @@
   "nodeId": null,
   "nodeIds": [],
   "osmId": "way/216710896",
-  "website": "https://www.bäckerwirtsgut.com/"
+  "website": "https://www.bäckerwirtsgut.com/",
+  "cuisine": "regional"
  },
  {
   "id": "osm:way/231499535",
@@ -1369,6 +1406,7 @@
   ],
   "osmId": "way/231499535",
   "website": "https://www.stubneralm.at/",
+  "cuisine": "alpine_hut",
   "area": "stubnerkogel"
  },
  {
@@ -1418,6 +1456,7 @@
    "9677420999"
   ],
   "osmId": "way/235508790",
+  "cuisine": "alpine_hut",
   "area": "gibfelbahn"
  },
  {
@@ -1432,6 +1471,7 @@
    "9677420929"
   ],
   "osmId": "way/235508794",
+  "cuisine": "regional",
   "area": "gibfelbahn"
  },
  {
@@ -1452,6 +1492,7 @@
   ],
   "osmId": "way/235508796",
   "website": "https://www.gasteinertal.com/reiterhuette/",
+  "cuisine": "alpine_hut",
   "area": "gibfelbahn"
  },
  {
@@ -1462,7 +1503,8 @@
   "lng": 13.1397819,
   "nodeId": null,
   "nodeIds": [],
-  "osmId": "way/238063649"
+  "osmId": "way/238063649",
+  "cuisine": "cake;ice_cream"
  },
  {
   "id": "osm:way/256722336",
@@ -1477,6 +1519,7 @@
   ],
   "osmId": "way/256722336",
   "website": "https://www.schuetzenhof.at/",
+  "cuisine": "regional",
   "area": "gibfelbahn"
  },
  {
@@ -1511,6 +1554,7 @@
    "5832937587"
   ],
   "osmId": "way/361066585",
+  "cuisine": "sandwich",
   "area": "gibfelbahn"
  },
  {
@@ -1565,7 +1609,8 @@
   "nodeId": null,
   "nodeIds": [],
   "osmId": "way/591630211",
-  "website": "https://www.hapimag.com/de/wo/oesterreich/bad-gastein-salzburger-land/angebote/gastronomie.html"
+  "website": "https://www.hapimag.com/de/wo/oesterreich/bad-gastein-salzburger-land/angebote/gastronomie.html",
+  "cuisine": "regional"
  },
  {
   "id": "osm:way/655427106",
@@ -1609,6 +1654,7 @@
   ],
   "osmId": "way/1460786610",
   "website": "https://hirschundmaus.at/",
+  "cuisine": "regional",
   "area": "stubnerkogel"
  }
 ]
