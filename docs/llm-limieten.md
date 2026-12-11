@@ -12,15 +12,15 @@
 | Soipie-berichten voor de hele groep per dag | 150 | `soipie/index.ts` (`GROUP_PER_DAY`) |
 | Lengte van een bericht | 1000 tekens | `soipie/index.ts` |
 | Chatgeschiedenis meegestuurd | laatste 10 berichten | `soipie/index.ts` |
-| Max. uitvoer Soipie-antwoord | 500 tokens | `soipie/index.ts` |
+| Max. uitvoer Soipie-antwoord | 600 tokens (thinking uit, geen afkapping meer midden in een zin) | `soipie/index.ts` |
 | Max. uitvoer Soipen-commentaar | 700 tokens | `soipen-comment/index.ts` |
 | Soipen-commentaar via cron | elke 30 min, niet tussen 02:00 en 10:00 (Wenen) | migratie `soipen_job` en `soipen-comment/index.ts` |
 | Soipen-commentaar minimaal tussen twee runs | 10 min (ook bij aanroep vanuit de app) | `soipen-comment/index.ts` (`MIN_INTERVAL_MS`) |
-| Max. aantal Gemini-modellen per aanroep | 6 | `_shared/llm.ts` |
+| Max. aantal Gemini-modellen per aanroep | 4 (12 s timeout per model) | `_shared/llm.ts` |
 
 ## Belasting op de quota
 - Cron: ongeveer 32 aanroepen per dag (16 uur actief, 2 per uur), plus aanroepen vanuit de app.
-- Chat: maximaal 150 aanroepen per dag. Elk daarvan kan tot 6 Gemini-pogingen kosten als de modellen vol zitten.
+- Chat: maximaal 150 aanroepen per dag. Elk daarvan kan tot 4 Gemini-pogingen kosten als de modellen vol zitten.
 
 ## Als alles op is
 - Soipie-chat: foutmelding "Soipie is even van de kaart (AI niet bereikbaar)" (HTTP 503).

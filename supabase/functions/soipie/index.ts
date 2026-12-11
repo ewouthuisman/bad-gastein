@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
 
   let reply: string;
   try {
-    reply = await complete(messages, { maxTokens: 500 });
+    reply = await complete(messages, { maxTokens: 600 });
   } catch (e) {
     console.error('soipie llm failed', (e as Error).message);
     return json({ error: 'Soipie is even van de kaart (AI niet bereikbaar). Probeer het zo nog eens.' }, 503);
