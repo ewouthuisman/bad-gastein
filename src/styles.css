@@ -145,6 +145,7 @@ a { color: var(--accent); }
 .option { position: relative; }
 .remove-option { position: absolute; right: -6px; top: -6px; width: 24px; height: 24px; border-radius: 12px; border: 0; background: var(--surface); color: var(--muted); cursor: pointer; font-size: 12px; }
 .weather-toggle { appearance: none; background: none; border: 0; padding: 4px 0; min-height: 32px; color: var(--accent); font: inherit; text-align: left; cursor: pointer; }
+.weather-more { display: block; width: 100%; margin-top: 8px; padding: 10px 0; appearance: none; background: none; border: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-align: center; }
 .weather-detail td { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
 .weather-detail-title { text-transform: capitalize; font-weight: 600; margin-bottom: 8px; }
 .weather-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -159,3 +160,9 @@ a { color: var(--accent); }
 
 .google-info p { margin: 6px 0; }
 .google-info ul { margin: 4px 0; padding-left: 18px; }
+
+/* Navigation: Van/Naar as a broad choice with the exact spot beneath it. */
+.nav-endpoint { margin-bottom: 4px; }
+.nav-endpoint .field { margin-bottom: 6px; }
+.nav-spot { width: 100%; margin: 0 0 12px; background: var(--surface-2); color: var(--text);
+  border: 1px solid #ffffff22; border-radius: 10px; padding: 10px 12px; font: inherit; }

@@ -8,6 +8,8 @@ import { useMyLocation } from '../features/location/LocationProvider';
 import { NavPanel } from '../features/nav/NavPanel';
 import { useNavData } from '../features/nav/useNavData';
 import { loadBus } from '../lib/busData';
+import { loadWalkGraph } from '../lib/walkData';
+import { StreetRouter } from '../features/nav/streets';
 import type { BusData } from '../features/nav/bus';
 import { LiftStatus } from '../features/berg/LiftStatus';
 import { WeatherCard } from '../features/berg/WeatherCard';
@@ -27,6 +29,7 @@ export function BergTab() {
   const people = usePeople();
   const { graph, notes, status } = useNavData();
   const [bus, setBus] = useState<BusData | null>(null);
+  const [streets, setStreets] = useState<StreetRouter | null>(null);
   const [route, setRoute] = useState<GEdge[]>([]);
   const [now, setNow] = useState(() => new Date());
   const [difficulty, setDifficulty] = useState<Profile['max_difficulty']>(profile?.max_difficulty ?? 'intermediate');
@@ -36,6 +39,7 @@ export function BergTab() {
   }, [profile]);
   useEffect(() => {
     void loadBus().then(setBus);
+    void loadWalkGraph().then((w) => setStreets(w ? new StreetRouter(w) : null));
   }, []);
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000);
@@ -74,6 +78,7 @@ export function BergTab() {
           initialTo={to}
           initialArea={todayArea}
           bus={bus}
+          streets={streets}
           now={now}
           statusNote={stale ? 'Liftstatus is verouderd; de route houdt geen rekening met dichte liften.' : undefined}
         />

@@ -26,8 +26,9 @@ export interface ParsedPage {
 }
 
 const TIME = /^[ht]?(\d{1,2})\.(\d{2})$/;
-const LABEL_MAX_X = 200;
 const ROW_TOLERANCE = 2;
+/** Footnote and legend lines under the table: the stop list ends there. */
+const FOOTER = /^(Österr\.|Linker Balken|Am \d|Ferien|Salzburger|Schallmooser)|^(\d\d|S|F|SA|SoF|h|t)\s+nur\b/;
 
 export function parseWords(html: string): Word[][] {
   const pages: Word[][] = [];
@@ -63,28 +64,32 @@ export function parsePage(words: Word[]): ParsedPage | null {
   const rows = rowsOf(words);
   const linie = rows.findIndex((r) => r.some((w) => w.text === 'Linie'));
   if (linie < 0) return null;
-  const weekend = rows.some((r) => r.some((w) => /^Samstag/.test(w.text)));
-  const cols = rows[linie].filter((w) => /^55\d$/.test(w.text) && w.x0 > LABEL_MAX_X).map((w) => ({ x: centre(w), line: w.text, codes: [] as string[] }));
+  // The day type is the heading above the table ("Montag bis Freitag" or "Samstag,Sonn-/Feiertag"); the
+  // footer also says "Samstag-Fahrplan", so only look above the Linie row.
+  const weekend = rows.slice(0, linie + 1).some((r) => r.some((w) => /^Samstag,/.test(w.text)));
+  // The label column ends where the word "Linie" ends; layouts differ between PDFs.
+  const labelMax = rows[linie].find((w) => w.text === 'Linie')!.x1 + 3;
+  const cols = rows[linie].filter((w) => /^55\d$/.test(w.text) && w.x0 > labelMax).map((w) => ({ x: centre(w), line: w.text, codes: [] as string[] }));
 
   // The restriction row sits between the header and the stop rows.
   const stopStart = rows.findIndex((r, i) => i > linie && r.some((w) => w.text === 'Hinweise'));
   for (let i = linie + 1; i < stopStart; i++) {
-    for (const w of rows[i]) if (w.x0 > LABEL_MAX_X && /^(S|F|SA|SoF|\d\d)$/.test(w.text)) cols[nearest(cols, w)].codes.push(w.text);
+    for (const w of rows[i]) if (w.x0 > labelMax && /^(S|F|SA|SoF|\d\d)$/.test(w.text)) cols[nearest(cols, w)].codes.push(w.text);
   }
 
   const trips: ParsedTrip[] = cols.map((c) => ({ line: c.line, codes: c.codes, times: new Map(), arrivals: new Map() }));
   const stops: string[] = [];
   for (const row of rows.slice(stopStart + 1)) {
     // 'h' and 't' are footnote marks printed before a time, not part of the stop name.
-    const label = row.filter((w) => w.x0 <= LABEL_MAX_X + 30 && !TIME.test(w.text) && !/^[ht]$/.test(w.text));
+    const label = row.filter((w) => w.x0 < labelMax && !TIME.test(w.text) && !/^[ht]$/.test(w.text));
     const joined = label.map((w) => w.text).join(' ');
     const text = joined.replace(/\s+(an|ab)$/, '');
     const role = /\s(an|ab)$/.exec(joined)?.[1];
-    if (/^Österr\./.test(text)) break;
-    if (!text || /^555\b/.test(text)) continue;
+    if (FOOTER.test(text)) break;
+    if (!text || /^555\b/.test(text) || text === 'Verkehrsbeschränkung') continue;
     if (stops[stops.length - 1] !== text) stops.push(text);
     for (const w of row) {
-      if (w.x0 <= LABEL_MAX_X + 30 || !TIME.test(w.text)) continue;
+      if (w.x0 <= labelMax || !TIME.test(w.text)) continue;
       const trip = trips[nearest(cols, w)];
       // Keep the departure when a stop is listed twice (an, then ab).
       if (role === 'an') trip.arrivals.set(text, minutes(w.text));

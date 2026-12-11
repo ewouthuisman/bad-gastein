@@ -1,5 +1,5 @@
 // Builds public/data/bus.json from the Postbus line 550/553 timetable PDF (needs `pdftotext`, from poppler).
-// Usage: tsx scripts/build-bus.ts [pdf]   (defaults to data/linie-550-sommer-2026.pdf)
+// Usage: tsx scripts/build-bus.ts [pdf]   (defaults to data/linie-550-winter-2026-27.pdf)
 //
 // The PDF has no coordinates. Stops that sit at a lift station take that station's position from the ski
 // graph; every other stop is placed between the nearest anchors, in proportion to the bus time along the
@@ -8,9 +8,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parsePage, parseWords, type ParsedTrip } from './lib/parse-timetable';
 import type { SkiGraph } from '../src/features/nav/types';
-import type { BusData, BusDirection, BusStop, BusTrip } from '../src/features/nav/bus';
+import type { BusCalendar, BusData, BusDirection, BusStop, BusTrip } from '../src/features/nav/bus';
 
-const pdf = process.argv[2] ?? 'data/linie-550-sommer-2026.pdf';
+const pdf = process.argv[2] ?? 'data/linie-550-winter-2026-27.pdf';
 const graph = JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')) as SkiGraph;
 const liftNode = (label: string) => {
   const n = graph.nodes.find((x) => x.label === label);
@@ -21,7 +21,8 @@ const liftNode = (label: string) => {
 // North-to-south along the valley. The first stop is where this network starts; earlier ones are dropped.
 const ANCHORS: Record<string, { lat: number; lng: number }> = {
   'Dorfgastein Gipfelbahn Fulseck Talstation': liftNode('Gipfelexpress Fulseck (dal)'),
-  'Bad Hofgastein Busterminal/Schlossalmbahn': liftNode('Schlossalmbahn I (dal)'),
+  // The winter timetable calls it plain "Busterminal"; it sits beside the Schlossalmbahn valley station.
+  'Bad Hofgastein Busterminal': liftNode('Schlossalmbahn I (dal)'),
   'Bad Gastein Bahnhof': { lat: 47.11625, lng: 13.13365 },
   'Böckstein Ortsmitte': { lat: 47.088, lng: 13.096 },
   'Sportgastein Goldbergbahn': liftNode('Goldbergbahn I (dal)'),
@@ -30,7 +31,7 @@ const ANCHORS: Record<string, { lat: number; lng: number }> = {
 const html = execFileSync('pdftotext', ['-bbox', pdf, '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const pages = parseWords(html).map(parsePage).filter((p) => p !== null);
 
-const isUp = (stops: string[]) => stops.indexOf('Bad Hofgastein Busterminal/Schlossalmbahn') < stops.indexOf('Bad Gastein Bahnhof');
+const isUp = (stops: string[]) => stops.findIndex((s) => s.startsWith('Bad Hofgastein Busterminal')) < stops.indexOf('Bad Gastein Bahnhof');
 
 /**
  * Merge the stop lists of several pages (each a subsequence of the full route) into one order. The base is
@@ -49,16 +50,36 @@ function mergeOrder(lists: string[][]): string[] {
   return out;
 }
 
-// Footnotes: 05 only until 11.10.2026, 07 only until 20.09.2026, SA only Saturday, SoF only Sunday and holidays.
-const UNTIL: Record<string, string> = { '05': '2026-10-11', '07': '2026-09-20' };
+// Footnotes of the winter timetable 2026/27 (valid 13.12.2026 to 11.12.2027). Update these with a new PDF.
+const PERIODS: Record<string, [string, string][]> = {
+  '22': [['2026-12-19', '2027-02-26']],
+  '50': [['2027-05-15', '2027-09-19']],
+  '51': [['2026-12-13', '2027-05-14'], ['2027-09-20', '2027-12-11']],
+};
 const DAYS: Record<string, 'sa' | 'su'> = { SA: 'sa', SoF: 'su' };
+// "S nur Montag bis Freitag, wenn Schultag in Salzburg", "F ... wenn schulfreier Werktag".
+const SCHOOL: Record<string, 'S' | 'F'> = { S: 'S', F: 'F' };
+const calendar: BusCalendar = {
+  // Austrian public holidays in the validity period (Easter 2027 is 28 March).
+  holidays: ['2026-12-25', '2026-12-26', '2027-01-01', '2027-01-06', '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-17', '2027-05-27', '2027-08-15', '2027-10-26', '2027-11-01', '2027-12-08'],
+  // "Am 24.12. und 31.12. (sofern nicht Sonntag) gilt der Samstag-Fahrplan"
+  saturdays: ['2026-12-24', '2026-12-31'],
+  // "Ferien im Bundesland Salzburg" from the footer.
+  schoolBreaks: [
+    ['2026-12-24', '2027-01-06'], ['2027-02-15', '2027-02-21'], ['2027-03-20', '2027-03-29'],
+    ['2027-07-10', '2027-09-12'], ['2027-09-24', '2027-09-24'], ['2027-10-27', '2027-11-02'],
+  ],
+};
 
 const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : undefined);
 
 const toTrip = (t: ParsedTrip, weekend: boolean, index: Map<string, number>): BusTrip => {
-  const until = t.codes.map((c) => UNTIL[c]).filter(Boolean).sort()[0];
+  const unknown = t.codes.filter((c) => !PERIODS[c] && !DAYS[c] && !SCHOOL[c]);
+  if (unknown.length) throw new Error(`unknown footnote ${unknown.join(', ')}: add it to build-bus.ts`);
+  const periods = t.codes.map((c) => PERIODS[c]).find(Boolean);
   const days = t.codes.map((c) => DAYS[c]).find(Boolean);
+  const school = t.codes.map((c) => SCHOOL[c]).find(Boolean);
   const times: Record<number, number> = {};
   for (const [name, min] of t.times) if (index.has(name)) times[index.get(name)!] = min;
   // Two columns close together can swap a cell; drop a time that comes later than the stop after it.
@@ -67,7 +88,7 @@ const toTrip = (t: ParsedTrip, weekend: boolean, index: Map<string, number>): Bu
     if (times[i] > latest) delete times[i];
     else latest = times[i];
   }
-  return { line: t.line, we: weekend, ...(until && { until }), ...(days && { days }), t: times };
+  return { line: t.line, we: weekend, ...(periods && { periods }), ...(days && { days }), ...(school && { school }), t: times };
 };
 
 const directions: BusDirection[] = [];
@@ -124,7 +145,8 @@ const stops: BusStop[] = [...coords].map(([name, c]) => ({
 
 const data: BusData = {
   version: new Date().toISOString().slice(0, 10),
-  source: 'Postbus lijn 550/553, zomerdienstregeling vanaf 23-05-2026 (geen skibus, betaald tarief)',
+  source: 'Postbus lijn 550/553, dienstregeling vanaf 13-12-2026 (betaald tarief; lijn 553 rijdt alleen 19-12 t/m 26-02)',
+  calendar,
   stops,
   directions,
 };

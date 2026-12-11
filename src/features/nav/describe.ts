@@ -130,10 +130,19 @@ function side(edge: GEdge, place: Place): string {
   return dx * py - dy * px > 0 ? 'links' : 'rechts';
 }
 
+/** The station a walk ends at, from the graph: "Stubnerkogelbahn I (dal)" → "Stubnerkogelbahn I". */
+function walkEnd(edges: GEdge[], graph?: SkiGraph): string | undefined {
+  const to = edges[edges.length - 1].to;
+  const label = graph?.nodes.find((n) => n.id === to)?.label;
+  return label?.replace(/ \((dal|berg)\)$/, '').replace(/^Halte /, 'halte ');
+}
+
 export function describeRoute(edges: GEdge[], opts: DescribeOpts = {}): string[] {
   const groups = group(edges);
   const steps: string[] = [];
-  if ((opts.startWalkM ?? 0) >= LONG_WALK_M) {
+  // Walking onto the network straight into another walk reads as one walk.
+  const leadingWalk = groups[0]?.kind === 'link' ? opts.startWalkM ?? 0 : 0;
+  if (!leadingWalk && (opts.startWalkM ?? 0) >= LONG_WALK_M) {
     const first = groups[0]?.edges[0];
     const target = first?.kind === 'lift' && first.name ? `lift ${first.name}` : first?.kind === 'bus' ? `halte ${first.name}` : 'de piste';
     steps.push(walk(opts.startWalkM!, target));
@@ -144,9 +153,9 @@ export function describeRoute(edges: GEdge[], opts: DescribeOpts = {}): string[]
     if (gr.kind === 'lift') text = first.name ? `Neem lift ${first.name}` : 'Neem de lift';
     else if (gr.kind === 'bus') text = busStep(gr.edges);
     else if (gr.kind === 'link') {
-      const m = gr.edges.reduce((s, e) => s + e.lengthM, 0);
+      const m = gr.edges.reduce((s, e) => s + e.lengthM, 0) + (i === 0 ? leadingWalk : 0);
       if (m >= LONG_WALK_M) {
-        const target = nextTarget(groups, i, opts.destination);
+        const target = nextTarget(groups, i, opts.destination) ?? walkEnd(gr.edges, opts.graph);
         text = target ? walk(m, target) : `Loop ongeveer ${Math.round(m / 10) * 10} m`;
       }
     } else if (first.ref || first.name) text = `Neem ${pisteLabel(first)}${colour(first, gr.absorbed)}`;
