@@ -30,6 +30,9 @@ iemand de app even te openen.
 - **Pistekaart:** plak in *Beheer* (rondje rechtsboven → Beheer → veld *Link naar officiële pistekaart (PDF)*) de PDF-link van de officiële winterkaart zodra Skigastein die publiceert (downloads: skigastein.com/en/press-portal/downloads). Het wordt een knop in de Berg-tab onder *Pistekaarten*. Geen codewijziging nodig.
 - **Google-scores en recensies:** `GOOGLE_PLACES_API_KEY=… npx tsx scripts/fetch-google-places.ts` (Places API (New)) schrijft
   `public/data/place-ratings.json`; commit die. Google staat caching maar 30 dagen toe. De workflow `Refresh Google ratings` ververst alles automatisch elke 21 dagen (dagelijkse check, tot 10 mrt 2027); zet daarvoor het repo-secret `GOOGLE_PLACES_API_KEY` (Settings → Secrets → Actions). Handmatig starten kan via Actions → *Run workflow* (met *force*).
+- **Loopafstanden vanaf het huis** (in *Plek voorstellen*): `pip install pyarrow shapely && python3 scripts/build-walk-distances.py`
+  rekent over het echte wegen- en padennet (Overture Maps, gebaseerd op OpenStreetMap) en schrijft `public/data/walk-from-house.json`; commit die.
+  Opnieuw draaien als `places.json` verandert. Plekken die iemand zelf toevoegt krijgen een schatting (hemelsbreed × 1,4, met `~`).
 - **Admin maken:** in de Supabase SQL-editor: `update profiles set role = 'admin' where display_name = 'Naam';`
 
 ## Ontwikkelen

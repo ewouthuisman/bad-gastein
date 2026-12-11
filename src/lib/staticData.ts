@@ -10,8 +10,14 @@ export function loadGraph(): Promise<SkiGraph> {
   return graphPromise;
 }
 
+/** Places from the build, with the walking distance from the house (scripts/build-walk-distances.py) filled in. */
 export function loadPlaces(): Promise<Place[]> {
-  placesPromise ??= fetch('./data/places.json').then((r) => r.json() as Promise<Place[]>);
+  placesPromise ??= Promise.all([
+    fetch('./data/places.json').then((r) => r.json() as Promise<Place[]>),
+    fetch('./data/walk-from-house.json')
+      .then((r): Promise<Record<string, number>> | Record<string, number> => (r.ok ? r.json() : {}))
+      .catch((): Record<string, number> => ({})),
+  ]).then(([places, walk]) => places.map((p) => (walk[p.id] != null ? { ...p, walkM: walk[p.id] } : p)));
   return placesPromise;
 }
 

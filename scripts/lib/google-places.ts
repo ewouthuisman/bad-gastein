@@ -5,7 +5,7 @@ import type { GoogleInfo } from '../../src/features/nav/googleTypes';
 export const MATCH_RADIUS_M = 200;
 
 export const FIELD_MASK = [
-  'places.id', 'places.displayName', 'places.location', 'places.rating', 'places.userRatingCount',
+  'places.id', 'places.displayName', 'places.primaryType', 'places.location', 'places.rating', 'places.userRatingCount',
   'places.priceLevel', 'places.googleMapsUri', 'places.editorialSummary', 'places.internationalPhoneNumber',
   'places.regularOpeningHours.weekdayDescriptions', 'places.businessStatus',
   'places.outdoorSeating', 'places.liveMusic', 'places.servesBeer', 'places.servesCocktails', 'places.servesVegetarianFood',
@@ -15,6 +15,7 @@ export const FIELD_MASK = [
 export interface GooglePlace {
   id: string;
   displayName?: { text: string };
+  primaryType?: string;
   location?: { latitude: number; longitude: number };
   rating?: number;
   userRatingCount?: number;
@@ -77,6 +78,7 @@ export function pickMatch(osm: { name: string; lat: number; lng: number }, hits:
 export function toGoogleInfo(p: GooglePlace, now = new Date()): GoogleInfo {
   return {
     placeId: p.id,
+    primaryType: p.primaryType,
     rating: p.rating,
     ratingCount: p.userRatingCount,
     priceLevel: p.priceLevel ? PRICE[p.priceLevel] : undefined,

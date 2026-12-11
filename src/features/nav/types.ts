@@ -57,5 +57,9 @@ export interface Place {
   osmId?: string;
   website?: string;
   menuUrl?: string;
+  /** OpenStreetMap cuisine tag, e.g. "regional" or "italian;pizza". */
+  cuisine?: string;
   google?: GoogleInfo;
+  /** Walking distance from the house in metres, over roads and paths. */
+  walkM?: number;
 }

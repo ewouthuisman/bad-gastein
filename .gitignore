@@ -7,3 +7,4 @@ supabase/functions/.env
 .superpowers
 public/maplibre
 *.tsbuildinfo
+__pycache__
