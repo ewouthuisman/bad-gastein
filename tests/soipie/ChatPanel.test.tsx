@@ -46,6 +46,12 @@ describe('ChatPanel', () => {
     expect(await screen.findByText('Soipie heeft even genoeg gehad. Morgen weer.')).toBeInTheDocument();
   });
 
+  it('shows how many messages are left today', async () => {
+    invoke.mockResolvedValue({ data: { quota: { mine: { used: 3, limit: 25, left: 22 }, group: { used: 40, limit: 150, left: 110 } } }, error: null });
+    render(<ChatPanel />);
+    expect(await screen.findByTestId('quota')).toHaveTextContent('Nog 22 van 25 berichten vandaag voor jou · 110 van 150 voor de groep');
+  });
+
   it('sends a suggested question with one tap', async () => {
     invoke.mockResolvedValue({ data: { reply: 'Morgen?' }, error: null });
     render(<ChatPanel />);

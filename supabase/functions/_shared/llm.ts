@@ -1,5 +1,5 @@
 // Free-tier LLM access: Google Gemini first, an OpenRouter ":free" model as fallback.
-import { setting } from './supabase.ts';
+import { adminClient, setting } from './supabase.ts';
 import { rankFlashModels } from './models.ts';
 
 export interface ChatMessage {
@@ -23,6 +23,34 @@ async function discoverModels(key: string): Promise<string[]> {
 
 const CALL_TIMEOUT_MS = 12_000;
 
+export interface LogCtx {
+  source: string;
+  userId?: string | null;
+}
+
+interface Attempt {
+  provider: 'gemini' | 'openrouter';
+  model?: string;
+  ok: boolean;
+  status?: number;
+  ms: number;
+  finish?: string;
+  error?: string;
+}
+
+/** Best-effort: a failing log write must never break a reply. Visible to admins in Beheer. */
+async function logAttempt(ctx: LogCtx | undefined, a: Attempt): Promise<void> {
+  if (!ctx) return;
+  try {
+    await adminClient().from('llm_log').insert({
+      source: ctx.source, user_id: ctx.userId ?? null, provider: a.provider, model: a.model ?? null,
+      ok: a.ok, status: a.status ?? null, ms: a.ms, finish: a.finish ?? null, error: a.error?.slice(0, 300) ?? null,
+    });
+  } catch (e) {
+    console.warn('llm_log insert failed', (e as Error).message);
+  }
+}
+
 /** Cuts a reply that hit the token limit back to its last complete sentence, so it never ends mid-sentence. */
 export function trimToSentence(text: string): string {
   const end = Math.max(text.lastIndexOf('. '), text.lastIndexOf('! '), text.lastIndexOf('? '), text.search(/[.!?]["')]?$/));
@@ -31,19 +59,22 @@ export function trimToSentence(text: string): string {
 }
 
 /** Tries each model in turn: a 429 (quota) or 404/5xx/timeout on one model must not take the chatbot down. */
-async function gemini(messages: ChatMessage[], maxTokens: number): Promise<string> {
+async function gemini(messages: ChatMessage[], maxTokens: number, ctx?: LogCtx): Promise<string> {
   const key = await setting('GEMINI_API_KEY');
   if (!key) throw new Error('no gemini key');
   const configured = await setting('GEMINI_MODEL');
   const models = [...(configured ? [configured] : []), ...(candidates ??= await discoverModels(key).catch(() => ['gemini-flash-latest', 'gemini-flash-lite-latest']))];
   const errors: string[] = [];
   for (const model of [...new Set(models)].slice(0, 4)) {
+    const t0 = Date.now();
     try {
       let res = await geminiCall(key, model, messages, maxTokens, true);
       // Some models reject thinkingConfig: retry once without it.
       if (res.status === 400) res = await geminiCall(key, model, messages, maxTokens, false);
       if (!res.ok) {
-        errors.push(`${model} ${res.status} ${(await res.text()).slice(0, 160).replace(/\s+/g, ' ')}`);
+        const msg = `${model} ${res.status} ${(await res.text()).slice(0, 160).replace(/\s+/g, ' ')}`;
+        errors.push(msg);
+        await logAttempt(ctx, { provider: 'gemini', model, ok: false, status: res.status, ms: Date.now() - t0, error: msg });
         if (res.status === 404) candidates = null;
         continue;
       }
@@ -52,11 +83,15 @@ async function gemini(messages: ChatMessage[], maxTokens: number): Promise<strin
       const text = (cand?.content?.parts ?? []).filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text ?? '').join('').trim();
       if (!text) {
         errors.push(`${model} empty`);
+        await logAttempt(ctx, { provider: 'gemini', model, ok: false, status: 200, ms: Date.now() - t0, finish: cand?.finishReason, error: 'empty' });
         continue;
       }
+      await logAttempt(ctx, { provider: 'gemini', model, ok: true, status: 200, ms: Date.now() - t0, finish: cand?.finishReason });
       return cand?.finishReason === 'MAX_TOKENS' ? trimToSentence(text) : text;
     } catch (e) {
-      errors.push(`${model} ${(e as Error).name === 'TimeoutError' ? 'timeout' : (e as Error).message}`);
+      const msg = `${model} ${(e as Error).name === 'TimeoutError' ? 'timeout' : (e as Error).message}`;
+      errors.push(msg);
+      await logAttempt(ctx, { provider: 'gemini', model, ok: false, ms: Date.now() - t0, error: msg });
     }
   }
   throw new Error(`gemini: ${errors.join(' | ')}`);
@@ -79,28 +114,39 @@ function geminiCall(key: string, model: string, messages: ChatMessage[], maxToke
   });
 }
 
-async function openRouter(messages: ChatMessage[], maxTokens: number): Promise<string> {
+async function openRouter(messages: ChatMessage[], maxTokens: number, ctx?: LogCtx): Promise<string> {
   const key = await setting('OPENROUTER_API_KEY');
   if (!key) throw new Error('no openrouter key');
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
-    body: JSON.stringify({ model: (await setting('OPENROUTER_MODEL')) ?? 'openrouter/free', messages, max_tokens: maxTokens }),
-  });
-  if (!res.ok) throw new Error(`openrouter ${res.status}`);
-  const data = await res.json();
-  const text = data?.choices?.[0]?.message?.content ?? '';
-  if (!text.trim()) throw new Error('openrouter empty');
-  return data?.choices?.[0]?.finish_reason === 'length' ? trimToSentence(text.trim()) : text.trim();
+  const model = (await setting('OPENROUTER_MODEL')) ?? 'openrouter/free';
+  const t0 = Date.now();
+  let status: number | undefined;
+  try {
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+      body: JSON.stringify({ model, messages, max_tokens: maxTokens }),
+    });
+    status = res.status;
+    if (!res.ok) throw new Error(`openrouter ${res.status}`);
+    const data = await res.json();
+    const text = data?.choices?.[0]?.message?.content ?? '';
+    if (!text.trim()) throw new Error('openrouter empty');
+    const finish = data?.choices?.[0]?.finish_reason;
+    await logAttempt(ctx, { provider: 'openrouter', model, ok: true, status, ms: Date.now() - t0, finish });
+    return finish === 'length' ? trimToSentence(text.trim()) : text.trim();
+  } catch (e) {
+    await logAttempt(ctx, { provider: 'openrouter', model, ok: false, status, ms: Date.now() - t0, error: (e as Error).message });
+    throw e;
+  }
 }
 
-export async function complete(messages: ChatMessage[], opts: { maxTokens?: number } = {}): Promise<string> {
+export async function complete(messages: ChatMessage[], opts: { maxTokens?: number; log?: LogCtx } = {}): Promise<string> {
   const maxTokens = opts.maxTokens ?? 600;
   try {
-    return await gemini(messages, maxTokens);
+    return await gemini(messages, maxTokens, opts.log);
   } catch (e) {
     console.warn('gemini failed, trying openrouter:', (e as Error).message);
-    return await openRouter(messages, maxTokens);
+    return await openRouter(messages, maxTokens, opts.log);
   }
 }
