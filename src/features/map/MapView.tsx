@@ -52,6 +52,20 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
         id: 'pistes', type: 'line', source: 'pistes',
         paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.5, 15, 4], 'line-opacity': 0.85 },
       });
+      // Piste numbers, only once zoomed in: small, in the piste's colour, along the line.
+      m.addLayer({
+        id: 'piste-labels', type: 'symbol', source: 'pistes', minzoom: 14,
+        filter: ['!=', ['get', 'ref'], ''],
+        layout: {
+          'symbol-placement': 'line', 'symbol-spacing': 250, 'text-field': ['get', 'ref'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10, 17, 13], 'text-font': ['Noto Sans Bold'],
+          'text-rotation-alignment': 'viewport', 'text-keep-upright': true, 'text-padding': 8,
+        },
+        paint: {
+          'text-color': ['get', 'color'], 'text-halo-color': '#fff', 'text-halo-width': 1.6,
+          'text-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0.6, 15.5, 0.9],
+        },
+      });
       m.addLayer({
         id: 'lifts', type: 'line', source: 'lifts',
         paint: { 'line-color': '#111', 'line-width': 2, 'line-dasharray': [2, 1] },
