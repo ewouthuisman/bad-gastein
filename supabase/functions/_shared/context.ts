@@ -4,6 +4,7 @@ import { tripDays, viennaDate, viennaTime } from './time.ts';
 import { loadSoipenRows } from './soipenData.ts';
 import { computeSnapshot } from './soipenCompute.ts';
 import { busText, loadBus } from './busText.ts';
+import type { StaticPlace } from './staticPlaces.ts';
 
 export const MAX_CONTEXT_CHARS = 24_000;
 const MENU_CHARS = 600;
@@ -26,7 +27,7 @@ function ago(iso: string, now: Date): string {
   return min < 60 ? `${min} min geleden` : `${Math.floor(min / 60)} u ${min % 60} min geleden`;
 }
 
-export async function buildContext(db: SupabaseClient, now: Date, opts: { weather?: string } = {}): Promise<string> {
+export async function buildContext(db: SupabaseClient, now: Date, opts: { weather?: string; staticPlaces?: StaticPlace[] } = {}): Promise<string> {
   const [{ data: profiles }, { data: polls }, { data: options }, { data: votes }, { data: house }, { data: places }, { data: lifts }, { data: locations }, bus] =
     await Promise.all([
       db.from('profiles').select('id, display_name'),
@@ -34,7 +35,7 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
       db.from('poll_options').select('id, poll_id, label, place_id, value'),
       db.from('votes').select('poll_id, user_id, option_id'),
       db.from('house_info').select('section, title, markdown, sort').order('sort'),
-      db.from('places').select('id, name, kind, menu_text, menu_url, lat, lng'),
+      db.from('places').select('id, name, kind, menu_text, menu_url, lat, lng, osm_id'),
       db.from('lift_status').select('id, name, kind, is_open, updated_at, area, position'),
       db.from('locations').select('user_id, lat, lng, updated_at'),
       loadBus(),
@@ -79,17 +80,25 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
     .map((l: Row) => `- ${name.get(l.user_id) ?? '?'}: ${l.lat.toFixed(4)}, ${l.lng.toFixed(4)} (${ago(l.updated_at, now)})`)
     .join('\n');
 
+  // Database places carry menus; map places (OpenStreetMap + Google) carry cuisine, mountain and score.
+  const dbPlaces = (places ?? []).filter((p: Row) => p.kind !== 'house');
+  const inDb = new Set(dbPlaces.flatMap((p: Row) => [p.osm_id, String(p.name).toLowerCase()]).filter(Boolean));
+  const mapOnly = (opts.staticPlaces ?? []).filter((p) => !inDb.has(p.osmId) && !inDb.has(p.name.toLowerCase()));
+  const byOsm = new Map((opts.staticPlaces ?? []).filter((p) => p.osmId).map((p) => [p.osmId, p]));
+  const facts = (p: Partial<StaticPlace> | undefined, kind: string) =>
+    [kind, p?.area, p?.cuisine?.replace(/;/g, '/'), p?.rating != null ? `★${p.rating}` : ''].filter(Boolean).join(', ');
   const placesText = (menuChars: number) =>
-    (places ?? [])
-      .map((p: Row) => {
+    [
+      ...dbPlaces.map((p: Row) => {
         const menu = p.menu_text && menuChars > 0 ? `\n  Menu: ${String(p.menu_text).slice(0, menuChars)}` : p.menu_url ? ` (menu: ${p.menu_url})` : '';
-        return `- ${p.name} [${p.kind}]${menu}`;
-      })
-      .join('\n');
+        return `- ${p.name} [${facts(byOsm.get(p.osm_id), p.kind)}]${menu}`;
+      }),
+      ...mapOnly.map((p) => `- ${p.name} [${facts(p, p.kind)}]`),
+    ].join('\n');
 
   const assemble = (menuChars: number) =>
     [
-      `# Nu\n${today}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} in Bad Gastein. Reis: zo 28 feb – za 6 mrt 2027, 10 personen, Panorama Spa Lodges (Das Schiller), Kötschachtaler Straße 5.`,
+      `# Nu\n${today}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} in Bad Gastein. Reis: zo 28 feb – za 6 mrt 2027, 10 personen, Panorama Spa Lodges (Das Schiller), Kötschachtaler Straße 5.\nDagen: ${tripDays().map((d) => `${d.label} = ${d.date}`).join(', ')}.`,
       `# Planning\n${planning.join('\n') || 'Nog niets gepland.'}`,
       `# Huis\n${houseText}`,
       `# Liften\n${liftText}`,
@@ -98,7 +107,7 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
       `# Bestemmingen voor de navigatie\nBergen: ${NAV_AREAS}. Verder: Huis, en de plekken hieronder.`,
       `# Soipen-meter\n${soipenText}`,
       `# Laatst bekende locaties\n${locText || 'Niemand deelt zijn locatie.'}`,
-      `# Plekken (restaurants, après, eten)\n${placesText(menuChars)}`,
+      `# Plekken (naam [soort, berg, keuken, Google-score])\n${placesText(menuChars)}`,
     ].join('\n\n');
 
   for (const menuChars of [MENU_CHARS, 200, 0]) {

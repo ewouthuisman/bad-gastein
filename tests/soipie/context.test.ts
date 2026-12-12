@@ -47,4 +47,24 @@ describe('buildContext', () => {
     expect(ctx).toContain('Hütte 49');
     expect(ctx).toContain('Wengeralm');
   });
+
+  it('lists map places with mountain, cuisine and score, without repeating database places', async () => {
+    const places = [{ id: 'pl1', name: 'Wengeralm', kind: 'restaurant', osm_id: 'node/1', menu_text: null, menu_url: null, lat: 47, lng: 13 }];
+    const staticPlaces = [
+      { id: 'osm:node/1', name: 'Wengeralm', kind: 'restaurant', lat: 47, lng: 13, osmId: 'node/1', area: 'stubnerkogel', rating: 4.4 },
+      { id: 'osm:node/2', name: 'Schweizerhaus', kind: 'dinner', lat: 47, lng: 13, osmId: 'node/2', cuisine: 'regional;swiss', rating: 4.1 },
+    ];
+    const ctx = await buildContext(stubDb({ ...base, places }) as never, now, { weather: '', staticPlaces });
+    expect(ctx).toContain('- Wengeralm [restaurant, stubnerkogel, ★4.4]');
+    expect(ctx).toContain('- Schweizerhaus [dinner, regional/swiss, ★4.1]');
+    expect(ctx.match(/Wengeralm \[/g)).toHaveLength(1);
+    expect(ctx).toContain('do 4 mrt = 2027-03-04');
+  });
+
+  it('fits all hundred-odd map places', async () => {
+    const staticPlaces = Array.from({ length: 110 }, (_, i) => ({ id: `osm:node/${i}`, name: `Gasthof Nummer ${i}`, kind: 'dinner', lat: 47, lng: 13, osmId: `node/${i}`, area: 'graukogel', cuisine: 'regional', rating: 4.2 }));
+    const ctx = await buildContext(stubDb(base) as never, now, { weather: '', staticPlaces });
+    expect(ctx).toContain('Gasthof Nummer 109');
+    expect(ctx.length).toBeLessThanOrEqual(MAX_CONTEXT_CHARS);
+  });
 });

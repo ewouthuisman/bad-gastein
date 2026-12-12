@@ -47,3 +47,11 @@ export async function isInternal(req: Request): Promise<boolean> {
   const secret = await setting('HOOK_SECRET');
   return !!secret && req.headers.get('x-hook-secret') === secret;
 }
+
+/** A client acting as the caller: row level security applies exactly as in the app. */
+export function userClient(req: Request): SupabaseClient {
+  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+    auth: { persistSession: false },
+  });
+}

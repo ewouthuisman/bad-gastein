@@ -58,4 +58,38 @@ describe('ChatPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Waar lunchen we morgen?' }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith('soipie', { body: { message: 'Waar lunchen we morgen?' } }));
   });
+
+  it('shows a confirmation card and runs the action only after ✅', async () => {
+    const card = { id: 'a1', kind: 'poll', summary: "Stemming 'Avondeten do 4 mrt' klaarzetten met 3 nieuwe opties: A, B en C? Iedereen krijgt een melding.", status: 'pending', result: null };
+    invoke.mockImplementation((_fn: string, opts?: { body: Record<string, unknown> }) => {
+      const body = opts?.body ?? {};
+      if (body.action === 'status') return Promise.resolve({ data: {}, error: null });
+      if (body.action === 'confirm') return Promise.resolve({ data: { action: { ...card, status: 'done', result: 'Staat klaar. Iedereen heeft een melding.' } }, error: null });
+      return Promise.resolve({ data: { reply: 'Fondue-alarm. Bevestig maar.', action: card }, error: null });
+    });
+    render(<ChatPanel />);
+    await userEvent.type(screen.getByLabelText('Bericht aan Soipie'), 'Zet een stemming klaar voor avondeten morgen, iets met kaasfondue');
+    await userEvent.click(screen.getByRole('button', { name: 'Verstuur' }));
+    expect(await screen.findByText(card.summary)).toBeInTheDocument();
+    expect(invoke).not.toHaveBeenCalledWith('soipie', { body: { action: 'confirm', id: 'a1' } });
+    await userEvent.click(screen.getByRole('button', { name: '✅ Doen' }));
+    expect(invoke).toHaveBeenCalledWith('soipie', { body: { action: 'confirm', id: 'a1' } });
+    expect(await screen.findByText(/Staat klaar. Iedereen heeft een melding./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '✅ Doen' })).not.toBeInTheDocument();
+  });
+
+  it('cancels with ❌', async () => {
+    const card = { id: 'a2', kind: 'drink', summary: '1× Bier 0,5 loggen voor jou?', status: 'pending', result: null };
+    invoke.mockImplementation((_fn: string, opts?: { body: Record<string, unknown> }) => {
+      const body = opts?.body ?? {};
+      if (body.action === 'cancel') return Promise.resolve({ data: { action: { ...card, status: 'cancelled' } }, error: null });
+      return Promise.resolve({ data: { reply: 'Eentje dan.', action: card }, error: null });
+    });
+    render(<ChatPanel />);
+    await userEvent.type(screen.getByLabelText('Bericht aan Soipie'), 'Log een biertje');
+    await userEvent.click(screen.getByRole('button', { name: 'Verstuur' }));
+    await userEvent.click(await screen.findByRole('button', { name: '❌ Nee' }));
+    expect(invoke).toHaveBeenCalledWith('soipie', { body: { action: 'cancel', id: 'a2' } });
+    expect(await screen.findByText('❌ Niet gedaan')).toBeInTheDocument();
+  });
 });
