@@ -31,7 +31,7 @@ export function useNavData() {
     async function load() {
       const [{ data: o }, { data: s }] = await Promise.all([
         supabase.from('nav_overrides').select('op, payload').order('created_at'),
-        supabase.from('lift_status').select('id, name, kind, is_open, updated_at'),
+        supabase.from('lift_status').select('id, name, kind, is_open, updated_at, area, position'),
       ]);
       if (o) {
         const list = o.map((r) => ({ op: r.op, ...(r.payload as object) }) as NavOverride);

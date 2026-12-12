@@ -33,7 +33,7 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
       db.from('votes').select('poll_id, user_id, option_id'),
       db.from('house_info').select('section, title, markdown, sort').order('sort'),
       db.from('places').select('id, name, kind, menu_text, menu_url, lat, lng'),
-      db.from('lift_status').select('id, name, kind, is_open, updated_at'),
+      db.from('lift_status').select('id, name, kind, is_open, updated_at, area, position'),
       db.from('locations').select('user_id, lat, lng, updated_at'),
     ]);
   const name = new Map((profiles ?? []).map((p: Row) => [p.id, p.display_name]));

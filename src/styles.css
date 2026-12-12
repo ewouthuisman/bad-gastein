@@ -65,7 +65,7 @@ a { color: var(--accent); }
   border: 1px solid #ffffff22; border-radius: 10px; padding: 10px 12px; }
 .chip { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); font-size: 0.8rem; }
 .chip.on { background: var(--accent); color: var(--accent-ink); }
-.chip.open { background: #1d4d36; } .chip.closed { background: #5a2020; }
+.chip.open { background: #1f6b45; } .chip.closed { background: #7a2626; }
 .error { color: var(--bad); }
 .placeholder { background: #ffb54733; color: var(--accent); padding: 0 4px; border-radius: 4px; }
 .sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; background: var(--surface);
@@ -142,6 +142,10 @@ a { color: var(--accent); }
 .steps { padding-left: 22px; margin: 8px 0 0; }
 .steps li { padding: 6px 0; line-height: 1.35; }
 .status-grid { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.status-area { margin-top: 14px; }
+.status-area h3 { font-size: 0.95rem; margin: 0 0 8px; }
+.status-area details { margin-top: 8px; }
+.status-area summary { cursor: pointer; margin-bottom: 6px; font-size: 0.85rem; }
 .weather { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .weather th, .weather td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #ffffff10; vertical-align: top; }
 
