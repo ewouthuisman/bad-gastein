@@ -6,8 +6,8 @@ Graaf 2026-10-19: 880 knopen, 2240 verbindingen.
 
 - Gipfelrestaurant Stubnerkogel: 36 min
 - Restaurant im Skizentrum Angertal: 48 min
-- Laireiter Alm: 98 min, met de bus
-- Steakhaus Großarl: 98 min, met de bus
+- Laireiter Alm: 145 min, met de bus
+- Steakhaus Großarl: 146 min, met de bus
 - Landgasthof Klapotetz: 27 min
 - Bergstadl: 41 min
 - Pizzaria Angelo: 14 min
@@ -17,21 +17,21 @@ Graaf 2026-10-19: 880 knopen, 2240 verbindingen.
 - Flying Fox: 15 min
 - Skibar: 48 min
 - Eva's Fischerstüberl: 35 min
-- B3: 99 min, met de bus
+- B3: 146 min, met de bus
 - Restaurant Berglift: 72 min
-- Jagastub'n: 100 min, met de bus
+- Jagastub'n: 147 min, met de bus
 - Kraftwerk Cafe: 39 min
 - Hamburger Schihütte: 69 min
 - Ali In Bar: 71 min
 - Kaiserhof-Bar: 22 min
 - Junger Stube: 42 min
 - Graukogel Alm: 8 min
-- Auhof: 98 min, met de bus
-- RambazamBar: 98 min, met de bus
+- Auhof: 146 min, met de bus
+- RambazamBar: 145 min, met de bus
 - Naturladen Gastein: 22 min
-- Hoamat Liab: 76 min, met de bus
-- Tomaselli: 72 min, met de bus
-- Landgasthof Gasteiner Einkehr: 71 min, met de bus
+- Hoamat Liab: 123 min, met de bus
+- Tomaselli: 120 min, met de bus
+- Landgasthof Gasteiner Einkehr: 120 min, met de bus
 - Jaegerhaeusl: 14 min
 - Alpenpension Gastein: 48 min
 - Lederhosenbar: 17 min
@@ -58,52 +58,52 @@ Graaf 2026-10-19: 880 knopen, 2240 verbindingen.
 - Das Goldberg: 72 min
 - Jungeralm - Kresseben: 44 min
 - Good Gastein: 17 min
-- Gipfelrestaurant Wolke 7: 105 min, met de bus
+- Gipfelrestaurant Wolke 7: 152 min, met de bus
 - Silberkrug: 26 min
 - Café Sisi: 13 min
 - La Pizzeria Napoli: 18 min
-- Wengeralm: 85 min, met de bus
+- Wengeralm: 133 min, met de bus
 - Ahornhütte: 31 min
 - Residenz Bar und Café: 9 min
-- Inferno: 98 min, met de bus
+- Inferno: 145 min, met de bus
 - Gastein Alm: 73 min
 - Graukogelhütte: 14 min
-- Restaurant Talstation: 57 min, met de bus
+- Restaurant Talstation: 56 min, met de bus
 - Hamburger Schihütte: 69 min
 - Weitmoser Schlossalm: 62 min
 - Haitzingalm: 78 min
 - Aeroplanstadl: 65 min
 - Bärsteinalm: 65 min
 - Angerblick: 51 min
-- Weitblick: 62 min, met de bus
-- Panoramastub'n: 100 min, met de bus
+- Weitblick: 61 min, met de bus
+- Panoramastub'n: 147 min, met de bus
 - Hirschenhütte: 61 min
 - Waldgasthof Angertal: 54 min
 - Felding Stubn: 50 min
 - Maurachalmhütte: 76 min
 - Stubneralm: 40 min
 - Bellevue Alm: 38 min
-- Alpentaverne: 95 min, met de bus
-- Schirmbar: 97 min, met de bus
-- Gehwolfalm: 90 min, met de bus
-- Harbachhütte: 89 min, met de bus
-- Gipfelstadl Fulseck: 85 min, met de bus
-- Jagahütte: 100 min, met de bus
+- Alpentaverne: 142 min, met de bus
+- Schirmbar: 145 min, met de bus
+- Gehwolfalm: 138 min, met de bus
+- Harbachhütte: 136 min, met de bus
+- Gipfelstadl Fulseck: 133 min, met de bus
+- Jagahütte: 148 min, met de bus
 - Rossalm: 31 min
 - Schirmbar: 37 min
-- Wengeralm: 86 min, met de bus
+- Wengeralm: 133 min, met de bus
 - Jungeralm - Kresseben: 44 min
 - Gasthaus Bäckerwirtsgut: 47 min
 - Stubneralm: 41 min
-- Mühlwinkelhütte: 78 min, met de bus
-- Hoamroasstubn: 83 min, met de bus
-- Brandlalm: 80 min, met de bus
-- Grabneralm: 88 min, met de bus
-- Reiterhütte: 81 min, met de bus
+- Mühlwinkelhütte: 126 min, met de bus
+- Hoamroasstubn: 125 min, met de bus
+- Brandlalm: 128 min, met de bus
+- Grabneralm: 135 min, met de bus
+- Reiterhütte: 128 min, met de bus
 - Cafe Schuh: 26 min
-- Gasthof Schützenhof: 99 min, met de bus
-- Hochbrandhütte: 101 min, met de bus
-- Zapfenhütte: 95 min, met de bus
+- Gasthof Schützenhof: 146 min, met de bus
+- Hochbrandhütte: 148 min, met de bus
+- Zapfenhütte: 143 min, met de bus
 - Hexenhäusl: 22 min
 - Salettl: 72 min
 - Gastein Alm (Fest ALm): 73 min
