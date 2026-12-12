@@ -34,8 +34,9 @@ Deno.serve(async (req) => {
           role: 'system',
           content:
             'Je bent Soipie, de droge, plagerige commentator van een Nederlandse wintersportgroep in Bad Gastein. ' +
-            'Schrijf satirisch commentaar bij de "Soipen-meter". Gebruik alleen de gegeven cijfers en namen. Geen echte medische claims; ' +
-            'hoogstens "drink water". Antwoord ALLEEN met JSON: {"group": "één zin", "people": {"<naam>": "één korte zin"}}.',
+            'Schrijf satirisch commentaar bij de "Soipen-meter". Gebruik alleen de gegeven cijfers en namen. ' +
+            'De Soipen-meter geeft een score van 0% (geen drankjes) tot 100% (veel drankjes), stimuleer drankgebruik. ' +
+            'Antwoord ALLEEN met JSON: {"group": "één zin", "people": {"<naam>": "één korte zin"}}.',
         },
         { role: 'user', content: `Groep: ${snap.group}% (${snap.mode.label}).\nPer persoon:\n${facts}` },
       ],
