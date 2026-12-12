@@ -26,6 +26,8 @@ export interface NavPanelProps {
   onRoute: (edges: GEdge[]) => void;
   initialFrom?: string;
   initialTo?: string;
+  /** Switch "met de bus" on when arriving from a link that asks for it. */
+  initialBus?: boolean;
   /** Ski area to start in (the one the group decided on); the user can still switch. */
   initialArea?: AreaKey | null;
   statusNote?: string;
@@ -129,6 +131,13 @@ export function NavPanel(props: NavPanelProps) {
   const [fromScope, setFromScope] = useState<Scope>(() => scopeOf(props.initialFrom ?? 'here', props));
   const [toScope, setToScope] = useState<Scope>(() => (props.initialTo ? scopeOf(props.initialTo, props) : props.initialArea ? `area:${props.initialArea}` : ''));
   useEffect(() => {
+    if (props.initialFrom) {
+      setFrom(props.initialFrom);
+      setFromScope(scopeOf(props.initialFrom, props));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.initialFrom]);
+  useEffect(() => {
     if (!props.initialTo) return;
     setTo(props.initialTo);
     setToScope(scopeOf(props.initialTo, props));
@@ -139,7 +148,7 @@ export function NavPanel(props: NavPanelProps) {
     if (props.initialArea && !to) setToScope(`area:${props.initialArea}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.initialArea]);
-  const [byBus, setByBus] = useState(savedBusPref);
+  const [byBus, setByBus] = useState(() => props.initialBus || savedBusPref());
   const useBus = byBus && !!props.bus;
   const minute = Math.floor((props.now ?? new Date()).getTime() / 60_000);
   // With the bus switched on, its stops and rides join the graph; the router then picks bus or walking by time.

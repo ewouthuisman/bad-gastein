@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { supabase } from '../../lib/supabase';
+import { navHref, parseNav } from './navLink';
 
 interface Msg {
   id: string;
@@ -88,9 +89,19 @@ export function ChatPanel() {
       <h2 style={{ marginTop: 0 }}>Vraag het Soipie</h2>
       <div className="chat-log">
         {messages.length === 0 && <p className="muted">Soipie weet alles van de planning, het huis, de liften, het weer en wie er het meest gesoipt is.</p>}
-        {messages.map((m) => (
-          <div key={m.id} className={`bubble ${m.role}`}>{m.content}</div>
-        ))}
+        {messages.map((m) => {
+          const { text, nav } = parseNav(m.content);
+          return (
+            <div key={m.id} className={`bubble ${m.role}`}>
+              {text}
+              {nav && (
+                <p style={{ margin: '8px 0 0' }}>
+                  <a className="btn primary" href={navHref(nav)}>🧭 Open route in Berg-tab</a>
+                </p>
+              )}
+            </div>
+          );
+        })}
         {pending && <div className="bubble assistant muted">Soipie denkt na…</div>}
         <div ref={end} />
       </div>

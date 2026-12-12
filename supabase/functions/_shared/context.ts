@@ -3,9 +3,11 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { tripDays, viennaDate, viennaTime } from './time.ts';
 import { loadSoipenRows } from './soipenData.ts';
 import { computeSnapshot } from './soipenCompute.ts';
+import { busText } from './busText.ts';
 
 export const MAX_CONTEXT_CHARS = 24_000;
 const MENU_CHARS = 600;
+const NAV_AREAS = 'Stubnerkogel, Graukogel, Gibfelbahn, Goldbergbahn';
 
 const POLL_TITLE: Record<string, string> = {
   ski_area: 'Skiberg',
@@ -91,6 +93,8 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
       `# Huis\n${houseText}`,
       `# Liften\n${liftText}`,
       `# Weer\n${opts.weather || 'Onbekend.'}`,
+      `# Bus\n${busText(now)}`,
+      `# Bestemmingen voor de navigatie\nBergen: ${NAV_AREAS}. Verder: Huis, en de plekken hieronder.`,
       `# Soipen-meter\n${soipenText}`,
       `# Laatst bekende locaties\n${locText || 'Niemand deelt zijn locatie.'}`,
       `# Plekken (restaurants, après, eten)\n${placesText(menuChars)}`,

@@ -19,7 +19,7 @@ export const FALLBACK_LINES: Record<'ski' | 'lunch' | 'apres' | 'overgave', stri
   overgave: [
     'Totale overgave. Morgen vroeg skiën is officieel een theoretisch concept.',
     'De groep heeft de berg opgegeven. De berg heeft de groep opgegeven.',
-    'Soipie adviseert water. Soipie wordt genegeerd.',
+    'Soipie adviseert nog een rondje. Soipie wordt eindelijk gehoord.',
   ],
 };
 
