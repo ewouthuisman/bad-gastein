@@ -17,16 +17,21 @@
 | Max. uitvoer Soipen-commentaar | 700 tokens | `soipen-comment/index.ts` |
 | Soipen-commentaar via cron | elke 30 min, niet tussen 02:00 en 10:00 (Wenen) | migratie `soipen_job` en `soipen-comment/index.ts` |
 | Soipen-commentaar minimaal tussen twee runs | 10 min (ook bij aanroep vanuit de app) | `soipen-comment/index.ts` (`MIN_INTERVAL_MS`) |
-| Gemini-modellen per aanroep | allemaal, binnen 30 s totaal (12 s timeout per model; een `429` kost ~60 ms) | `_shared/llm.ts` (`GEMINI_BUDGET_MS`) |
-| Model met `429` | 10 min achteraan de rij (per warme functie-instantie) | `_shared/llm.ts` (`COOLDOWN_MS`) |
+| Gemini-modellen per aanroep | race: gezondste model eerst; na 2,5 s zonder antwoord (of direct bij een fout) start het volgende erbij, max. 4 tegelijk, eerste antwoord wint | `_shared/llm.ts` (`HEDGE_MS`, `MAX_PARALLEL`) |
+| Tijd per model / totaal | 10 s / 22 s | `_shared/llm.ts` (`CALL_TIMEOUT_MS`, `GEMINI_BUDGET_MS`) |
+| Modelgezondheid | uit `llm_log` van de laatste 15 min (gedeeld door alle instanties): model dat net antwoordde voor deze functie eerst; `429` 10 min achteraan, `503`/timeout/leeg 3 min | `_shared/models.ts` (`cooldownsFromLog`, `provenModels`) |
 | Volgorde Soipen-commentaar | omgekeerd (Gemma eerst), zodat de chat het beste quotum houdt | `soipen-comment/index.ts` (`prefer: 'cheap'`) |
+
+## Wat er op 2026-12-12 misging
+- Niet het quotum en niet onze berichtenlimiet: de nieuwste gratis modellen (`gemini-3.8/3.7-flash`) gaven `503 high demand` of bleven 12 s hangen. Ze werden één voor één geprobeerd met 12 s timeout, dus na 2-3 modellen was de 30 s op en kwam het offline-antwoord, terwijl `gemini-flash-lite-latest` in ~1 s antwoordde.
+- Opgelost met de race en de modelgezondheid hierboven. Gratis gebruikers worden bij drukte door Google als eerste geweigerd; betaald (billing aan op de key) is de structurele oplossing.
 
 ## Belasting op de quota
 - Cron: ongeveer 32 aanroepen per dag (16 uur actief, 2 per uur), plus aanroepen vanuit de app.
 - Chat: maximaal 150 aanroepen per dag. Een volle Flash kost alleen een snelle `429`, daarna gaat het door naar Flash-Lite en Gemma.
 
 ## Als alles op is
-- Soipie-chat: nooit meer een foutmelding. Soipie geeft een eerlijk antwoord zonder AI ("gratis AI-quotum is op"), met het weer als de vraag daarover gaat (`_shared/offline.ts`). Dat bericht telt niet mee voor de daglimiet en komt niet in de chatgeschiedenis.
+- Soipie-chat: nooit meer een foutmelding. Soipie geeft een eerlijk antwoord zonder AI ("gratis AI van Google is even overbelast"), met het weer als de vraag daarover gaat (`_shared/offline.ts`). Dat bericht telt niet mee voor de daglimiet en komt niet in de chatgeschiedenis.
 - Soipen-commentaar: valt terug op vaste zinnen uit `fallbackLines.ts`.
 - Tweede provider: OpenRouter, maar alleen als `OPENROUTER_API_KEY` als secret staat. Op 2026-10-20 stond die niet.
 

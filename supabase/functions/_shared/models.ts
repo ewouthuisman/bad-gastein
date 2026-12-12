@@ -35,12 +35,45 @@ export interface ChatMessage {
 
 export type Prefer = 'best' | 'cheap';
 
+/** One earlier attempt, as read back from llm_log. Shared by every function instance, unlike in-memory state. */
+export interface RecentAttempt {
+  model: string;
+  source: string;
+  ok: boolean;
+  status: number | null;
+  at: number;
+}
+
+/** A model out of quota (429) stays at the back this long. */
+export const QUOTA_COOLDOWN_MS = 10 * 60_000;
+/** A model that was overloaded (503), timed out or answered empty stays at the back this long. */
+export const BUSY_COOLDOWN_MS = 3 * 60_000;
+
+/**
+ * Until when each model should be tried last, from the recent log. A success after a failure clears it.
+ * Overload and timeouts are the usual failure on the free tier, not quota: Google drops free-tier requests first when busy.
+ */
+export function cooldownsFromLog(rows: RecentAttempt[]): Map<string, number> {
+  const until = new Map<string, number>();
+  for (const r of [...rows].sort((a, b) => a.at - b.at)) {
+    if (r.ok) until.delete(r.model);
+    else until.set(r.model, r.at + (r.status === 429 ? QUOTA_COOLDOWN_MS : r.status === 404 || r.status === 400 ? 60 * 60_000 : BUSY_COOLDOWN_MS));
+  }
+  return until;
+}
+
+/** Models that recently answered for this source, most recent first: they go to the front of the queue. */
+export function provenModels(rows: RecentAttempt[], source: string, since: number): string[] {
+  return [...new Set(rows.filter((r) => r.ok && r.source === source && r.at >= since).sort((a, b) => b.at - a.at).map((r) => r.model))];
+}
+
 /**
  * Orders models for one call. 'cheap' (background jobs) starts at the end of the list, so it leaves the best quota to the chat.
- * Models still cooling down after a 429 go last instead of being skipped: their quota may be back.
+ * Models that answered recently go first; models still cooling down go last instead of being skipped: they may be back.
  */
-export function orderModels(models: string[], prefer: Prefer, coolingUntil: Map<string, number>, now = Date.now()): string[] {
-  const list = prefer === 'cheap' ? [...models].reverse() : [...models];
+export function orderModels(models: string[], prefer: Prefer, coolingUntil: Map<string, number>, now = Date.now(), proven: string[] = []): string[] {
+  const base = prefer === 'cheap' ? [...models].reverse() : [...models];
+  const list = [...new Set([...proven.filter((m) => base.includes(m)), ...base])];
   const cooling = (m: string) => (coolingUntil.get(m) ?? 0) > now;
   return [...list.filter((m) => !cooling(m)), ...list.filter(cooling)];
 }

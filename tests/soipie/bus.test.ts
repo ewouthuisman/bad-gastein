@@ -1,24 +1,36 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { busText } from '../../supabase/functions/_shared/busText.ts';
-import { BUS_DATA } from '../../supabase/functions/_shared/busData.ts';
+import { BUS_URL, busText, loadBus, type BusData } from '../../supabase/functions/_shared/busText.ts';
 import { parseNav, navHref } from '../../src/features/soipie/navLink';
 import { endpointByName } from '../../src/features/nav/lookup';
 
+const BUS = JSON.parse(readFileSync('public/data/bus.json', 'utf8')) as BusData;
+
 describe('Soipie bus context', () => {
-  it('stays in sync with public/data/bus.json', () => {
-    expect(BUS_DATA).toEqual(JSON.parse(readFileSync('public/data/bus.json', 'utf8')));
+  it('reads the same bus.json the app serves, from the repo on GitHub', () => {
+    expect(BUS_URL).toMatch(/\/main\/public\/data\/bus\.json$/);
+  });
+
+  it('loads the timetable once, and keeps the last good copy when GitHub fails', async () => {
+    let calls = 0;
+    const ok = (async () => { calls++; return new Response(JSON.stringify(BUS)); }) as typeof fetch;
+    const down = (async () => { calls++; return new Response('', { status: 503 }); }) as typeof fetch;
+    expect(await loadBus(ok, 0)).toEqual(BUS);
+    expect(await loadBus(ok, 1000)).toEqual(BUS);
+    expect(calls).toBe(1);
+    expect(await loadBus(down, 7 * 3_600_000)).toEqual(BUS);
+    expect(calls).toBe(2);
   });
 
   it('lists the next departures from the stop near the house', () => {
-    const text = busText(new Date('2027-03-02T07:00:00Z')); // 08:00 in Bad Gastein, a Tuesday
+    const text = busText(new Date('2027-03-02T07:00:00Z'), BUS); // 08:00 in Bad Gastein, a Tuesday
     expect(text).toMatch(/Bad Gastein Bahnhof → richting .+: (\d\d:\d\d)/);
     expect(text).toContain('Rijtijd vanaf Bad Gastein Bahnhof');
     expect(text).not.toMatch(/: 0[0-7]:\d\d,/);
   });
 
   it('says when the last bus has gone', () => {
-    expect(busText(new Date('2027-03-02T22:30:00Z'))).toContain('geen bussen meer vandaag');
+    expect(busText(new Date('2027-03-02T22:30:00Z'), BUS)).toContain('geen bussen meer vandaag');
   });
 });
 

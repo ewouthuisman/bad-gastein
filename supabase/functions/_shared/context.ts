@@ -3,7 +3,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { tripDays, viennaDate, viennaTime } from './time.ts';
 import { loadSoipenRows } from './soipenData.ts';
 import { computeSnapshot } from './soipenCompute.ts';
-import { busText } from './busText.ts';
+import { busText, loadBus } from './busText.ts';
 
 export const MAX_CONTEXT_CHARS = 24_000;
 const MENU_CHARS = 600;
@@ -27,7 +27,7 @@ function ago(iso: string, now: Date): string {
 }
 
 export async function buildContext(db: SupabaseClient, now: Date, opts: { weather?: string } = {}): Promise<string> {
-  const [{ data: profiles }, { data: polls }, { data: options }, { data: votes }, { data: house }, { data: places }, { data: lifts }, { data: locations }] =
+  const [{ data: profiles }, { data: polls }, { data: options }, { data: votes }, { data: house }, { data: places }, { data: lifts }, { data: locations }, bus] =
     await Promise.all([
       db.from('profiles').select('id, display_name'),
       db.from('polls').select('id, day, kind, decided_option_id').order('day'),
@@ -37,6 +37,7 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
       db.from('places').select('id, name, kind, menu_text, menu_url, lat, lng'),
       db.from('lift_status').select('id, name, kind, is_open, updated_at, area, position'),
       db.from('locations').select('user_id, lat, lng, updated_at'),
+      loadBus(),
     ]);
   const name = new Map((profiles ?? []).map((p: Row) => [p.id, p.display_name]));
   const { h, m } = viennaTime(now);
@@ -93,7 +94,7 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
       `# Huis\n${houseText}`,
       `# Liften\n${liftText}`,
       `# Weer\n${opts.weather || 'Onbekend.'}`,
-      `# Bus\n${busText(now)}`,
+      `# Bus\n${bus ? busText(now, bus) : 'Dienstregeling nu niet beschikbaar: verwijs naar de Berg-tab.'}`,
       `# Bestemmingen voor de navigatie\nBergen: ${NAV_AREAS}. Verder: Huis, en de plekken hieronder.`,
       `# Soipen-meter\n${soipenText}`,
       `# Laatst bekende locaties\n${locText || 'Niemand deelt zijn locatie.'}`,

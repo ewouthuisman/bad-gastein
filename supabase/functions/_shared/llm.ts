@@ -1,6 +1,6 @@
 // Free-tier LLM access: Google Gemini first, an OpenRouter ":free" model as fallback.
 import { adminClient, setting } from './supabase.ts';
-import { geminiBody, orderModels, rankFlashModels, type Prefer } from './models.ts';
+import { cooldownsFromLog, geminiBody, orderModels, provenModels, rankFlashModels, type Prefer, type RecentAttempt } from './models.ts';
 
 import type { ChatMessage } from './models.ts';
 export type { ChatMessage };
@@ -19,14 +19,17 @@ async function discoverModels(key: string): Promise<string[]> {
   return rankFlashModels(names);
 }
 
-const CALL_TIMEOUT_MS = 12_000;
-/** Total time we spend on Gemini per reply, however many models we try. A 429 costs ~60 ms, a timeout 12 s. */
-const GEMINI_BUDGET_MS = 30_000;
-/** A model that answered 429 is tried last for this long (per warm function instance). */
-const COOLDOWN_MS = 10 * 60_000;
-const coolingUntil = new Map<string, number>();
+/** One model gets this long. A healthy reply takes ~1 s; a slow one up to ~9 s. */
+const CALL_TIMEOUT_MS = 10_000;
+/** Total time we spend on Gemini per reply. */
+const GEMINI_BUDGET_MS = 22_000;
+/** No answer after this long: start the next model as well, and take whichever answers first. */
+const HEDGE_MS = 2_500;
+/** At most this many models in flight at once, so 2-5 people chatting at once stay under the per-minute limits. */
+const MAX_PARALLEL = 4;
+/** How far back the log is read to decide which models are healthy right now. */
+const HEALTH_WINDOW_MS = 15 * 60_000;
 const FALLBACK_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemma-3-27b-it', 'gemma-3-12b-it'];
-
 
 export interface LogCtx {
   source: string;
@@ -44,15 +47,33 @@ interface Attempt {
 }
 
 /** Best-effort: a failing log write must never break a reply. Visible to admins in Beheer. */
-async function logAttempt(ctx: LogCtx | undefined, a: Attempt): Promise<void> {
+function logAttempt(ctx: LogCtx | undefined, a: Attempt): void {
   if (!ctx) return;
-  try {
+  const write = (async () => {
     await adminClient().from('llm_log').insert({
       source: ctx.source, user_id: ctx.userId ?? null, provider: a.provider, model: a.model ?? null,
       ok: a.ok, status: a.status ?? null, ms: a.ms, finish: a.finish ?? null, error: a.error?.slice(0, 300) ?? null,
     });
-  } catch (e) {
-    console.warn('llm_log insert failed', (e as Error).message);
+  })().catch((e) => console.warn('llm_log insert failed', (e as Error).message));
+  // Do not hold the reply up for the log write, but keep the instance alive until it is done.
+  (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(write);
+}
+
+/** Recent attempts of every function, so a cold instance also knows which models are busy or out of quota. */
+async function recentAttempts(): Promise<RecentAttempt[]> {
+  try {
+    const query = adminClient()
+      .from('llm_log')
+      .select('model, source, ok, status, created_at')
+      .eq('provider', 'gemini')
+      .gte('created_at', new Date(Date.now() - HEALTH_WINDOW_MS).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(300)
+      .abortSignal(AbortSignal.timeout(1_500));
+    const { data } = await query;
+    return (data ?? []).map((r) => ({ model: r.model, source: r.source, ok: r.ok, status: r.status, at: Date.parse(r.created_at) }));
+  } catch {
+    return [];
   }
 }
 
@@ -63,57 +84,93 @@ export function trimToSentence(text: string): string {
   return cut > text.length * 0.3 ? text.slice(0, cut).trim() : text.trim();
 }
 
-/** Tries every model in turn: a 429 (quota) or 404/5xx/timeout on one model must not take the chatbot down. */
-async function gemini(messages: ChatMessage[], maxTokens: number, ctx?: LogCtx, prefer: Prefer = 'best'): Promise<string> {
-  const key = await setting('GEMINI_API_KEY');
-  if (!key) throw new Error('no gemini key');
-  const configured = await setting('GEMINI_MODEL');
-  const discovered = (candidates ??= await discoverModels(key).catch(() => FALLBACK_MODELS));
-  const models = orderModels([...new Set([...(configured ? [configured] : []), ...discovered])], prefer, coolingUntil);
-  const deadline = Date.now() + GEMINI_BUDGET_MS;
-  const errors: string[] = [];
-  for (const model of models) {
-    const left = deadline - Date.now();
-    if (left < 1_500) break;
-    const timeout = Math.min(CALL_TIMEOUT_MS, left);
-    const t0 = Date.now();
-    try {
-      let res = await geminiCall(key, model, messages, maxTokens, true, timeout);
-      // Some models reject thinkingConfig: retry once without it.
-      if (res.status === 400) res = await geminiCall(key, model, messages, maxTokens, false, Math.min(timeout, deadline - Date.now()));
-      if (!res.ok) {
-        const msg = `${model} ${res.status} ${(await res.text()).slice(0, 160).replace(/\s+/g, ' ')}`;
-        errors.push(msg);
-        await logAttempt(ctx, { provider: 'gemini', model, ok: false, status: res.status, ms: Date.now() - t0, error: msg });
-        if (res.status === 429) coolingUntil.set(model, Date.now() + COOLDOWN_MS);
-        if (res.status === 404) candidates = null;
-        continue;
-      }
-      const data = await res.json();
-      const cand = data?.candidates?.[0];
-      const text = (cand?.content?.parts ?? []).filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text ?? '').join('').trim();
-      if (!text) {
-        errors.push(`${model} empty`);
-        await logAttempt(ctx, { provider: 'gemini', model, ok: false, status: 200, ms: Date.now() - t0, finish: cand?.finishReason, error: 'empty' });
-        continue;
-      }
-      coolingUntil.delete(model);
-      await logAttempt(ctx, { provider: 'gemini', model, ok: true, status: 200, ms: Date.now() - t0, finish: cand?.finishReason });
-      return cand?.finishReason === 'MAX_TOKENS' ? trimToSentence(text) : text;
-    } catch (e) {
-      const msg = `${model} ${(e as Error).name === 'TimeoutError' ? 'timeout' : (e as Error).message}`;
-      errors.push(msg);
-      await logAttempt(ctx, { provider: 'gemini', model, ok: false, ms: Date.now() - t0, error: msg });
+type Outcome = { ok: true; text: string } | { ok: false };
+
+/** One model, one try. Never throws; logs every outcome except being cancelled because another model won. */
+async function tryModel(key: string, model: string, messages: ChatMessage[], maxTokens: number, timeoutMs: number, cancel: AbortSignal, ctx?: LogCtx): Promise<Outcome & { error?: string }> {
+  const t0 = Date.now();
+  const signal = AbortSignal.any([cancel, AbortSignal.timeout(Math.max(1_000, timeoutMs))]);
+  const fail = (status: number | undefined, error: string, finish?: string) => {
+    logAttempt(ctx, { provider: 'gemini', model, ok: false, status, ms: Date.now() - t0, error, finish });
+    return { ok: false as const, error };
+  };
+  try {
+    let res = await geminiCall(key, model, messages, maxTokens, true, signal);
+    // Some models reject thinkingConfig: retry once without it.
+    if (res.status === 400) res = await geminiCall(key, model, messages, maxTokens, false, signal);
+    if (!res.ok) {
+      if (res.status === 404) candidates = null;
+      return fail(res.status, `${model} ${res.status} ${(await res.text()).slice(0, 160).replace(/\s+/g, ' ')}`);
     }
+    const data = await res.json();
+    const cand = data?.candidates?.[0];
+    const text = (cand?.content?.parts ?? []).filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text ?? '').join('').trim();
+    if (!text) return fail(200, 'empty', cand?.finishReason);
+    logAttempt(ctx, { provider: 'gemini', model, ok: true, status: 200, ms: Date.now() - t0, finish: cand?.finishReason });
+    return { ok: true, text: cand?.finishReason === 'MAX_TOKENS' ? trimToSentence(text) : text };
+  } catch (e) {
+    if (cancel.aborted) return { ok: false };
+    return fail(undefined, `${model} ${(e as Error).name === 'TimeoutError' ? 'timeout' : (e as Error).message}`);
   }
-  throw new Error(`gemini: ${errors.join(' | ') || 'no time left'}`);
 }
 
-function geminiCall(key: string, model: string, messages: ChatMessage[], maxTokens: number, noThinking: boolean, timeoutMs: number): Promise<Response> {
+/**
+ * Races the models: the healthiest goes first, and whenever one fails or stays silent for HEDGE_MS the next one starts too.
+ * The first answer wins and the rest are cancelled. On the free tier a model is often overloaded (503) or hangs for
+ * seconds; trying them one after the other with long timeouts is what used to run out the clock.
+ */
+async function gemini(messages: ChatMessage[], maxTokens: number, ctx?: LogCtx, prefer: Prefer = 'best'): Promise<string> {
+  const [key, configured, recent] = await Promise.all([setting('GEMINI_API_KEY'), setting('GEMINI_MODEL'), recentAttempts()]);
+  if (!key) throw new Error('no gemini key');
+  const discovered = (candidates ??= await discoverModels(key).catch(() => FALLBACK_MODELS));
+  const now = Date.now();
+  const cooling = cooldownsFromLog(recent);
+  const proven = provenModels(recent, ctx?.source ?? '', now - HEALTH_WINDOW_MS);
+  const models = orderModels([...new Set([...(configured ? [configured] : []), ...discovered])], prefer, cooling, now, proven);
+
+  const deadline = now + GEMINI_BUDGET_MS;
+  const cancel = new AbortController();
+  const errors: string[] = [];
+  return await new Promise<string>((resolve, reject) => {
+    let next = 0;
+    let running = 0;
+    let done = false;
+    let hedge: ReturnType<typeof setTimeout> | undefined;
+    const finish = (fn: () => void) => {
+      if (done) return;
+      done = true;
+      clearTimeout(hedge);
+      cancel.abort();
+      fn();
+    };
+    const launch = () => {
+      if (done) return;
+      clearTimeout(hedge);
+      const left = deadline - Date.now();
+      if (next >= models.length || left < 1_500) {
+        if (running === 0) finish(() => reject(new Error(`gemini: ${errors.join(' | ') || 'no time left'}`)));
+        return;
+      }
+      if (running >= MAX_PARALLEL) return;
+      const model = models[next++];
+      running++;
+      tryModel(key, model, messages, maxTokens, Math.min(CALL_TIMEOUT_MS, left), cancel.signal, ctx).then((r) => {
+        running--;
+        if (r.ok) return finish(() => resolve(r.text));
+        if (r.error) errors.push(r.error);
+        launch();
+      });
+      hedge = setTimeout(launch, HEDGE_MS);
+    };
+    launch();
+  });
+}
+
+function geminiCall(key: string, model: string, messages: ChatMessage[], maxTokens: number, noThinking: boolean, signal: AbortSignal): Promise<Response> {
   return fetch(`${GEMINI}/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    signal: AbortSignal.timeout(Math.max(1_000, timeoutMs)),
+    signal,
     body: JSON.stringify(geminiBody(model, messages, maxTokens, noThinking)),
   });
 }
@@ -137,10 +194,10 @@ async function openRouter(messages: ChatMessage[], maxTokens: number, ctx?: LogC
     const text = data?.choices?.[0]?.message?.content ?? '';
     if (!text.trim()) throw new Error('openrouter empty');
     const finish = data?.choices?.[0]?.finish_reason;
-    await logAttempt(ctx, { provider: 'openrouter', model, ok: true, status, ms: Date.now() - t0, finish });
+    logAttempt(ctx, { provider: 'openrouter', model, ok: true, status, ms: Date.now() - t0, finish });
     return finish === 'length' ? trimToSentence(text.trim()) : text.trim();
   } catch (e) {
-    await logAttempt(ctx, { provider: 'openrouter', model, ok: false, status, ms: Date.now() - t0, error: (e as Error).message });
+    logAttempt(ctx, { provider: 'openrouter', model, ok: false, status, ms: Date.now() - t0, error: (e as Error).message });
     throw e;
   }
 }

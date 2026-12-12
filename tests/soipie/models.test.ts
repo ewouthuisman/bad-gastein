@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseFlashModel, geminiBody, orderModels, rankFlashModels } from '../../supabase/functions/_shared/models.ts';
+import { chooseFlashModel, cooldownsFromLog, geminiBody, orderModels, provenModels, rankFlashModels } from '../../supabase/functions/_shared/models.ts';
 import { offlineReply } from '../../supabase/functions/_shared/offline.ts';
 
 describe('chooseFlashModel', () => {
@@ -38,6 +38,29 @@ describe('orderModels', () => {
   it('moves models that recently hit their quota to the end', () => {
     expect(orderModels(models, 'best', new Map([['a', 2000]]), 1000)).toEqual(['b', 'c', 'a']);
     expect(orderModels(models, 'best', new Map([['a', 500]]), 1000)).toEqual(['a', 'b', 'c']);
+  });
+  it('puts models that answered recently first, unless they are cooling down now', () => {
+    expect(orderModels(models, 'best', new Map(), 1000, ['c', 'x'])).toEqual(['c', 'a', 'b']);
+    expect(orderModels(models, 'best', new Map([['c', 2000]]), 1000, ['c'])).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('model health from the log', () => {
+  const row = (model: string, ok: boolean, status: number | null, at: number, source = 'soipie') => ({ model, source, ok, status, at });
+  it('cools a model longer for quota than for overload or a timeout', () => {
+    const c = cooldownsFromLog([row('a', false, 429, 0), row('b', false, 503, 0), row('c', false, null, 0)]);
+    expect(c.get('a')).toBe(10 * 60_000);
+    expect(c.get('b')).toBe(3 * 60_000);
+    expect(c.get('c')).toBe(3 * 60_000);
+  });
+  it('a later success clears the cooldown, a later failure sets it again', () => {
+    expect(cooldownsFromLog([row('a', true, 200, 5), row('a', false, null, 1)]).has('a')).toBe(false);
+    expect(cooldownsFromLog([row('a', true, 200, 1), row('a', false, 503, 5)]).get('a')).toBe(5 + 3 * 60_000);
+  });
+  it('lists models that answered for this source, most recent first', () => {
+    const rows = [row('a', true, 200, 1), row('b', true, 200, 3), row('c', true, 200, 4, 'soipen-comment'), row('d', false, 503, 5)];
+    expect(provenModels(rows, 'soipie', 0)).toEqual(['b', 'a']);
+    expect(provenModels(rows, 'soipie', 2)).toEqual(['b']);
   });
 });
 
