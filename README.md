@@ -19,6 +19,11 @@ Ontwerp: [docs/superpowers/specs/2026-10-18-bad-gastein-pwa-design.md](docs/supe
 Je locatie wordt alleen gedeeld zolang de app open is (zo werken web-apps). Met *Waar ben je?* vraag je
 iemand de app even te openen.
 
+Soipie kan ook dingen voor je dóen: een stemming klaarzetten ("zet een stemming klaar voor avondeten morgen, iets met
+kaasfondue"), stemmen of je stem wijzigen, een herinnering zetten (voor jezelf, iemand anders of iedereen), iemand een
+*Waar ben je?* sturen, een drankje loggen of een plek toevoegen. Soipie laat eerst een kaart zien met wat het gaat doen;
+pas na ✅ gebeurt het. Een kaart die je 30 minuten laat liggen verloopt.
+
 ## Voor admins
 
 - **Huisinfo aanvullen:** Huis-tab → *Bewerken* bij een blok. Alles met `[PLACEHOLDER]` moet nog ingevuld worden.
@@ -51,6 +56,11 @@ npm run dev
   optioneel `GEMINI_API_KEY`, `GEMINI_MODEL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`.
 - Edge functions lokaal: `npx supabase functions serve --env-file supabase/functions/.env`
 - Tests: `npx vitest run` (app) en `npx supabase test db` (database/RLS).
+- Soipie als agent (`supabase/functions/_shared/actions.ts`): het model sluit een antwoord af met `[[actie:{...}]]`
+  (een tekstmarkering, geen function calling, zodat het op elk model werkt, ook Gemma). De functie controleert dat tegen
+  de database en de kaartplekken, bewaart het als kaart in `soipie_actions` en voert het pas uit na ✅
+  (`_shared/actionRun.ts`), met de rechten van de gebruiker zelf (RLS). Herinneringen staan in `reminders`;
+  pg_cron roept elke minuut `send-reminders` aan, maar alleen als er één klaarstaat.
 - Pistenetwerk opnieuw bouwen: `npx tsx scripts/fetch-osm.ts` (alleen als je verse OSM-data wilt),
   `npx tsx scripts/build-ski-graph.ts`, daarna `npx tsx scripts/check-routes.ts` (rekent elke route plek → plek
   door zoals de app, en schrijft `docs/route-check.md`).
@@ -86,7 +96,7 @@ Daarvoor zijn de repo-secrets `SUPABASE_ACCESS_TOKEN` (supabase.com → Account 
 
 1. Supabase-project: alle migraties toepassen (eerst `npx supabase link --project-ref <ref>`, dan `npx supabase db push`).
 2. In Supabase → Authentication → Sign In / Providers → Email: **Confirm email uit**.
-3. Edge functions deployen (send-push, ping-user, notify-decision, vote-reminder, lift-status, soipen-comment, soipie);
+3. Edge functions deployen (send-push, ping-user, notify-decision, vote-reminder, lift-status, soipen-comment, soipie, send-reminders);
    de interne functies (alle behalve ping-user en soipie) zonder JWT-check.
 4. Edge function secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `HOOK_SECRET`, `GEMINI_API_KEY`.
 5. In de database `private.settings` vullen: `functions_url` = `https://<project>.supabase.co/functions/v1` en

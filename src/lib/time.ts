@@ -52,3 +52,16 @@ export function defaultTripDay(now: Date): string {
   const today = viennaDate(now);
   return DAYS.some((d) => d.date === today) ? today : DAYS[1].date;
 }
+
+/** Day of the week (0 = Sunday) of a YYYY-MM-DD date. */
+export const weekday = (date: string): number => new Date(`${date}T12:00:00Z`).getUTCDay();
+
+export { addDays };
+
+/** A wall-clock time in Bad Gastein ("2027-03-04", "16:00") as an instant. Handles summer time. */
+export function viennaToUtc(date: string, time: string): Date {
+  const guess = new Date(`${date}T${time}:00Z`);
+  const { h, m } = viennaTime(guess);
+  const shown = Date.parse(`${viennaDate(guess)}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`);
+  return new Date(guess.getTime() - (shown - guess.getTime()));
+}

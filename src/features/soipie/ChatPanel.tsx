@@ -2,10 +2,19 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { supabase } from '../../lib/supabase';
 import { navHref, parseNav } from './navLink';
 
+export interface SoipieAction {
+  id: string;
+  kind: string;
+  summary: string;
+  status: 'pending' | 'running' | 'done' | 'cancelled' | 'failed' | 'expired';
+  result: string | null;
+}
+
 interface Msg {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  action?: SoipieAction | null;
 }
 
 interface Quota {
@@ -13,7 +22,7 @@ interface Quota {
   group: { used: number; limit: number; left: number };
 }
 
-const SUGGESTIONS = ['Waar lunchen we morgen?', 'Welke liften zijn dicht?', 'Wie is het meest gesoipt?'];
+const SUGGESTIONS = ['Waar lunchen we morgen?', 'Welke liften zijn dicht?', 'Zet een stemming klaar voor avondeten morgen'];
 
 /** Turns a failed function call into the Dutch message the function sent back. */
 async function errorMessage(error: { message: string; context?: unknown }): Promise<string> {
@@ -40,10 +49,10 @@ export function ChatPanel() {
   useEffect(() => {
     void supabase
       .from('chat_messages')
-      .select('id, role, content, created_at')
+      .select('id, role, content, created_at, action:soipie_actions(id, kind, summary, status, result)')
       .order('created_at', { ascending: false })
       .limit(30)
-      .then(({ data }) => setMessages(((data as Msg[]) ?? []).reverse()));
+      .then(({ data }) => setMessages(((data as unknown as Msg[]) ?? []).reverse()));
   }, []);
 
   useEffect(() => {
@@ -76,7 +85,21 @@ export function ChatPanel() {
       setError(err ? await errorMessage(err) : 'Soipie zegt niks. Verdacht.');
       return;
     }
-    setMessages((m) => [...m, { id: `reply-${Date.now()}`, role: 'assistant', content: data.reply as string }]);
+    setMessages((m) => [...m, { id: `reply-${Date.now()}`, role: 'assistant', content: data.reply as string, action: (data.action as SoipieAction) ?? null }]);
+  }
+
+  /** ✅ or ❌ on a card: the function runs (or drops) the action and sends the card back with its new status. */
+  async function answer(action: SoipieAction, confirm: boolean) {
+    const setAction = (a: SoipieAction) => setMessages((all) => all.map((m) => (m.action?.id === a.id ? { ...m, action: a } : m)));
+    setAction({ ...action, status: 'running' });
+    const { data, error: err } = await supabase.functions.invoke('soipie', { body: { action: confirm ? 'confirm' : 'cancel', id: action.id } });
+    if (err || !data?.action) {
+      setAction(action);
+      setError(err ? await errorMessage(err) : 'Soipie reageert niet. Probeer het zo nog eens.');
+      return;
+    }
+    setError(null);
+    setAction(data.action as SoipieAction);
   }
 
   function submit(e: FormEvent) {
@@ -94,6 +117,7 @@ export function ChatPanel() {
           return (
             <div key={m.id} className={`bubble ${m.role}`}>
               {text}
+              {m.action && <ActionCard action={m.action} onAnswer={(ok) => void answer(m.action!, ok)} />}
               {nav && (
                 <p style={{ margin: '8px 0 0' }}>
                   <a className="btn primary" href={navHref(nav)}>🧭 Open route in Berg-tab</a>
@@ -120,6 +144,34 @@ export function ChatPanel() {
         <input aria-label="Bericht aan Soipie" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Vraag iets…" maxLength={1000} />
         <button type="submit" className="btn primary" disabled={pending || !input.trim()}>Verstuur</button>
       </form>
+    </div>
+  );
+}
+
+const STATUS: Record<Exclude<SoipieAction['status'], 'pending'>, string> = {
+  running: '⏳ Bezig…',
+  done: '✅ Gedaan',
+  cancelled: '❌ Niet gedaan',
+  failed: '⚠️ Mislukt',
+  expired: '⌛ Verlopen',
+};
+
+/** What Soipie wants to do; nothing happens until ✅. */
+export function ActionCard({ action, onAnswer }: { action: SoipieAction; onAnswer: (confirm: boolean) => void }) {
+  return (
+    <div className={`action-card ${action.status}`} role="group" aria-label="Voorstel van Soipie">
+      <p style={{ margin: 0 }}>{action.summary}</p>
+      {action.status === 'pending' ? (
+        <div className="row" style={{ marginTop: 8, gap: 8 }}>
+          <button type="button" className="btn small primary" onClick={() => onAnswer(true)}>✅ Doen</button>
+          <button type="button" className="btn small" onClick={() => onAnswer(false)}>❌ Nee</button>
+        </div>
+      ) : (
+        <p className="muted" style={{ margin: '6px 0 0' }}>
+          {STATUS[action.status]}
+          {action.result ? ` · ${action.result}` : ''}
+        </p>
+      )}
     </div>
   );
 }
