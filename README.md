@@ -64,6 +64,9 @@ npm run dev
   `npx tsx scripts/build-walk-graph.ts` voor `public/data/walk-graph.json`. Commit beide. Zonder dat bestand loopt de route hemelsbreed.
 
 Een push naar `main` deployt automatisch naar GitHub Pages.
+Raakt de push `supabase/` (migraties, edge functions of `config.toml`), dan zet de workflow *Deploy Supabase* die ook live.
+Daarvoor zijn de repo-secrets `SUPABASE_ACCESS_TOKEN` (supabase.com → Account → Access Tokens) en `SUPABASE_DB_PASSWORD`
+(Project Settings → Database) nodig. Handmatig starten kan via Actions → *Deploy Supabase* → *Run workflow*.
 
 ## Online zetten (checklist — alleen nodig bij een nieuw Supabase-project; voor de huidige versie is dit al gedaan)
 
