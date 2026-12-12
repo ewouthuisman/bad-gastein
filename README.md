@@ -27,9 +27,12 @@ iemand de app even te openen.
 - **Pistenetwerk corrigeren:** rondje rechtsboven → *Beheer* → zoek een piste op nummer of naam en
   blokkeer hem, verander de kleur of zet er een notitie bij. Ontbrekende stukjes lopen/schaatsen voeg je
   toe met *Verbinding toevoegen*. Zie [docs/route-check.md](docs/route-check.md) voor routes die nu niet lukken.
-- **Pistekaart:** plak in *Beheer* de PDF-link van de officiële winterkaart zodra Skigastein die publiceert.
+- **Pistekaart:** plak in *Beheer* (rondje rechtsboven → Beheer → veld *Link naar officiële pistekaart (PDF)*) de PDF-link van de officiële winterkaart zodra Skigastein die publiceert (downloads: skigastein.com/en/press-portal/downloads). Het wordt een knop in de Berg-tab onder *Pistekaarten*. Geen codewijziging nodig.
 - **Google-scores en recensies:** `GOOGLE_PLACES_API_KEY=… npx tsx scripts/fetch-google-places.ts` (Places API (New)) schrijft
-  `public/data/place-ratings.json`; commit die. Google staat caching maar 30 dagen toe, draai het dus kort voor vertrek (`--refresh` ververst alles).
+  `public/data/place-ratings.json`; commit die. Google staat caching maar 30 dagen toe. De workflow `Refresh Google ratings` ververst alles automatisch elke 21 dagen (dagelijkse check, tot 10 mrt 2027); zet daarvoor het repo-secret `GOOGLE_PLACES_API_KEY` (Settings → Secrets → Actions). Handmatig starten kan via Actions → *Run workflow* (met *force*).
+- **Loopafstanden vanaf het huis** (in *Plek voorstellen*): `pip install pyarrow shapely && python3 scripts/build-walk-distances.py`
+  rekent over het echte wegen- en padennet (Overture Maps, gebaseerd op OpenStreetMap) en schrijft `public/data/walk-from-house.json`; commit die.
+  Opnieuw draaien als `places.json` verandert. Plekken die iemand zelf toevoegt krijgen een schatting (hemelsbreed × 1,4, met `~`).
 - **Admin maken:** in de Supabase SQL-editor: `update profiles set role = 'admin' where display_name = 'Naam';`
 
 ## Ontwikkelen
@@ -50,9 +53,15 @@ npm run dev
 - Tests: `npx vitest run` (app) en `npx supabase test db` (database/RLS).
 - Pistenetwerk opnieuw bouwen: `npx tsx scripts/fetch-osm.ts` (alleen als je verse OSM-data wilt),
   `npx tsx scripts/build-ski-graph.ts`, daarna `npx tsx scripts/check-routes.ts`.
-- Busdienstregeling vervangen: zet het PDF in `data/` en draai `npx tsx scripts/build-bus.ts <pdf>` (vereist `pdftotext`).
-  Nu staat er Postbus lijn 550/553, zomer 2026 (geen skibus). De haltecoördinaten komen uit `scripts/build-bus.ts`:
+- Busdienstregeling vervangen: zet het PDF in `data/` (bijv. `data/linie-550-winter-2026-27.pdf`), draai `npx tsx scripts/build-bus.ts data/<bestand>.pdf` (vereist `pdftotext`, pakket `poppler-utils`) en commit het resultaat `public/data/bus.json`. Het wordt automatisch gedeployed.
+  Nu staat er Postbus lijn 550/553, dienstregeling vanaf 13-12-2026 (`data/linie-550-winter-2026-27.pdf`). De voetnoten
+  (22 = alleen 19-12 t/m 26-02, 50/51 = zomer/winter, S/F = schooldag/schoolvrij, SA/SoF), de Salzburger schoolvakanties
+  en de feestdagen staan bovenin `scripts/build-bus.ts`; pas die aan bij een nieuwe PDF (het script stopt bij een onbekende voetnoot).
+  Let op: lijn 553 (pendel Dorfgastein) rijdt tijdens onze week niet meer. De haltecoördinaten komen uit `scripts/build-bus.ts`:
   haltes bij een liftstation nemen die positie over, de rest is bij benadering ertussen geplaatst. Controleer ze.
+- Looproutes over straten en paden: `pip install pyarrow shapely && python3 scripts/fetch-walk-network.py` haalt het wegennet
+  van het dal uit Overture Maps (OSM-data, rechtstreeks van hun S3-bucket) naar `data/walk-segments.json`; daarna
+  `npx tsx scripts/build-walk-graph.ts` voor `public/data/walk-graph.json`. Commit beide. Zonder dat bestand loopt de route hemelsbreed.
 
 Een push naar `main` deployt automatisch naar GitHub Pages.
 

@@ -7,6 +7,11 @@ interface Msg {
   content: string;
 }
 
+interface Quota {
+  mine: { used: number; limit: number; left: number };
+  group: { used: number; limit: number; left: number };
+}
+
 const SUGGESTIONS = ['Waar lunchen we morgen?', 'Welke liften zijn dicht?', 'Wie is het meest gesoipt?'];
 
 /** Turns a failed function call into the Dutch message the function sent back. */
@@ -28,6 +33,7 @@ export function ChatPanel() {
   const [input, setInput] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quota, setQuota] = useState<Quota | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,8 +46,19 @@ export function ChatPanel() {
   }, []);
 
   useEffect(() => {
+    void Promise.resolve(supabase.functions.invoke('soipie', { body: { action: 'status' } }))
+      .then((r) => setQuota((r?.data?.quota as Quota) ?? null))
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' });
   }, [messages, pending]);
+
+  async function refreshQuota() {
+    const { data } = await supabase.functions.invoke('soipie', { body: { action: 'status' } });
+    if (data?.quota) setQuota(data.quota as Quota);
+  }
 
   async function send(text: string) {
     const message = text.trim();
@@ -52,7 +69,9 @@ export function ChatPanel() {
     setMessages((m) => [...m, { id: `local-${Date.now()}`, role: 'user', content: message }]);
     const { data, error: err } = await supabase.functions.invoke('soipie', { body: { message } });
     setPending(false);
+    if (data?.quota) setQuota(data.quota as Quota);
     if (err || !data?.reply) {
+      if (err) void refreshQuota();
       setError(err ? await errorMessage(err) : 'Soipie zegt niks. Verdacht.');
       return;
     }
@@ -75,6 +94,11 @@ export function ChatPanel() {
         {pending && <div className="bubble assistant muted">Soipie denkt na…</div>}
         <div ref={end} />
       </div>
+      {quota && (
+        <p className="muted" data-testid="quota">
+          Nog {quota.mine.left} van {quota.mine.limit} berichten vandaag voor jou · {quota.group.left} van {quota.group.limit} voor de groep
+        </p>
+      )}
       {error && <p className="error">{error}</p>}
       <div className="row suggestions">
         {SUGGESTIONS.map((s) => (

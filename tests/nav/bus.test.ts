@@ -50,8 +50,23 @@ describe('bus timetable', () => {
     expect(tripRuns({ ...trip(600), we: true, days: 'sa' }, sun)).toBe(false);
     expect(tripRuns({ ...trip(600), we: true, days: 'su' }, sun)).toBe(true);
     expect(tripRuns({ ...trip(600), we: true, days: 'su' }, sat)).toBe(false);
-    expect(tripRuns({ ...trip(600), until: '2026-09-20' }, wednesday(9))).toBe(false);
-    expect(tripRuns({ ...trip(600), until: '2027-02-17' }, wednesday(9))).toBe(true);
+    expect(tripRuns({ ...trip(600), periods: [['2026-12-19', '2027-02-16']] }, wednesday(9))).toBe(false);
+    expect(tripRuns({ ...trip(600), periods: [['2026-12-13', '2027-01-01'], ['2027-02-17', '2027-05-14']] }, wednesday(9))).toBe(true);
+  });
+
+  it('knows school days, holidays and the Saturday timetable on 24 December', () => {
+    const cal = { holidays: ['2027-01-06'], saturdays: ['2026-12-24'], schoolBreaks: [['2027-02-15', '2027-02-21']] as [string, string][] };
+    const schoolWeek = new Date(2027, 2, 3);
+    expect(tripRuns(trip(600, { school: 'S' }), schoolWeek, cal)).toBe(true);
+    expect(tripRuns(trip(600, { school: 'F' }), schoolWeek, cal)).toBe(false);
+    expect(tripRuns(trip(600, { school: 'S' }), wednesday(9), cal)).toBe(false); // semesterferien
+    expect(tripRuns(trip(600, { school: 'F' }), wednesday(9), cal)).toBe(true);
+    // Epiphany, a Wednesday: Sunday timetable.
+    expect(tripRuns(trip(600), new Date(2027, 0, 6), cal)).toBe(false);
+    expect(tripRuns(trip(600, { we: true, days: 'su' }), new Date(2027, 0, 6), cal)).toBe(true);
+    // Christmas Eve, a Thursday: Saturday timetable.
+    expect(tripRuns(trip(600, { we: true, days: 'sa' }), new Date(2026, 11, 24), cal)).toBe(true);
+    expect(tripRuns(trip(600), new Date(2026, 11, 24), cal)).toBe(false);
   });
 
   it('lists departures once per minute and skips the last stop of a trip', () => {
@@ -129,6 +144,17 @@ describe('shipped timetable', () => {
     const up = data.directions.find((d) => d.id === 'up')!;
     const from = up.stops.indexOf('bad-gastein-bahnhof');
     expect(up.stops.at(-1)).toBe('sportgastein-goldbergbahn');
-    expect(departures(up, from, wednesday(10)).length).toBeGreaterThan(5);
+    expect(departures(up, from, wednesday(10), data.calendar).length).toBeGreaterThan(5);
+  });
+
+  it('matches the winter timetable during the trip (3 March 2027, a school day)', () => {
+    const up = data.directions.find((d) => d.id === 'up')!;
+    const at = (stop: string, date: Date) => departures(up, up.stops.indexOf(stop), date, data.calendar).map((d) => hhmm(d.min));
+    const wed = new Date(2027, 2, 3);
+    expect(at('bad-gastein-bahnhof', wed).slice(0, 6)).toEqual(['05:29', '05:49', '06:30', '07:33', '08:03', '08:33']);
+    // The school-day bus at 18:33 runs, the Dorfgastein shuttle (553) stopped on 26 February.
+    expect(at('bad-gastein-bahnhof', wed)).toContain('18:33');
+    expect(at('dorfgastein-gipfelbahn-fulseck-talstation', wed)).toEqual([]);
+    expect(at('dorfgastein-gipfelbahn-fulseck-talstation', new Date(2027, 1, 23))).toContain('08:30');
   });
 });

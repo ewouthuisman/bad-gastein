@@ -250,6 +250,7 @@ export function buildPlaces(osm: OverpassJson, graph: SkiGraph, maxSnapM = 150):
       osmId: `${el.type}/${el.id}`,
       website: t.website ?? t['contact:website'],
       menuUrl: t['website:menu'] ?? t.menu,
+      cuisine: t.cuisine ?? (t.tourism === 'alpine_hut' ? 'alpine_hut' : undefined),
     });
   }
   return places;

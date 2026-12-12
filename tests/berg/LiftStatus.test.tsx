@@ -1,24 +1,31 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { LiftStatus } from '../../src/features/berg/LiftStatus';
 
 const now = new Date('2027-03-02T09:30:00Z');
+const at = '2027-03-02T09:15:00Z';
 
 describe('LiftStatus', () => {
-  it('lists closed lifts first and shows when it was updated', () => {
-    render(
-      <LiftStatus
-        now={now}
-        items={[
-          { id: 'lift:stubnerkogel i', name: 'Stubnerkogelbahn I', kind: 'lift', is_open: true, updated_at: '2027-03-02T09:15:00Z' },
-          { id: 'lift:graukogel i', name: 'Graukogelbahn I', kind: 'lift', is_open: false, updated_at: '2027-03-02T09:15:00Z' },
-        ]}
-      />,
-    );
-    const names = screen.getAllByRole('listitem').map((li) => li.textContent);
-    expect(names[0]).toContain('Graukogelbahn I');
+  const items = [
+    { id: 'lift:graukogel i', name: 'Graukogelbahn I', kind: 'lift' as const, is_open: false, updated_at: at, area: 'Graukogel', position: 20 },
+    { id: 'lift:stubnerkogel i', name: 'Stubnerkogelbahn I', kind: 'lift' as const, is_open: true, updated_at: at, area: 'Schlossalm · Angertal · Stubnerkogel', position: 2 },
+    { id: 'lift:schlossalm i', name: 'Schlossalmbahn I', kind: 'lift' as const, is_open: false, updated_at: at, area: 'Schlossalm · Angertal · Stubnerkogel', position: 0 },
+    { id: 'piste:H3', name: 'H3 Hamburger', kind: 'piste' as const, is_open: true, updated_at: at, area: 'Schlossalm · Angertal · Stubnerkogel', position: 40 },
+  ];
+
+  it('groups lifts per area in the site order and colours them', () => {
+    render(<LiftStatus now={now} items={items} />);
+    const areas = screen.getAllByRole('region');
+    expect(areas.map((a) => a.getAttribute('aria-label'))).toEqual(['Schlossalm · Angertal · Stubnerkogel', 'Graukogel']);
+    const sas = within(areas[0]);
+    expect(sas.getByText(/1\/2 liften open/)).toBeInTheDocument();
+    const chips = sas.getAllByRole('listitem');
+    expect(chips[0]).toHaveTextContent('Schlossalmbahn I');
+    expect(chips[0]).toHaveClass('closed');
+    expect(chips[1]).toHaveClass('open');
+    expect(screen.queryByText(/dicht/i)).toBeNull();
     expect(screen.getByText(/15 min geleden/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Officiële status' })).toHaveAttribute('href', expect.stringContaining('skigastein'));
+    expect(screen.getByRole('link', { name: 'Officiële status' })).toHaveAttribute('href', expect.stringContaining('gastein.com'));
   });
 
   it('says the status is unknown without data', () => {

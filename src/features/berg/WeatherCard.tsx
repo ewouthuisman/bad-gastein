@@ -1,8 +1,11 @@
 import { Fragment, useEffect, useState } from 'react';
 import { fetchWeather, weatherText, WEATHER_POINTS, type DayForecast, type Weather } from '../../../supabase/functions/_shared/weather.ts';
 
-const CACHE_KEY = 'weather-cache-v2';
+const CACHE_KEY = 'weather-cache-v3';
 const CACHE_MS = 30 * 60_000;
+/** Days shown until "Laad meer"; then everything Open-Meteo forecasts. */
+const SHORT_DAYS = 5;
+const MAX_DAYS = 16;
 
 function cached(): Weather | null {
   try {
@@ -40,10 +43,11 @@ export function WeatherCard() {
   const [weather, setWeather] = useState<Weather | null>(cached);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
     if (weather) return;
-    fetchWeather()
+    fetchWeather(fetch, MAX_DAYS)
       .then((w) => {
         setWeather(w);
         try {
@@ -67,7 +71,7 @@ export function WeatherCard() {
               <tr><th /><th>{WEATHER_POINTS.valley.label}</th><th>{WEATHER_POINTS.summit.label}</th></tr>
             </thead>
             <tbody>
-              {weather.valley.map((v, i) => {
+              {weather.valley.slice(0, all ? undefined : SHORT_DAYS).map((v, i) => {
                 const s = weather.summit[i];
                 const isOpen = open === v.date;
                 return (
@@ -98,7 +102,11 @@ export function WeatherCard() {
               })}
             </tbody>
           </table>
-          <p className="muted small-print">Tik op een dag voor meer details. Sneeuw is de verwachte nieuwe sneeuwval.</p>
+          {weather.valley.length > SHORT_DAYS && (
+            <button type="button" className="weather-more" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? 'Toon minder' : 'Laad meer'}
+            </button>
+          )}
         </>
       )}
     </div>

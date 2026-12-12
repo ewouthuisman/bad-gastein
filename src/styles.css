@@ -65,7 +65,7 @@ a { color: var(--accent); }
   border: 1px solid #ffffff22; border-radius: 10px; padding: 10px 12px; }
 .chip { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); font-size: 0.8rem; }
 .chip.on { background: var(--accent); color: var(--accent-ink); }
-.chip.open { background: #1d4d36; } .chip.closed { background: #5a2020; }
+.chip.open { background: #1f6b45; } .chip.closed { background: #7a2626; }
 .error { color: var(--bad); }
 .placeholder { background: #ffb54733; color: var(--accent); padding: 0 4px; border-radius: 4px; }
 .sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; background: var(--surface);
@@ -103,7 +103,17 @@ a { color: var(--accent); }
 .option-btn { width: 100%; display: flex; justify-content: space-between; text-align: left; }
 .count { opacity: 0.8; }
 .voters { font-size: 0.8rem; padding: 2px 4px 0; }
-.pick-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 40dvh; overflow: auto; margin: 8px 0 12px; }
+.place-list { max-height: 50dvh; overflow: auto; margin: 2px 0 12px; }
+.place-list h3 { margin: 12px 0 2px; font-size: .95rem; color: var(--accent); }
+.place-list section:first-child h3 { margin-top: 0; }
+.place-head, .place-row { display: grid; grid-template-columns: 1fr 2.9rem 6.2rem; gap: 8px; align-items: center; }
+.place-head { font-size: .7rem; padding: 8px 8px 0; }
+.place-head span:not(:first-child), .place-row .rating, .place-row .walk { text-align: right; white-space: nowrap; }
+.place-row { width: 100%; background: var(--surface-2); color: var(--text); border: 0; border-radius: 8px; padding: 9px 8px; margin: 3px 0; font: inherit; text-align: left; cursor: pointer; }
+.place-row:active { filter: brightness(1.2); }
+.place-row .name { overflow-wrap: anywhere; line-height: 1.25; }
+.place-row .rating { color: #f5c542; font-size: .85rem; }
+.place-row .walk { font-size: .75rem; color: var(--muted); }
 .search { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid #ffffff22; border-radius: 10px; padding: 10px 12px; }
 
 .gauge { width: 100%; max-width: 320px; display: block; margin: 0 auto; color: var(--text); }
@@ -132,6 +142,10 @@ a { color: var(--accent); }
 .steps { padding-left: 22px; margin: 8px 0 0; }
 .steps li { padding: 6px 0; line-height: 1.35; }
 .status-grid { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.status-area { margin-top: 14px; }
+.status-area h3 { font-size: 0.95rem; margin: 0 0 8px; }
+.status-area details { margin-top: 8px; }
+.status-area summary { cursor: pointer; margin-bottom: 6px; font-size: 0.85rem; }
 .weather { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .weather th, .weather td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #ffffff10; vertical-align: top; }
 
@@ -145,6 +159,7 @@ a { color: var(--accent); }
 .option { position: relative; }
 .remove-option { position: absolute; right: -6px; top: -6px; width: 24px; height: 24px; border-radius: 12px; border: 0; background: var(--surface); color: var(--muted); cursor: pointer; font-size: 12px; }
 .weather-toggle { appearance: none; background: none; border: 0; padding: 4px 0; min-height: 32px; color: var(--accent); font: inherit; text-align: left; cursor: pointer; }
+.weather-more { display: block; width: 100%; margin-top: 8px; padding: 10px 0; appearance: none; background: none; border: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-align: center; }
 .weather-detail td { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
 .weather-detail-title { text-transform: capitalize; font-weight: 600; margin-bottom: 8px; }
 .weather-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -159,3 +174,9 @@ a { color: var(--accent); }
 
 .google-info p { margin: 6px 0; }
 .google-info ul { margin: 4px 0; padding-left: 18px; }
+
+/* Navigation: Van/Naar as a broad choice with the exact spot beneath it. */
+.nav-endpoint { margin-bottom: 4px; }
+.nav-endpoint .field { margin-bottom: 6px; }
+.nav-spot { width: 100%; margin: 0 0 12px; background: var(--surface-2); color: var(--text);
+  border: 1px solid #ffffff22; border-radius: 10px; padding: 10px 12px; font: inherit; }

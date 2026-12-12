@@ -1,6 +1,7 @@
 // Fetches Google Maps rating, review count, price level, opening hours and more for every restaurant,
 // après-ski bar and dinner place, and writes public/data/place-ratings.json (keyed by place id).
-// Needs GOOGLE_PLACES_API_KEY (Places API (New) enabled). Run once a month before the trip, e.g.:
+// Needs GOOGLE_PLACES_API_KEY (Places API (New) enabled). Runs automatically every 21 days via
+// .github/workflows/refresh-ratings.yml; run by hand with:
 //   GOOGLE_PLACES_API_KEY=… npx tsx scripts/fetch-google-places.ts
 // Only places without a match keep no entry; existing entries are kept unless --refresh is passed.
 // Google's terms only allow caching this data for 30 days, so re-run it shortly before departure.
