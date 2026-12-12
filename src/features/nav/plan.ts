@@ -1,11 +1,11 @@
-import type { LatLng } from '../../lib/geo';
+import { polylineLengthM, type LatLng } from '../../lib/geo';
 import { DIFFICULTY_LABELS, type Profile } from '../../lib/types';
 import type { MyPosition } from '../location/useLocationSharing';
 import type { MapPerson } from '../map/layers';
 import type { AppPlace } from '../map/places';
 import { AREAS } from './areas';
 import { stopNode, withBus, type BusData } from './bus';
-import { describeRoute } from './describe';
+import { describeRouteSteps, type StepKind } from './describe';
 import { avoidingBus, directWalk, fallbackAccess, withValleyWalks, type Spot } from './fallback';
 import { WALK_MPS, withClimbs } from './graph';
 import { withWalks } from './walk';
@@ -58,10 +58,48 @@ export type Plan =
       drawn: GEdge[];
       usesBus: boolean;
       steps: string[];
+      /** The same steps placed along the route, for turn-by-turn navigation. */
+      guide: Guide;
       /** Why this is not an ordinary route, when it is not. */
       notes: string[];
       note?: string;
     };
+
+/** One step of the route, and how far along the drawn line (in metres) it starts. */
+export interface GuideStep {
+  text: string;
+  kind: StepKind;
+  startM: number;
+}
+
+/** The whole route as one line, with the steps placed along it. */
+export interface Guide {
+  /** [lat, lng] from start to end. */
+  line: [number, number][];
+  lengthM: number;
+  steps: GuideStep[];
+}
+
+/**
+ * Joins the drawn edges into one line and places each step at the start of its first edge. `at` counts in the
+ * route's own edges, which sit in `drawn` after `shift` walks onto the network.
+ */
+export function buildGuide(drawn: GEdge[], steps: { text: string; kind: StepKind; at: number }[], shift: number): Guide {
+  const line: [number, number][] = [];
+  const offsets: number[] = [];
+  let total = 0;
+  for (const e of drawn) {
+    offsets.push(total);
+    const g = e.geometry;
+    const last = line[line.length - 1];
+    const join = last && g[0] && last[0] === g[0][0] && last[1] === g[0][1] ? g.slice(1) : g;
+    if (last && join[0]) total += polylineLengthM([last, join[0]]);
+    total += polylineLengthM(join);
+    line.push(...join);
+  }
+  const startOf = (at: number) => (at < 0 ? 0 : offsets[at + shift] ?? total);
+  return { line, lengthM: total, steps: steps.map((s) => ({ text: s.text, kind: s.kind, startM: startOf(s.at) })) };
+}
 
 const FAR_FROM_PISTE_M = 400;
 
@@ -164,8 +202,10 @@ export function planRoute(p: PlanInput): Plan {
       const walkM = Math.round(street?.lengthM ?? direct.walkM);
       const minutes = Math.round((direct.seconds * walkM) / direct.walkM / 60);
       const drawn: GEdge[] = [{ id: 'S:direct', from: 'S:direct', to: 'S:direct', kind: 'link', lengthM: walkM, geometry: street?.geometry ?? straight(a.spot, b.spot) }];
-      const steps = walkM < 30 ? [] : [`Loop ongeveer ${Math.round(walkM / 10) * 10} m naar ${b.name}`];
-      return { route: { totalM: walkM, minutes }, drawn, usesBus: false, steps, notes: [], note: a.note };
+      const walkStep = { text: `Loop ongeveer ${Math.round(walkM / 10) * 10} m naar ${b.name}`, kind: 'walk' as const, at: 0 };
+      const steps = walkM < 30 ? [] : [walkStep.text];
+      const guide = buildGuide(drawn, walkM < 30 ? [] : [walkStep], 0);
+      return { route: { totalM: walkM, minutes }, drawn, usesBus: false, steps, guide, notes: [], note: a.note };
     }
     if (!fb.ok) return { error: failure(fb, p.hasBus) };
     r = fb;
@@ -195,6 +235,7 @@ export function planRoute(p: PlanInput): Plan {
   const drawn = [...(startWalk ? [walkEdge('S:start', startWalk)] : []), ...edges, ...(endWalk ? [walkEdge('S:end', endWalk)] : [])];
   const route = { totalM: Math.round(r.totalM + extraM), minutes: Math.round(r.minutes + extraM / WALK_MPS / 60) };
   const usesBus = edges.some((x) => x.kind === 'bus');
-  const steps = describeRoute(edges, { graph: g, destination, destinationName: b.name, notes: p.notes, startWalkM, endWalkM });
-  return { route, drawn, usesBus, steps, notes, note: a.note };
+  const routeSteps = describeRouteSteps(edges, { graph: g, destination, destinationName: b.name, notes: p.notes, startWalkM, endWalkM });
+  const guide = buildGuide(drawn, routeSteps, startWalk ? 1 : 0);
+  return { route, drawn, usesBus, steps: routeSteps.map((s) => s.text), guide, notes, note: a.note };
 }

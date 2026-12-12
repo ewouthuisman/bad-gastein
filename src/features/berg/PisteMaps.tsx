@@ -19,7 +19,7 @@ export function PisteMaps() {
   return (
     <div className="card">
       <h2 style={{ marginTop: 0 }}>Pistekaarten</h2>
-      <p className="muted">De kaart hierboven (uit OpenStreetMap) werkt ook zonder bereik.</p>
+      <p className="muted">De kaart onder <em>Navigatie</em> (uit OpenStreetMap) werkt ook zonder bereik.</p>
       <div className="row">
         {pdf && <a className="btn small primary" href={pdf} target="_blank" rel="noreferrer">Officiële pistekaart (PDF)</a>}
         <a className="btn small" href={DOWNLOADS} target="_blank" rel="noreferrer">Skigastein downloads</a>

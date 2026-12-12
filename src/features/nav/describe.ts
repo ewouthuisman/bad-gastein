@@ -173,10 +173,30 @@ function walkEnd(edges: GEdge[], graph?: SkiGraph): string | undefined {
   return label?.replace(/ \((dal|berg)\)$/, '').replace(/^Halte /, 'halte ');
 }
 
+/** What a step does, for its icon in the navigation screen. */
+export type StepKind = 'walk' | 'lift' | 'piste' | 'bus' | 'arrive';
+
+export interface RouteStep {
+  text: string;
+  kind: StepKind;
+  /**
+   * Where the step starts: the index in `edges` of its first edge; -1 for the walk onto the network before the
+   * first edge, `edges.length` for what comes after the last one (the walk to the destination, arriving).
+   */
+  at: number;
+}
+
 export function describeRoute(edges: GEdge[], opts: DescribeOpts = {}): string[] {
+  return describeRouteSteps(edges, opts).map((s) => s.text);
+}
+
+/** The route as steps, each with what it does and where along the edges it starts. */
+export function describeRouteSteps(edges: GEdge[], opts: DescribeOpts = {}): RouteStep[] {
   const groups = group(edges);
   const destName = opts.destination?.name ?? opts.destinationName;
-  const steps: string[] = [];
+  const steps: RouteStep[] = [];
+  const indexOf = new Map(edges.map((e, i) => [e, i]));
+  const startOf = (gr: Group) => Math.min(...[...gr.edges, ...gr.absorbed].map((e) => indexOf.get(e) ?? edges.length));
   // Walking onto the network straight into another walk reads as one walk.
   const leadingWalk = groups[0]?.kind === 'link' ? opts.startWalkM ?? 0 : 0;
   // So does a walk that ends in the walk to the destination.
@@ -185,7 +205,7 @@ export function describeRoute(edges: GEdge[], opts: DescribeOpts = {}): string[]
   if (!leadingWalk && (opts.startWalkM ?? 0) >= LONG_WALK_M) {
     const first = groups[0]?.edges[0];
     const target = first?.kind === 'lift' && first.name ? `lift ${first.name}` : first?.kind === 'bus' ? `halte ${first.name}` : 'de piste';
-    steps.push(walk(opts.startWalkM!, target));
+    steps.push({ text: walk(opts.startWalkM!, target), kind: 'walk', at: -1 });
   }
   groups.forEach((gr, i) => {
     const first = gr.edges[0];
@@ -206,7 +226,8 @@ export function describeRoute(edges: GEdge[], opts: DescribeOpts = {}): string[]
     }
     if (!text) return;
     const note = gr.edges.map((e) => opts.notes?.get(e.id)).find(Boolean);
-    steps.push(note ? `${text} — let op: ${note}` : text);
+    const kind: StepKind = gr.kind === 'link' ? 'walk' : gr.kind;
+    steps.push({ text: note ? `${text} — let op: ${note}` : text, kind, at: i === 0 && leadingWalk ? -1 : startOf(gr) });
   });
 
   const dest = opts.destination;
@@ -214,14 +235,14 @@ export function describeRoute(edges: GEdge[], opts: DescribeOpts = {}): string[]
   if (walkedThere) {
     // The last step already walks there.
   } else if (destName && (opts.endWalkM ?? 0) >= LONG_WALK_M) {
-    steps.push(walk(opts.endWalkM!, destName));
+    steps.push({ text: walk(opts.endWalkM!, destName), kind: 'walk', at: edges.length });
   } else if (dest && lastGroup?.kind === 'piste') {
     const f = fractionAlong(lastGroup.edges, opts.graph);
     const where = f < 0.25 ? 'aan het begin van' : f <= 0.75 ? 'halverwege' : 'onderaan';
     const last = lastGroup.edges[lastGroup.edges.length - 1];
-    steps.push(`${dest.name} ligt ${where} ${pisteLabel(last)}, ${side(last, dest)}`);
+    steps.push({ text: `${dest.name} ligt ${where} ${pisteLabel(last)}, ${side(last, dest)}`, kind: 'arrive', at: edges.length });
   } else if (dest) {
-    steps.push(`${dest.name} is je bestemming`);
+    steps.push({ text: `${dest.name} is je bestemming`, kind: 'arrive', at: edges.length });
   }
   return steps;
 }
