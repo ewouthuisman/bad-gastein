@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { haversineM, type LatLng } from '../../lib/geo';
 import type { GEdge, SkiGraph } from '../nav/types';
 import type { AppPlace } from './places';
 import { HOUSE_CENTER, peopleGeoJson, pisteGeoJson, placesGeoJson, routeGeoJson, type MapPerson } from './layers';
@@ -22,6 +23,20 @@ maplibregl.setWorkerUrl(new URL('maplibre/maplibre-gl-worker.mjs', document.base
 
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const ALL: Set<MapFilter> = new Set(['people', 'restaurant', 'apres', 'lifts']);
+/**
+ * How far the start or end of the route must move before the map fits it again. The route is worked out anew on
+ * every GPS fix (its start is then the raw position, which drifts) and every minute with the bus on; fitting each
+ * time would snap back anyone panning the map.
+ */
+const REFIT_M = 200;
+
+function endpoints(route: GEdge[]): { start: LatLng; end: LatLng } | null {
+  const first = route[0]?.geometry[0];
+  const lastEdge = route[route.length - 1]?.geometry;
+  const last = lastEdge?.[lastEdge.length - 1];
+  if (!first || !last) return null;
+  return { start: { lat: first[0], lng: first[1] }, end: { lat: last[0], lng: last[1] } };
+}
 
 function webglAvailable(): boolean {
   try {
@@ -37,6 +52,7 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
   const map = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
   const [supported] = useState(webglAvailable);
+  const fitted = useRef<{ start: LatLng; end: LatLng } | null>(null);
   const handlers = useRef({ onSelectPlace, onSelectPerson });
   handlers.current = { onSelectPlace, onSelectPerson };
 
@@ -142,11 +158,18 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
     if (!ready || !m) return;
     const data = routeGeoJson(route ?? []);
     (m.getSource('route') as GeoJSONSource).setData(data);
-    if (route?.length) {
-      const b = new maplibregl.LngLatBounds();
-      for (const e of route) for (const [lat, lng] of e.geometry) b.extend([lng, lat]);
-      m.fitBounds(b, { padding: 60, maxZoom: 15 });
+    const ends = endpoints(route ?? []);
+    if (!ends) {
+      fitted.current = null;
+      return;
     }
+    // Only fit a new trip: a start or end that moved, not the same trip worked out again.
+    const prev = fitted.current;
+    if (prev && haversineM(prev.start, ends.start) < REFIT_M && haversineM(prev.end, ends.end) < REFIT_M) return;
+    fitted.current = ends;
+    const b = new maplibregl.LngLatBounds();
+    for (const e of route!) for (const [lat, lng] of e.geometry) b.extend([lng, lat]);
+    m.fitBounds(b, { padding: 60, maxZoom: 15 });
   }, [ready, route]);
 
   if (!supported) {
