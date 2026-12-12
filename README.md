@@ -53,7 +53,7 @@ npm run dev
 - Tests: `npx vitest run` (app) en `npx supabase test db` (database/RLS).
 - Pistenetwerk opnieuw bouwen: `npx tsx scripts/fetch-osm.ts` (alleen als je verse OSM-data wilt),
   `npx tsx scripts/build-ski-graph.ts`, daarna `npx tsx scripts/check-routes.ts`.
-- Busdienstregeling vervangen: zet het PDF in `data/` (bijv. `data/linie-550-winter-2026-27.pdf`), draai `npx tsx scripts/build-bus.ts data/<bestand>.pdf` (vereist `pdftotext`, pakket `poppler-utils`) en commit het resultaat `public/data/bus.json`. Het wordt automatisch gedeployed.
+- Busdienstregeling vervangen: zet het PDF in `data/` (bijv. `data/linie-550-winter-2026-27.pdf`), draai `npx tsx scripts/build-bus.ts data/<bestand>.pdf` (vereist `pdftotext`, pakket `poppler-utils`) en commit het resultaat `public/data/bus.json`. Het wordt automatisch gedeployed; Soipie leest het na een push naar `main` binnen 6 uur van GitHub (geen nieuwe deploy van de functie nodig).
   Nu staat er Postbus lijn 550/553, dienstregeling vanaf 13-12-2026 (`data/linie-550-winter-2026-27.pdf`). De voetnoten
   (22 = alleen 19-12 t/m 26-02, 50/51 = zomer/winter, S/F = schooldag/schoolvrij, SA/SoF), de Salzburger schoolvakanties
   en de feestdagen staan bovenin `scripts/build-bus.ts`; pas die aan bij een nieuwe PDF (het script stopt bij een onbekende voetnoot).
