@@ -15,21 +15,21 @@
 | Chatgeschiedenis meegestuurd | laatste 10 berichten | `soipie/index.ts` |
 | Max. uitvoer Soipie-antwoord | 600 tokens (thinking uit, geen afkapping meer midden in een zin) | `soipie/index.ts` |
 | Soipen-commentaar: wanneer | alleen tijdens de reis (28 feb t/m de nacht van 6 op 7 mrt tot 02:00), niet tussen 02:00 en 10:00; de app vraagt er buiten de reis niet eens om | `soipen-comment/index.ts`, `useSoipen.ts`, `inTrip` in `time.ts` |
-| Soipen-commentaar: hoe | uit een cache van zinnen per modus (`soipen_lines`). Een persoonszin is een sjabloon met `{naam}` en wordt voor iedereen in dezelfde modus hergebruikt: alleen de naam wordt vervangen, dus 0 tokens. Iemand houdt zijn zin 2 uur zolang modus en score gelijk blijven. Zinnen ouder dan 36 uur vervallen | `_shared/soipenLines.ts` |
-| Soipen-commentaar: AI-aanroep | alleen als een benodigde modus minder dan 6 persoons- of 3 groepszinnen heeft: één aanroep vult 8 + 4 zinnen per modus bij. Max. 12 pogingen per dag; daarna cache en vaste zinnen | `soipen-comment/index.ts` (`MAX_LLM_ATTEMPTS_PER_DAY`) |
+| Soipen-commentaar: hoe | geen AI tijdens de reis. Tabel `soipen_lines` heeft voor elk percentage 0-100 vooraf gemaakte zinnen (6 persoonlijk met `{naam}`, 4 voor de groep). Er wordt een willekeurige zin voor het exacte percentage gekozen en de naam ingevuld. Is dat percentage op, dan het dichtstbijzijnde in dezelfde modus, dan `fallbackLines.ts`. Iemand houdt zijn zin 2 uur zolang het percentage gelijk blijft | `soipen-comment/index.ts`, `_shared/soipenLines.ts` |
+| Vooraf vullen (tijdelijk) | `soipen-prewarm`, elke 5 min via cron: 2 batches van 3 percentages per run, alleen Gemma. Haalt zichzelf uit cron als alles vol is, of na 200 pogingen. Lezen en slechte zinnen verwijderen: Beheer → "Soipen-commentaar (vooraf gemaakt)" | `soipen-prewarm/index.ts`, migratie `soipen_line_pool` |
 | Soipen-commentaar minimaal tussen twee runs | 5 min (ook bij aanroep vanuit de app) | `soipen-comment/index.ts` (`MIN_INTERVAL_MS`) |
 | Liftstatus (gastein.com, geen AI) | elke 15 min tijdens liftopeningstijden, alleen van de dag vóór de reis t/m de laatste dag | `lift-status/index.ts` |
 | Gemini-modellen per aanroep | race: gezondste model eerst; na 4 s zonder antwoord (of direct bij een fout) start het volgende erbij, max. 2 tegelijk. Elk gestart model telt mee voor zijn quotum, ook als het verliest, dus een chatbericht kost hooguit 2 geslaagde aanroepen (was 4), eerste antwoord wint | `_shared/llm.ts` (`HEDGE_MS`, `MAX_PARALLEL`) |
 | Tijd per model / totaal | 10 s / 22 s | `_shared/llm.ts` (`CALL_TIMEOUT_MS`, `GEMINI_BUDGET_MS`) |
 | Modelgezondheid | uit `llm_log` van de laatste 15 min (gedeeld door alle instanties): model dat net antwoordde voor deze functie eerst; `429` 10 min achteraan, `503`/timeout/leeg 3 min | `_shared/models.ts` (`cooldownsFromLog`, `provenModels`) |
-| Modellen Soipen-commentaar | alleen Gemma, nooit Flash of Flash-Lite: die quota zijn voor de chat | `soipen-comment/index.ts` (`prefer: 'gemma'`), `_shared/models.ts` |
+| Modellen Soipen-commentaar | alleen Gemma (bij het vooraf vullen), nooit Flash of Flash-Lite: die quota zijn voor de chat | `soipen-prewarm/index.ts` (`prefer: 'gemma'`), `_shared/models.ts` |
 
 ## Wat er op 2026-12-12 misging
 - Niet het quotum en niet onze berichtenlimiet: de nieuwste gratis modellen (`gemini-3.8/3.7-flash`) gaven `503 high demand` of bleven 12 s hangen. Ze werden één voor één geprobeerd met 12 s timeout, dus na 2-3 modellen was de 30 s op en kwam het offline-antwoord, terwijl `gemini-flash-lite-latest` in ~1 s antwoordde.
 - Opgelost met de race en de modelgezondheid hierboven. Gratis gebruikers worden bij drukte door Google als eerste geweigerd; betaald (billing aan op de key) is de structurele oplossing.
 
 ## Belasting op de quota
-- Commentaar: buiten de reis 0. Tijdens de reis meestal een paar Gemma-aanroepen per dag (één per modus die leeg raakt), max. 12 pogingen. Voorheen ~32 per dag het hele jaar, plus elke keer dat iemand de Soipie-tab opende.
+- Commentaar: eenmalig ~34 Gemma-aanroepen om alles vooraf te vullen (101 percentages, 3 per aanroep), daarna 0. Voorheen ~32 per dag het hele jaar, plus elke keer dat iemand de Soipie-tab opende.
 - Chat: maximaal 150 aanroepen per dag. Een volle Flash kost alleen een snelle `429`, daarna gaat het door naar Flash-Lite en Gemma.
 
 ## Als alles op is
