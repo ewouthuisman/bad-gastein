@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.121.0 # same as the supabase devDependency
       - name: Project ref
         id: ref
         env:
@@ -42,7 +42,7 @@ jobs:
       - name: Apply migrations
         run: |
           if [ -z "$SUPABASE_DB_PASSWORD" ]; then echo "::warning::SUPABASE_DB_PASSWORD ontbreekt, migraties overgeslagen"; exit 0; fi
-          supabase db push --include-all
+          supabase db push --linked --include-all
       - name: Deploy edge functions
         # verify_jwt per function comes from supabase/config.toml.
         run: supabase functions deploy --use-api --project-ref "${{ steps.ref.outputs.ref }}"
