@@ -43,7 +43,7 @@ describe('findRoute', () => {
   });
 
   it('reports closed when the only path uses a closed lift', () => {
-    expect(findRoute(graph, 'C', 'A', { ...open, closedStatusIds: new Set(['lift 1']) })).toEqual({ ok: false, reason: 'closed' });
+    expect(findRoute(graph, 'C', 'A', { ...open, closedStatusIds: new Set(['lift 1']) })).toEqual({ ok: false, reason: 'closed', closedLifts: ['Lift 1'] });
   });
 
   it('estimates minutes with lift speed and boarding time', () => {

@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { describeRoute } from './describe';
-import { stopNode, withBus, type BusData } from './bus';
-import { withWalks } from './walk';
-import { withStreets, type StreetRouter } from './streets';
-import { WALK_MPS } from './graph';
-import { accessPoints, findRoute, type Access } from './route';
+import type { BusData } from './bus';
+import type { StreetRouter } from './streets';
+import { busGraph, fallbackGraphOf, planRoute, walkGraph } from './plan';
 import type { GEdge, SkiGraph } from './types';
 import type { AppPlace } from '../map/places';
 import type { MapPerson } from '../map/layers';
@@ -12,7 +9,6 @@ import type { MyPosition } from '../location/useLocationSharing';
 import type { Profile } from '../../lib/types';
 import { DIFFICULTY_LABELS } from '../../auth/ProfileSheet';
 import { AREAS, type AreaKey } from './areas';
-import type { LatLng } from '../../lib/geo';
 
 export interface NavPanelProps {
   graph: SkiGraph;
@@ -48,53 +44,6 @@ function savedBusPref(): boolean {
     return false;
   }
 }
-
-const FAR_FROM_PISTE_M = 400;
-
-/** Where an endpoint is: the access points onto the network, and the actual spot when it is not a node. */
-type Resolved = { points: Access[]; spot?: LatLng; note?: string } | { error: string };
-
-/** Endpoint values: 'here', 'node:<id>', 'person:<id>', or a place id. */
-function resolve(value: string, p: NavPanelProps): Resolved {
-  if (value === 'here') {
-    if (!p.position) return { error: 'Je locatie is nog onbekend. Kies een startpunt of deel je locatie.' };
-    const points = accessPoints(p.graph, p.position.lat, p.position.lng);
-    const spot = { lat: p.position.lat, lng: p.position.lng };
-    return points[0].walkM > FAR_FROM_PISTE_M
-      ? { points, spot, note: `Je bent ${Math.round(points[0].walkM)} m van de piste; de route begint bij het dichtstbijzijnde punt.` }
-      : { points, spot };
-  }
-  if (value.startsWith('node:')) {
-    // Several ids when one lift is drawn as more than one node (e.g. the conveyor belts).
-    const points = value.slice(5).split('|').flatMap((id) =>
-      // Standing at a stop you can board there, or walk off from it.
-      id.startsWith(stopNode('')) ? [{ nodeId: id, walkM: 0 }, { nodeId: `off:${id.slice(4)}`, walkM: 0 }] : [{ nodeId: id, walkM: 0 }],
-    );
-    return { points };
-  }
-  if (value.startsWith('area:')) {
-    // A whole mountain: its valley station.
-    const area = AREAS.find((a) => a.key === value.slice(5));
-    const station = p.graph.nodes.filter((n) => area && n.area === area.key && n.label === `${area.anchorLift} (dal)`);
-    return station.length ? { points: station.map((n) => ({ nodeId: n.id, walkM: 0 })) } : { error: 'Van die berg is geen dalstation bekend.' };
-  }
-  if (value.startsWith('person:')) {
-    const person = p.people.find((x) => x.id === value.slice(7));
-    if (!person || person.lat == null || person.lng == null) return { error: 'Van die persoon is geen locatie bekend.' };
-    return { points: accessPoints(p.graph, person.lat, person.lng), spot: { lat: person.lat, lng: person.lng } };
-  }
-  const place = p.places.find((x) => x.id === value);
-  if (!place) return { error: 'Kies een bestemming.' };
-  if (!place.nodeId) return { error: `${place.name} ligt niet aan de piste — loop of neem de bus.` };
-  // Every piste point beside the place counts: the nearest one may sit on a piste that only goes the wrong way.
-  return { points: accessPoints(p.graph, place.lat, place.lng), spot: { lat: place.lat, lng: place.lng } };
-}
-
-const REASON: Record<'no-route' | 'difficulty' | 'closed', string> = {
-  difficulty: 'Geen route op dit niveau — probeer een hoger niveau of neem een lift naar beneden.',
-  'no-route': 'Geen route over de piste. Misschien is de skibus nodig.',
-  closed: 'Geen route: er is een lift of piste dicht op de weg.',
-};
 
 /** First choice in Van/Naar: where you are or where you go, broadly. */
 type Scope = 'here' | `area:${AreaKey}` | 'dorp' | 'mensen' | '';
@@ -153,11 +102,16 @@ export function NavPanel(props: NavPanelProps) {
   const minute = Math.floor((props.now ?? new Date()).getTime() / 60_000);
   // With the bus switched on, its stops and rides join the graph; the router then picks bus or walking by time.
   // Walks through the village then follow the streets and paths instead of the straight line.
-  const walkable = useMemo(() => withStreets(withWalks(props.graph), props.streets ?? null), [props.graph, props.streets]);
+  const walkable = useMemo(() => walkGraph(props.graph, props.streets ?? null), [props.graph, props.streets]);
   const graph = useMemo(
-    () => (useBus ? withStreets(withBus(walkable, props.bus!, new Date(minute * 60_000)), props.streets ?? null) : walkable),
+    () => (useBus ? busGraph(walkable, props.bus!, new Date(minute * 60_000), props.streets ?? null) : walkable),
     [useBus, walkable, props.bus, minute, props.streets],
   );
+  // Only built when an ordinary route fails.
+  const fallbackGraph = useMemo(() => {
+    let built: SkiGraph | null = null;
+    return () => (built ??= fallbackGraphOf(graph, walkable, { useBus, bus: props.bus, now: new Date(minute * 60_000), streets: props.streets ?? null }));
+  }, [graph, useBus, walkable, props.bus, minute, props.streets]);
 
   const stops = useMemo(() => graph.nodes.filter((n) => n.stop).sort((a, b) => a.label!.localeCompare(b.label!, 'nl')), [graph]);
   // One entry per name: a lift drawn as several nodes (the Angertal conveyor belts) is listed once.
@@ -180,38 +134,16 @@ export function NavPanel(props: NavPanelProps) {
   const house = places.find((p) => p.kind === 'house');
   const located = people.filter((p) => p.lat != null);
 
-  const result = useMemo(() => {
-    if (!to) return null;
-    const withGraph = { ...props, graph };
-    const a = resolve(from, withGraph);
-    if ('error' in a) return { error: a.error };
-    const b = resolve(to, withGraph);
-    if ('error' in b) return { error: b.error };
-    const r = findRoute(graph, a.points, b.points, { maxDifficulty: props.maxDifficulty, closedStatusIds: props.closedStatusIds });
-    if (!r.ok) {
-      const needs = r.reason === 'difficulty' && r.needs ? DIFFICULTY_LABELS[r.needs as Profile['max_difficulty']] : null;
-      if (r.reason === 'no-route' && useBus) return { error: 'Geen route over de piste of met de bus.' };
-      return { error: needs ? `Geen route op dit niveau — wel op ${needs.toLowerCase()}. Of neem een lift naar beneden.` : REASON[r.reason] };
-    }
-    // The walk from the actual spot onto the network and off it again, along the streets where they lead.
-    const byId = new Map(graph.nodes.map((n) => [n.id, n]));
-    const startNode = byId.get(r.edges[0]?.from ?? '');
-    const endNode = byId.get(r.edges[r.edges.length - 1]?.to ?? '');
-    const streetWalk = (from?: LatLng, to?: LatLng, straightM = 0) =>
-      from && to && straightM >= 30 ? props.streets?.path(from, to) ?? null : null;
-    const startWalk = streetWalk(a.spot, startNode, r.startWalkM);
-    const endWalk = streetWalk(endNode, b.spot, r.endWalkM);
-    const startWalkM = startWalk ? Math.round(startWalk.lengthM) : r.startWalkM;
-    const endWalkM = endWalk ? Math.round(endWalk.lengthM) : r.endWalkM;
-    const extraM = startWalkM - r.startWalkM + (endWalkM - r.endWalkM);
-    const walkEdge = (id: string, w: { lengthM: number; geometry: [number, number][] }): GEdge => ({ id, from: id, to: id, kind: 'link', lengthM: w.lengthM, geometry: w.geometry });
-    const drawn = [...(startWalk ? [walkEdge('S:start', startWalk)] : []), ...r.edges, ...(endWalk ? [walkEdge('S:end', endWalk)] : [])];
-    const route = { ...r, startWalkM, endWalkM, totalM: r.totalM + extraM, minutes: Math.round(r.minutes + extraM / WALK_MPS / 60) };
-    const destination = places.find((p) => p.id === to);
-    const usesBus = r.edges.some((x) => x.kind === 'bus');
-    return { route, drawn, usesBus, steps: describeRoute(r.edges, { graph, destination, notes: props.notes, startWalkM, endWalkM }), note: a.note };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to, graph, useBus, props.maxDifficulty, props.closedStatusIds, props.position, places, people, props.notes, props.streets]);
+  const result = useMemo(
+    () =>
+      to
+        ? planRoute({
+            from, to, graph, fallbackGraph, useBus, hasBus: !!props.bus, places, people, position: props.position,
+            closedStatusIds: props.closedStatusIds, notes: props.notes, maxDifficulty: props.maxDifficulty, streets: props.streets ?? null,
+          })
+        : null,
+    [from, to, graph, fallbackGraph, useBus, props.maxDifficulty, props.closedStatusIds, props.position, places, people, props.notes, props.streets],
+  );
 
   useEffect(() => {
     onRoute(result && 'drawn' in result && result.drawn ? result.drawn : []);
@@ -328,6 +260,7 @@ export function NavPanel(props: NavPanelProps) {
       {result && 'route' in result && result.route && (
         <>
           {result.note && <p className="muted">{result.note}</p>}
+          {result.notes.map((n) => <p key={n} className="muted">{n}</p>)}
           {result.usesBus && props.bus && (
             <p className="muted">🚌 {props.bus.source}. De wachttijd is een schatting; de haltes liggen bij benadering.</p>
           )}

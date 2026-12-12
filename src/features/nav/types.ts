@@ -33,6 +33,9 @@ export interface GEdge {
   penaltyS?: number;
   /** Next departures (minutes after midnight) on a boarding edge. */
   departures?: number[];
+  /** Metres up and down from one end to the other, where the heights are known (walks, lifts, pistes). */
+  climbM?: number;
+  descentM?: number;
 }
 
 export interface SkiGraph {
@@ -62,4 +65,6 @@ export interface Place {
   google?: GoogleInfo;
   /** Walking distance from the house in metres, over roads and paths. */
   walkM?: number;
+  /** Height in metres. */
+  ele?: number;
 }

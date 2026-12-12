@@ -2,19 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './AuthProvider';
-import type { Profile } from '../lib/types';
+import { DIFFICULTY_LABELS, type Profile } from '../lib/types';
 import { NotificationsCard } from '../features/push/InstallGuide';
 import { screenReport } from '../lib/screenFit';
 import { ShareLocationCard } from '../features/location/ShareLocationCard';
 
 export const PALETTE = ['#ff6b6b', '#4dabf7', '#51cf66', '#fcc419', '#cc5de8', '#ff922b', '#20c997', '#f06595', '#94d82d', '#845ef7'];
 
-export const DIFFICULTY_LABELS: Record<Profile['max_difficulty'], string> = {
-  novice: 'Alleen oefenweides',
-  easy: 'Blauw',
-  intermediate: 'Rood',
-  advanced: 'Zwart',
-};
+export { DIFFICULTY_LABELS };
 
 export function ProfileSheet({ onClose }: { onClose: () => void }) {
   const { profile, isAdmin, refreshProfile } = useAuth();

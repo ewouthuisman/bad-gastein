@@ -1,52 +1,52 @@
-// Route coverage report for the four ski areas, routed the way the app does it: from the house to every
-// lift, and from every lift station and every mountain restaurant / après bar to every other one in the
-// same area, with red as the maximum. Writes docs/route-check.md.
+// Route coverage report, routed exactly the way the app does it (planRoute): from the house to every place,
+// and between every two places, with red as the maximum, every lift open and the bus switch off (it is still
+// taken where walking would take far too long). Writes docs/route-check.md.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { accessPoints, findRoute, type RouteResult } from '../src/features/nav/route';
-import { AREAS } from '../src/features/nav/areas';
+import { fallbackGraphOf, planRoute, walkGraph, type Plan } from '../src/features/nav/plan';
+import { StreetRouter } from '../src/features/nav/streets';
+import type { BusData } from '../src/features/nav/bus';
 import type { Place, SkiGraph } from '../src/features/nav/types';
+import type { AppPlace } from '../src/features/map/places';
 
-const graph = JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')) as SkiGraph;
+const base = JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')) as SkiGraph;
 const places = JSON.parse(readFileSync('public/data/places.json', 'utf8')) as Place[];
-const opts = { maxDifficulty: 'intermediate' as const, closedStatusIds: new Set<string>() };
-const at = (p: Place) => accessPoints(graph, p.lat, p.lng);
-const why = (r: RouteResult) => (r.ok ? '' : r.reason === 'difficulty' && r.needs ? `alleen op ${r.needs}` : r.reason);
+const bus = JSON.parse(readFileSync('public/data/bus.json', 'utf8')) as BusData;
+const streets = new StreetRouter(JSON.parse(readFileSync('public/data/walk-graph.json', 'utf8')));
+// A Monday morning in our week, so the buses run.
+const now = new Date('2027-03-01T10:00:00');
+const graph = walkGraph(base, streets);
+let fallback: SkiGraph | null = null;
+const fallbackGraph = () => (fallback ??= fallbackGraphOf(graph, graph, { useBus: false, bus, now, streets }));
 
-const lines: string[] = ['# Route-check', '', `Graaf ${graph.version}: ${graph.nodes.length} knopen, ${graph.edges.length} verbindingen.`, ''];
+const plan = (from: Place, to: Place): Plan =>
+  planRoute({
+    from: from.id, to: to.id, graph, fallbackGraph, useBus: false, hasBus: true, places: places as AppPlace[], people: [], position: null,
+    closedStatusIds: new Set(), notes: new Map(), maxDifficulty: 'intermediate', streets,
+  });
+
+const lines: string[] = ['# Route-check', '', `Graaf ${base.version}: ${base.nodes.length} knopen, ${base.edges.length} verbindingen.`, ''];
 
 const house = places.find((p) => p.kind === 'house');
-lines.push('## Vanaf het huis', '');
-for (const n of graph.nodes.filter((x) => x.label?.endsWith('(dal)') && x.area === 'graukogel')) {
-  if (!house) break;
-  const r = findRoute(graph, at(house), n.id, opts);
-  lines.push(`- ${n.label}: ${r.ok ? `${r.minutes} min` : why(r)}`);
-}
-
-const failures: string[] = [];
-const longWalks: string[] = [];
-let ok = 0;
-for (const area of AREAS) {
-  const targets = places.filter((p) => (p.kind === 'restaurant' || p.kind === 'apres') && p.nodeId && p.area === area.key);
-  const sources = [
-    ...graph.nodes.filter((n) => n.label && n.area === area.key).map((n) => ({ name: n.label!, from: n.id as string | ReturnType<typeof at> })),
-    ...targets.map((p) => ({ name: p.name, from: at(p) })),
-  ];
-  for (const s of sources) {
-    for (const t of targets) {
-      if (s.name === t.name) continue;
-      const r = findRoute(graph, s.from, at(t), opts);
-      if (!r.ok) {
-        failures.push(`- ${area.label}: ${s.name} → ${t.name}: ${why(r)}`);
-        continue;
-      }
-      ok++;
-      const walk = Math.max(r.startWalkM, r.endWalkM, ...r.edges.filter((e) => e.kind === 'link').map((e) => e.lengthM));
-      if (walk > 150) longWalks.push(`- ${area.label}: ${s.name} → ${t.name}: ${Math.round(walk)} m lopen`);
-    }
+if (house) {
+  lines.push('## Vanaf het huis (rood, alles open, bus uit)', '');
+  for (const p of places) {
+    if (p === house) continue;
+    const r = plan(house, p);
+    lines.push(`- ${p.name}: ${'error' in r ? r.error : `${r.route.minutes} min${r.usesBus ? ', met de bus' : ''}`}`);
   }
 }
 
-lines.push('', `## Lift/plek → plek (rood als maximum): ${ok} ok, ${failures.length} mislukt`, '', ...failures.slice(0, 300));
-lines.push('', `## Lange loopstukken, meer dan 150 m (${longWalks.length})`, '', ...longWalks.slice(0, 100));
+const failures: string[] = [];
+let ok = 0;
+for (const a of places) {
+  for (const b of places) {
+    if (a === b) continue;
+    const r = plan(a, b);
+    if ('error' in r) failures.push(`- ${a.name} → ${b.name}: ${r.error}`);
+    else ok++;
+  }
+}
+
+lines.push('', `## Plek → plek: ${ok} ok, ${failures.length} mislukt`, '', ...failures.slice(0, 300));
 writeFileSync('docs/route-check.md', lines.join('\n') + '\n');
-console.log(`ok ${ok}, failed ${failures.length}, long walks ${longWalks.length}`);
+console.log(`ok ${ok}, failed ${failures.length}`);

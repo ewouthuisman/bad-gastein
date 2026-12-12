@@ -78,19 +78,19 @@ describe('NavPanel', () => {
     expect(screen.getByText('Geen route op dit niveau — wel op zwart. Of neem een lift naar beneden.')).toBeInTheDocument();
   });
 
-  it('suggests the ski bus when the area is not connected', () => {
+  it('says so when nothing leads there, not even on foot', () => {
     render(<NavPanel {...base} initialTo="far" />);
-    expect(screen.getByText('Geen route over de piste. Misschien is de skibus nodig.')).toBeInTheDocument();
+    expect(screen.getByText('Geen route over de piste of lopend.')).toBeInTheDocument();
   });
 
-  it('says when a closed lift blocks the way', () => {
+  it('names the closed lift that blocks the way', () => {
     render(<NavPanel {...base} initialTo="hut" closedStatusIds={new Set(['testbahn'])} />);
-    expect(screen.getByText('Geen route: er is een lift of piste dicht op de weg.')).toBeInTheDocument();
+    expect(screen.getByText('Nu niet bereikbaar: Testbahn is dicht.')).toBeInTheDocument();
   });
 
-  it('explains places that are not on the slopes', () => {
+  it('walks to places in the village', () => {
     render(<NavPanel {...base} initialTo="bar" />);
-    expect(screen.getByText('Silver Bullet ligt niet aan de piste — loop of neem de bus.')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Route' })).toHaveTextContent(/^Loop ongeveer \d+ m naar Silver Bullet$/);
   });
 
   it('asks for a location when "Hier" has no fix', () => {
@@ -118,11 +118,13 @@ describe('NavPanel', () => {
       expect(screen.queryByLabelText(/Met de bus/)).not.toBeInTheDocument();
     });
 
-    it('stays on the pistes until the switch is on, then rides the bus', async () => {
+    it('takes the bus where walking takes too long, also with the switch off, and says so', async () => {
       render(<NavPanel {...props} />);
-      expect(screen.getByText('Geen route over de piste. Misschien is de skibus nodig.')).toBeInTheDocument();
+      expect(screen.getByText(/Neem bus 550 van halte Dorp naar halte Veraf/)).toBeInTheDocument();
+      expect(screen.getByText('Lopen duurt hier te lang, daarom gaat deze route met de bus.')).toBeInTheDocument();
       await userEvent.click(screen.getByLabelText(/Met de bus/));
       expect(screen.getByText(/Neem bus 550 van halte Dorp naar halte Veraf \(± 12 min, vertrekt o.a. 10:00, 10:30\)/)).toBeInTheDocument();
+      expect(screen.queryByText(/Lopen duurt hier te lang/)).not.toBeInTheDocument();
       expect(screen.getByText(/Testlijn/)).toBeInTheDocument();
       expect(localStorage.getItem('nav-bus')).toBe('1');
     });
@@ -135,10 +137,10 @@ describe('NavPanel', () => {
       expect(screen.getAllByRole('option', { name: 'Veraf' })).toHaveLength(2); // in both the Van and Naar lists
     });
 
-    it('says so when not even the bus gets you there', async () => {
+    it('walks the whole way when no bus runs any more', async () => {
       render(<NavPanel {...props} now={new Date(2027, 1, 17, 18, 0)} />);
       await userEvent.click(screen.getByLabelText(/Met de bus/));
-      expect(screen.getByText('Geen route over de piste of met de bus.')).toBeInTheDocument();
+      expect(screen.getByRole('list', { name: 'Route' })).toHaveTextContent(/^Loop ongeveer \d+ m naar Verre Hütte$/);
     });
   });
 

@@ -84,4 +84,25 @@ describe('describeRoute on overlapping pistes', () => {
     const route = [seg('a', 'H3', 500), seg('b', 'H3a', 80, 'advanced'), seg('c', 'H3', 400)];
     expect(describeRoute(route, {})).toEqual(['Neem piste H3 (blauw, kort stuk zwart)']);
   });
+
+  it('joins a piste taken for less than 100 m to the piste before it', () => {
+    const route = [seg('a', 'H3', 500), seg('b', 'H4', 90, 'intermediate')];
+    expect(describeRoute(route, {})).toEqual(['Neem piste H3 (blauw, kort stuk rood)']);
+  });
+
+  it('joins a piste taken for less than 100 m to the piste after it when none comes before', () => {
+    const liftUp = e('up', 'x', 'aa', [[47.0, 13.0], [46.99, 13.0]], { kind: 'lift', name: 'Testlift', lengthM: 800 });
+    const route = [liftUp, seg('a', 'Verbindungsweg', 60), seg('b', 'B1', 700)];
+    expect(describeRoute(route, {})).toEqual(['Neem lift Testlift', 'Neem piste B1 (blauw)']);
+  });
+
+  it('drops a piste of less than 100 m between two lifts', () => {
+    const lift1 = e('l1', 'x', 'y', [[47.0, 13.0], [46.99, 13.0]], { kind: 'lift', name: 'Eins', lengthM: 800 });
+    const lift2 = e('l2', 'y', 'z', [[47.0, 13.0], [46.99, 13.0]], { kind: 'lift', name: 'Zwei', lengthM: 800 });
+    expect(describeRoute([lift1, seg('a', 'B1', 70), lift2], {})).toEqual(['Neem lift Eins', 'Neem lift Zwei']);
+  });
+
+  it('keeps a short piste when it is the whole route', () => {
+    expect(describeRoute([seg('a', 'B1', 70)], {})).toEqual(['Neem piste B1 (blauw)']);
+  });
 });

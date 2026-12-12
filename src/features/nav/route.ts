@@ -13,8 +13,21 @@ export const ACCESS_M = 150;
 export const WIDE_ACCESS_M = 300;
 
 export type RouteResult =
-  | { ok: true; edges: GEdge[]; totalM: number; minutes: number; startWalkM: number; endWalkM: number }
-  | { ok: false; reason: 'no-route' | 'closed' }
+  | {
+      ok: true;
+      edges: GEdge[];
+      totalM: number;
+      minutes: number;
+      startWalkM: number;
+      endWalkM: number;
+      /** Found by the fallback search: with long walks or the bus through the valley. */
+      fallback?: boolean;
+      /** What the search weighed the route at, in seconds (penalties included). */
+      costS?: number;
+    }
+  | { ok: false; reason: 'no-route' }
+  // closedLifts: the closed lifts on the way that would be taken if they were open
+  | { ok: false; reason: 'closed'; closedLifts?: string[] }
   // needs: the lowest level with an open route, when there is one
   | { ok: false; reason: 'difficulty'; needs?: Difficulty };
 
@@ -60,6 +73,10 @@ class MinHeap {
 export interface Access {
   nodeId: string;
   walkM: number;
+  /** How long the walk takes, when not simply its length at walking pace (uphill, say). */
+  seconds?: number;
+  /** What the walk counts as when choosing, when it is more of a slog than its time says. */
+  costS?: number;
 }
 
 export type Endpoint = string | string[] | Access[];
@@ -69,9 +86,16 @@ const toAccess = (x: Endpoint): Access[] =>
 
 const walkSeconds = (m: number) => m / WALK_MPS;
 
-function cheapestWalk(points: Access[]): Map<string, number> {
-  const m = new Map<string, number>();
-  for (const a of points) m.set(a.nodeId, Math.min(m.get(a.nodeId) ?? Infinity, a.walkM));
+type Walk = { cost: number; seconds: number; walkM: number };
+
+/** Per node, the cheapest way to walk onto (or off) it: what it counts as, how long it takes and how far it is. */
+function cheapestWalk(points: Access[]): Map<string, Walk> {
+  const m = new Map<string, Walk>();
+  for (const a of points) {
+    const seconds = a.seconds ?? walkSeconds(a.walkM);
+    const cost = a.costS ?? seconds;
+    if (cost < (m.get(a.nodeId)?.cost ?? Infinity)) m.set(a.nodeId, { cost, seconds, walkM: a.walkM });
+  }
   return m;
 }
 
@@ -79,19 +103,27 @@ interface Path {
   edges: GEdge[];
   startWalkM: number;
   endWalkM: number;
+  /** Seconds of the walks onto and off the network. */
+  walkS: number;
+  costS: number;
 }
 
-/** Fastest path from any start to any end, counting the walk onto the first and off the last node. */
-function dijkstra(g: SkiGraph, from: Access[], to: Access[], allowed: (e: GEdge) => boolean): Path | null {
+/** Seconds an edge counts as when choosing a route; null when it may not be used. */
+type Cost = (e: GEdge) => number | null;
+
+const plainCost = (allowed: (e: GEdge) => boolean): Cost => (e) => (allowed(e) ? edgeSeconds(e) + (e.penaltyS ?? 0) : null);
+
+/** Cheapest path from any start to any end, counting the walk onto the first and off the last node. */
+function dijkstra(g: SkiGraph, from: Access[], to: Access[], cost: Cost): Path | null {
   const adj = outgoing(g);
   const startWalk = cheapestWalk(from);
   const endWalk = cheapestWalk(to);
   const dist = new Map<string, number>();
   const via = new Map<string, GEdge>();
   const heap = new MinHeap();
-  for (const [id, m] of startWalk) {
-    dist.set(id, walkSeconds(m));
-    heap.push([walkSeconds(m), id]);
+  for (const [id, w] of startWalk) {
+    dist.set(id, w.cost);
+    heap.push([w.cost, id]);
   }
   let best = Infinity;
   let reached: string | null = null;
@@ -100,13 +132,14 @@ function dijkstra(g: SkiGraph, from: Access[], to: Access[], allowed: (e: GEdge)
     if (d >= best) break;
     if (d > (dist.get(node) ?? Infinity)) continue;
     const end = endWalk.get(node);
-    if (end !== undefined && d + walkSeconds(end) < best) {
-      best = d + walkSeconds(end);
+    if (end !== undefined && d + end.cost < best) {
+      best = d + end.cost;
       reached = node;
     }
     for (const e of adj.get(node) ?? []) {
-      if (!allowed(e)) continue;
-      const nd = d + edgeSeconds(e) + (e.penaltyS ?? 0);
+      const c = cost(e);
+      if (c === null) continue;
+      const nd = d + c;
       if (nd < (dist.get(e.to) ?? Infinity)) {
         dist.set(e.to, nd);
         via.set(e.to, e);
@@ -122,31 +155,40 @@ function dijkstra(g: SkiGraph, from: Access[], to: Access[], allowed: (e: GEdge)
     edges.unshift(e);
     n = e.from;
   }
-  return { edges, startWalkM: startWalk.get(n)!, endWalkM: endWalk.get(reached)! };
+  const [start, end] = [startWalk.get(n)!, endWalk.get(reached)!];
+  return { edges, startWalkM: start.walkM, endWalkM: end.walkM, walkS: start.seconds + end.seconds, costS: best };
 }
 
-function route(g: SkiGraph, starts: Access[], ends: Access[], opts: RouteOpts): RouteResult {
+
+function result(path: Path, fallback?: boolean): RouteResult {
+  const walkM = path.startWalkM + path.endWalkM;
+  const s = path.edges.reduce((t, e) => t + edgeSeconds(e), 0) + path.walkS;
+  return {
+    ok: true,
+    edges: path.edges,
+    totalM: Math.round(path.edges.reduce((t, e) => t + e.lengthM, 0) + walkM),
+    minutes: Math.round(s / 60),
+    startWalkM: Math.round(path.startWalkM),
+    endWalkM: Math.round(path.endWalkM),
+    ...(fallback && { fallback: true, costS: path.costS }),
+  };
+}
+
+function route(g: SkiGraph, starts: Access[], ends: Access[], opts: RouteOpts, fallback?: boolean): RouteResult {
   const cap = DIFFICULTY_RANK[opts.maxDifficulty];
   const withinCap = (e: GEdge) => edgeRank(e) <= cap;
   const isOpen = (e: GEdge) => !(e.statusId && opts.closedStatusIds.has(e.statusId));
   // Expert and freeride terrain is never routed, whatever the cap.
   const notOffPiste = (e: GEdge) => edgeRank(e) <= DIFFICULTY_RANK.advanced;
-  const search = (allowed: (e: GEdge) => boolean) => dijkstra(g, starts, ends, allowed);
+  const search = (allowed: (e: GEdge) => boolean) => dijkstra(g, starts, ends, plainCost(allowed));
 
   const path = search((e) => withinCap(e) && isOpen(e));
-  if (path) {
-    const walkM = path.startWalkM + path.endWalkM;
-    const seconds = path.edges.reduce((s, e) => s + edgeSeconds(e), 0) + walkSeconds(walkM);
-    return {
-      ok: true,
-      edges: path.edges,
-      totalM: Math.round(path.edges.reduce((s, e) => s + e.lengthM, 0) + walkM),
-      minutes: Math.round(seconds / 60),
-      startWalkM: Math.round(path.startWalkM),
-      endWalkM: Math.round(path.endWalkM),
-    };
+  if (path) return result(path, fallback);
+  const viaClosed = search(withinCap);
+  if (viaClosed) {
+    const lifts = viaClosed.edges.filter((e) => !isOpen(e) && e.kind === 'lift' && e.name).map((e) => e.name!);
+    return { ok: false, reason: 'closed', closedLifts: [...new Set(lifts)] };
   }
-  if (search(withinCap)) return { ok: false, reason: 'closed' };
   if (search((e) => notOffPiste(e) && isOpen(e))) {
     const needs = (['easy', 'intermediate', 'advanced'] as const).find(
       (d) => DIFFICULTY_RANK[d] > cap && search((e) => edgeRank(e) <= DIFFICULTY_RANK[d] && isOpen(e)),
@@ -174,6 +216,15 @@ export function findRoute(g: SkiGraph, from: Endpoint, to: Endpoint, opts: Route
   if (first.ok || (starts.length === nearby(starts).length && ends.length === nearby(ends).length)) return first;
   const wide = route(g, starts, ends, opts);
   return wide.ok ? wide : first;
+}
+
+/**
+ * The way when there is no ordinary route, over a graph with every walk and bus ride through the valley added
+ * (fallback.ts): still only open lifts and pistes within the level, but from and to any point, however far
+ * the walk. Without a way it says why, as findRoute does.
+ */
+export function findFallbackRoute(g: SkiGraph, from: Access[], to: Access[], opts: RouteOpts): RouteResult {
+  return route(g, from, to, opts, true);
 }
 
 /** Piste points within walking reach of a spot, nearest first; the single nearest one when none is that close. */
