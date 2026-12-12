@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { assignAreas, filterPlaces, linkValleyEnds } from './lib/areas';
 import { buildGraph, buildPlaces, type OverpassJson } from './lib/build-graph';
+import { addElevation } from './lib/elevation';
 
 const osm = JSON.parse(readFileSync('data/osm-snapshot.json', 'utf8')) as OverpassJson;
 // Huts and bars become anchor points so routes can end halfway down a piste.
@@ -15,6 +16,9 @@ const graph = buildGraph(osm, { anchors });
 assignAreas(graph);
 const valleyWalks = linkValleyEnds(graph);
 const places = filterPlaces(buildPlaces(osm, graph), graph);
+// Heights, for walking times uphill (needs the network: public AWS terrain tiles).
+await addElevation(graph.nodes);
+await addElevation(places);
 
 mkdirSync('public/data', { recursive: true });
 writeFileSync('public/data/ski-graph.json', JSON.stringify(graph));

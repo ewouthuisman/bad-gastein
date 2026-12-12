@@ -2,12 +2,16 @@
 // Usage: tsx scripts/build-bus.ts [pdf]   (defaults to data/linie-550-winter-2026-27.pdf)
 //
 // The PDF has no coordinates. Stops that sit at a lift station take that station's position from the ski
-// graph; every other stop is placed between the nearest anchors, in proportion to the bus time along the
-// route. They are approximations: good enough for "walk from here to the stop", not for surveying.
+// graph; every other stop is placed between the nearest anchors, in proportion to the bus time, along the
+// road between them (public/data/walk-graph.json). They are approximations: good enough for "walk from here
+// to the stop", not for surveying.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { addElevation } from './lib/elevation';
 import { parsePage, parseWords, type ParsedTrip } from './lib/parse-timetable';
 import type { SkiGraph } from '../src/features/nav/types';
+import { StreetRouter, type StreetPath, type WalkGraphData } from '../src/features/nav/streets';
+import { haversineM } from '../src/lib/geo';
 import type { BusCalendar, BusData, BusDirection, BusStop, BusTrip } from '../src/features/nav/bus';
 
 const pdf = process.argv[2] ?? 'data/linie-550-winter-2026-27.pdf';
@@ -20,11 +24,13 @@ const liftNode = (label: string) => {
 
 // North-to-south along the valley. The first stop is where this network starts; earlier ones are dropped.
 const ANCHORS: Record<string, { lat: number; lng: number }> = {
-  'Dorfgastein Gipfelbahn Fulseck Talstation': liftNode('Gipfelexpress Fulseck (dal)'),
+  // The village valley station (867 m); the Gipfelexpress starts higher up, at the middle station.
+  'Dorfgastein Gipfelbahn Fulseck Talstation': liftNode('Gipfelbahn Fulseck I (dal)'),
   // The winter timetable calls it plain "Busterminal"; it sits beside the Schlossalmbahn valley station.
   'Bad Hofgastein Busterminal': liftNode('Schlossalmbahn I (dal)'),
   'Bad Gastein Bahnhof': { lat: 47.11625, lng: 13.13365 },
-  'Böckstein Ortsmitte': { lat: 47.088, lng: 13.096 },
+  // On the main road through the village (about 1120 m).
+  'Böckstein Ortsmitte': { lat: 47.0875, lng: 13.1197 },
   'Sportgastein Goldbergbahn': liftNode('Goldbergbahn I (dal)'),
 };
 
@@ -115,6 +121,25 @@ for (const dir of ['up', 'down'] as const) {
   directions.push({ id: dir, stops: kept.map(slug), ride, trips: trips.map(({ t, weekend }) => toTrip(t, weekend, index)).filter((t) => Object.keys(t.t).length > 1) });
 }
 
+const streets = new StreetRouter(JSON.parse(readFileSync('public/data/walk-graph.json', 'utf8')) as WalkGraphData);
+const roads = new Map<string, StreetPath | null>();
+/** The point a fraction f of the way from A to B: along the road when the street network has one, else straight. */
+function along(A: { lat: number; lng: number }, B: { lat: number; lng: number }, f: number) {
+  const key = `${A.lat},${A.lng}>${B.lat},${B.lng}`;
+  if (!roads.has(key)) roads.set(key, streets.path(A, B));
+  const road = roads.get(key);
+  if (!road) return { lat: A.lat + (B.lat - A.lat) * f, lng: A.lng + (B.lng - A.lng) * f };
+  let left = road.lengthM * f;
+  for (let i = 1; i < road.geometry.length; i++) {
+    const [aLat, aLng] = road.geometry[i - 1];
+    const [bLat, bLng] = road.geometry[i];
+    const d = haversineM({ lat: aLat, lng: aLng }, { lat: bLat, lng: bLng });
+    if (left <= d) return { lat: aLat + ((bLat - aLat) * left) / (d || 1), lng: aLng + ((bLng - aLng) * left) / (d || 1) };
+    left -= d;
+  }
+  return B;
+}
+
 // Position every stop: anchors as given, the rest in proportion to the bus time between the anchors around it.
 const coords = new Map<string, { lat: number; lng: number; approx: boolean }>();
 for (const dir of ['up', 'down'] as const) {
@@ -131,7 +156,7 @@ for (const dir of ['up', 'down'] as const) {
     const f = (at[i] - at[a]) / (at[b] - at[a] || 1);
     const A = ANCHORS[kept[a]];
     const B = ANCHORS[kept[b]];
-    coords.set(n, { lat: A.lat + (B.lat - A.lat) * f, lng: A.lng + (B.lng - A.lng) * f, approx: true });
+    coords.set(n, { ...along(A, B, f), approx: true });
   });
 }
 
@@ -150,6 +175,8 @@ const data: BusData = {
   stops,
   directions,
 };
+// Heights, for walking times uphill (needs the network: public AWS terrain tiles).
+await addElevation(stops);
 writeFileSync('public/data/bus.json', JSON.stringify(data));
 for (const d of directions) {
   console.log(`${d.id}: ${d.stops.length} stops, ${d.trips.length} trips (${d.trips.filter((t) => t.we).length} weekend)`);

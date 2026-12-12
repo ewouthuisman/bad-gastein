@@ -19,11 +19,15 @@ interface DescribeOpts {
   /** Walk from the start spot onto the first piste point, and from the last one to the destination. */
   startWalkM?: number;
   endWalkM?: number;
+  /** What to call the end when it is not a place (a lift, a person, a stop). */
+  destinationName?: string;
 }
 
 type Group = { edges: GEdge[]; kind: GEdge['kind']; absorbed: GEdge[] };
 
 const SHORT_HOP_M = 150;
+/** A piste shorter than this is no step of its own: it joins the piste before or after it. */
+const SHORT_PISTE_M = 100;
 const RANK: Record<Difficulty, number> = { novice: 0, easy: 1, intermediate: 2, advanced: 3, expert: 4, freeride: 5 };
 
 function samePiste(a: GEdge, b: GEdge): boolean {
@@ -42,7 +46,7 @@ function group(edges: GEdge[]): Group[] {
     else if (last && last.kind === 'piste' && samePiste(last.edges[last.edges.length - 1], e)) last.edges.push(e);
     else groups.push({ edges: [e], kind: e.kind, absorbed: [] });
   }
-  return absorbShortHops(groups);
+  return joinShortPistes(absorbShortHops(groups));
 }
 
 const groupLength = (g: Group) => g.edges.reduce((s, e) => s + e.lengthM, 0);
@@ -68,6 +72,38 @@ function absorbShortHops(groups: Group[]): Group[] {
   return out;
 }
 
+/**
+ * A piste taken for less than SHORT_PISTE_M joins the piste step before it, or else the one after it. Between
+ * two lifts or walks it is just the way from one to the other and gets no step of its own.
+ */
+function joinShortPistes(groups: Group[]): Group[] {
+  const out: Group[] = [];
+  let carry: GEdge[] = [];
+  groups.forEach((g, i) => {
+    const prev = out[out.length - 1];
+    const next = groups[i + 1];
+    // A short piste carried forward counts with the one it joins.
+    const carried = carry.reduce((t, e) => t + e.lengthM, 0);
+    const short = g.kind === 'piste' && groups.length > 1 && groupLength(g) + carried < SHORT_PISTE_M;
+    if (short && prev?.kind === 'piste') {
+      prev.absorbed.push(...g.edges, ...g.absorbed);
+      return;
+    }
+    if (short && next?.kind === 'piste') {
+      carry = [...carry, ...g.edges, ...g.absorbed];
+      return;
+    }
+    if (short) {
+      carry = [];
+      return;
+    }
+    if (carry.length) g.absorbed.push(...carry);
+    carry = [];
+    out.push(g);
+  });
+  return out;
+}
+
 /** "(blauw)", or "(blauw, kort stuk rood)" when an absorbed hop is harder than the main piste. */
 function colour(e: GEdge, absorbed: GEdge[] = []): string {
   const base = RANK[e.difficulty ?? 'intermediate'];
@@ -90,13 +126,13 @@ const walk = (m: number, target: string) => `Loop ongeveer ${Math.round(m / 10) 
 
 const pisteLabel = (e: GEdge) => (e.ref ? `piste ${e.ref}` : e.name ? `de ${e.name}` : 'de piste');
 
-function nextTarget(groups: Group[], i: number, destination?: Place): string | undefined {
+function nextTarget(groups: Group[], i: number, destination?: string): string | undefined {
   for (let j = i + 1; j < groups.length; j++) {
     const e = groups[j].edges[0];
     if (e.kind === 'lift' && e.name) return e.name;
     if (e.kind === 'bus') return `halte ${e.name}`;
   }
-  return destination?.name;
+  return destination;
 }
 
 /** Fraction of the piste (same ref/name) covered when arriving at the end of `edges`. */
@@ -139,9 +175,13 @@ function walkEnd(edges: GEdge[], graph?: SkiGraph): string | undefined {
 
 export function describeRoute(edges: GEdge[], opts: DescribeOpts = {}): string[] {
   const groups = group(edges);
+  const destName = opts.destination?.name ?? opts.destinationName;
   const steps: string[] = [];
   // Walking onto the network straight into another walk reads as one walk.
   const leadingWalk = groups[0]?.kind === 'link' ? opts.startWalkM ?? 0 : 0;
+  // So does a walk that ends in the walk to the destination.
+  const trailingWalk = groups[groups.length - 1]?.kind === 'link' ? opts.endWalkM ?? 0 : 0;
+  let walkedThere = false;
   if (!leadingWalk && (opts.startWalkM ?? 0) >= LONG_WALK_M) {
     const first = groups[0]?.edges[0];
     const target = first?.kind === 'lift' && first.name ? `lift ${first.name}` : first?.kind === 'bus' ? `halte ${first.name}` : 'de piste';
@@ -153,14 +193,15 @@ export function describeRoute(edges: GEdge[], opts: DescribeOpts = {}): string[]
     if (gr.kind === 'lift') text = first.name ? `Neem lift ${first.name}` : 'Neem de lift';
     else if (gr.kind === 'bus') text = busStep(gr.edges);
     else if (gr.kind === 'link') {
-      const m = gr.edges.reduce((s, e) => s + e.lengthM, 0) + (i === 0 ? leadingWalk : 0);
+      const m = gr.edges.reduce((s, e) => s + e.lengthM, 0) + (i === 0 ? leadingWalk : 0) + (i === groups.length - 1 ? trailingWalk : 0);
       if (m >= LONG_WALK_M) {
-        const target = nextTarget(groups, i, opts.destination) ?? walkEnd(gr.edges, opts.graph);
+        walkedThere = i === groups.length - 1;
+        const target = nextTarget(groups, i, destName) ?? walkEnd(gr.edges, opts.graph);
         text = target ? walk(m, target) : `Loop ongeveer ${Math.round(m / 10) * 10} m`;
       }
     } else if (first.ref || first.name) text = `Neem ${pisteLabel(first)}${colour(first, gr.absorbed)}`;
     else {
-      const target = nextTarget(groups, i, opts.destination);
+      const target = nextTarget(groups, i, destName);
       text = `Volg de piste${colour(first, gr.absorbed)}${target ? ` richting ${target}` : ' naar beneden'}`;
     }
     if (!text) return;
@@ -170,8 +211,10 @@ export function describeRoute(edges: GEdge[], opts: DescribeOpts = {}): string[]
 
   const dest = opts.destination;
   const lastGroup = groups[groups.length - 1];
-  if (dest && (opts.endWalkM ?? 0) >= LONG_WALK_M) {
-    steps.push(walk(opts.endWalkM!, dest.name));
+  if (walkedThere) {
+    // The last step already walks there.
+  } else if (destName && (opts.endWalkM ?? 0) >= LONG_WALK_M) {
+    steps.push(walk(opts.endWalkM!, destName));
   } else if (dest && lastGroup?.kind === 'piste') {
     const f = fractionAlong(lastGroup.edges, opts.graph);
     const where = f < 0.25 ? 'aan het begin van' : f <= 0.75 ? 'halverwege' : 'onderaan';

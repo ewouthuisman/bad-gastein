@@ -8,6 +8,8 @@ export interface BusStop {
   lng: number;
   /** Position estimated, not surveyed. */
   approx?: boolean;
+  /** Height in metres. */
+  ele?: number;
 }
 
 export interface BusTrip {
@@ -125,7 +127,7 @@ export function withBus(graph: SkiGraph, bus: BusData, now: Date): SkiGraph {
   const edges: GEdge[] = [];
   const linked = new Set<string>();
   for (const s of bus.stops) {
-    nodes.push({ id: stopNode(s.id), lat: s.lat, lng: s.lng, label: `Halte ${s.name}`, stop: true });
+    nodes.push({ id: stopNode(s.id), lat: s.lat, lng: s.lng, ele: s.ele, label: `Halte ${s.name}`, stop: true });
     const here: [number, number] = [s.lat, s.lng];
     edges.push({ id: `off:${s.id}`, from: offNode(s.id), to: stopNode(s.id), kind: 'bus', busRole: 'alight', name: s.name, seconds: 0, lengthM: 0, geometry: [here, here] });
     for (const n of exits) {

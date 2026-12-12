@@ -109,11 +109,10 @@ export function KaartTab() {
         <div className="sheet" role="dialog" aria-label={place.name}>
           <button type="button" className="sheet-close" aria-label="Sluiten" onClick={() => setPlaceId(null)}>×</button>
           <PlaceDetails place={place} />
-          {place.nodeId && (
-            <div className="row sheet-actions">
-              <button type="button" className="btn primary" onClick={() => navigate(`/berg?to=${encodeURIComponent(place.id)}`)}>Route hierheen</button>
-            </div>
-          )}
+          {/* Every place: off the pistes the route walks or takes the bus. */}
+          <div className="row sheet-actions">
+            <button type="button" className="btn primary" onClick={() => navigate(`/berg?to=${encodeURIComponent(place.id)}`)}>Route hierheen</button>
+          </div>
         </div>
       )}
     </section>

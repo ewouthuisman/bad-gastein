@@ -7,3 +7,10 @@ export interface Profile {
   role: 'admin' | 'member';
   max_difficulty: 'novice' | 'easy' | 'intermediate' | 'advanced';
 }
+
+export const DIFFICULTY_LABELS: Record<Profile['max_difficulty'], string> = {
+  novice: 'Alleen oefenweides',
+  easy: 'Blauw',
+  intermediate: 'Rood',
+  advanced: 'Zwart',
+};
