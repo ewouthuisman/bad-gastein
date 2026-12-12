@@ -80,7 +80,6 @@ export function tripRuns(trip: Trip, day: string, dow: number, cal?: Calendar): 
   return !trip.periods || trip.periods.some((r) => inRange(day, r));
 }
 
-
 /** Departures of a stop on a day, earliest first, trips with the same minute counted once. A terminus has none. */
 export function departuresAt(dir: Direction, stopIdx: number, day: string, cal?: Calendar): number[] {
   const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
