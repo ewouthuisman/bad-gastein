@@ -52,6 +52,18 @@ describe('NavPanel', () => {
     expect(base.onRoute).toHaveBeenCalled();
   });
 
+  it('starts navigation with the route shown, only when asked for', async () => {
+    const { rerender } = render(<NavPanel {...base} initialTo="hut" />);
+    expect(screen.queryByRole('button', { name: /Start route/ })).not.toBeInTheDocument();
+    const onStart = vi.fn();
+    rerender(<NavPanel {...base} initialTo="hut" onStart={onStart} />);
+    await userEvent.click(screen.getByRole('button', { name: /Start route/ }));
+    const [plan, replan] = onStart.mock.calls[0];
+    expect(plan.steps).toContain('Neem lift Testbahn');
+    expect(plan.guide.steps.map((s: { kind: string }) => s.kind)).toEqual(['lift', 'piste', 'arrive']);
+    expect(replan({ lat: 47.1001, lng: 13.1, accuracy: 5, at: new Date() }).steps).toContain('Neem lift Testbahn');
+  });
+
   it('defaults the level to the profile and reports changes', async () => {
     const onDifficultyChange = vi.fn();
     render(<NavPanel {...base} onDifficultyChange={onDifficultyChange} />);

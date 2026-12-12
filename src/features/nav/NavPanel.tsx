@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BusData } from './bus';
 import type { StreetRouter } from './streets';
-import { busGraph, fallbackGraphOf, planRoute, walkGraph } from './plan';
+import { busGraph, fallbackGraphOf, planRoute, walkGraph, type Plan, type PlanInput } from './plan';
 import type { GEdge, SkiGraph } from './types';
 import type { AppPlace } from '../map/places';
 import type { MapPerson } from '../map/layers';
@@ -33,6 +33,11 @@ export interface NavPanelProps {
   now?: Date;
   /** Streets and paths; walks follow them instead of the straight line when given. */
   streets?: StreetRouter | null;
+  /**
+   * Shows "Start route" under a route: starts turn-by-turn navigation with it, and a way to work it out again
+   * from where you are when you leave it.
+   */
+  onStart?: (plan: Extract<Plan, { route: unknown }>, replan: (position: MyPosition) => Plan | null) => void;
 }
 
 const BUS_PREF = 'nav-bus';
@@ -134,16 +139,24 @@ export function NavPanel(props: NavPanelProps) {
   const house = places.find((p) => p.kind === 'house');
   const located = people.filter((p) => p.lat != null);
 
+  const input: PlanInput | null = to
+    ? {
+        from, to, graph, fallbackGraph, useBus, hasBus: !!props.bus, places, people, position: props.position,
+        closedStatusIds: props.closedStatusIds, notes: props.notes, maxDifficulty: props.maxDifficulty, streets: props.streets ?? null,
+      }
+    : null;
   const result = useMemo(
-    () =>
-      to
-        ? planRoute({
-            from, to, graph, fallbackGraph, useBus, hasBus: !!props.bus, places, people, position: props.position,
-            closedStatusIds: props.closedStatusIds, notes: props.notes, maxDifficulty: props.maxDifficulty, streets: props.streets ?? null,
-          })
-        : null,
+    () => (input ? planRoute(input) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [from, to, graph, fallbackGraph, useBus, props.maxDifficulty, props.closedStatusIds, props.position, places, people, props.notes, props.streets],
   );
+  // Rerouting during navigation uses whatever is current then (closed lifts, the bus at that minute).
+  const latest = useRef(input);
+  latest.current = input;
+  const replan = useCallback((position: MyPosition): Plan | null => {
+    const i = latest.current;
+    return i ? planRoute({ ...i, from: 'here', position }) : null;
+  }, []);
 
   useEffect(() => {
     onRoute(result && 'drawn' in result && result.drawn ? result.drawn : []);
@@ -210,7 +223,6 @@ export function NavPanel(props: NavPanelProps) {
 
   return (
     <div className="card nav">
-      <h2 style={{ marginTop: 0 }}>Navigatie</h2>
       <div className="nav-endpoint">
         <label className="field">
           Van
@@ -271,6 +283,11 @@ export function NavPanel(props: NavPanelProps) {
             </ol>
           ) : (
             <p>Je bent er al, op een paar stappen na.</p>
+          )}
+          {props.onStart && (
+            <button type="button" className="btn primary nav-start" onClick={() => props.onStart!(result, replan)}>
+              ▶ Start route
+            </button>
           )}
         </>
       )}

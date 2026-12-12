@@ -17,6 +17,14 @@ export interface MapViewProps {
   filters?: Set<MapFilter>;
   onSelectPlace?: (id: string) => void;
   onSelectPerson?: (id: string) => void;
+  /** Navigation: an arrow for you, pointing where you are heading. */
+  me?: { lat: number; lng: number; bearing: number } | null;
+  /** Keep the map on `me`, turned to its heading and tilted, instead of on the whole route. */
+  follow?: boolean;
+  /** The user moved the map by hand while following. */
+  onFollowBreak?: () => void;
+  /** Leave out the map's own buttons (zoom, locate). */
+  bare?: boolean;
 }
 
 maplibregl.setWorkerUrl(new URL('maplibre/maplibre-gl-worker.mjs', document.baseURI).href);
@@ -47,20 +55,30 @@ function webglAvailable(): boolean {
   }
 }
 
-export function MapView({ graph, places, people, route, filters = ALL, onSelectPlace, onSelectPerson }: MapViewProps) {
+export function MapView({ graph, places, people, route, filters = ALL, onSelectPlace, onSelectPerson, me, follow = false, onFollowBreak, bare }: MapViewProps) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
   const [supported] = useState(webglAvailable);
   const fitted = useRef<{ start: LatLng; end: LatLng } | null>(null);
-  const handlers = useRef({ onSelectPlace, onSelectPerson });
-  handlers.current = { onSelectPlace, onSelectPerson };
+  const handlers = useRef({ onSelectPlace, onSelectPerson, onFollowBreak });
+  handlers.current = { onSelectPlace, onSelectPerson, onFollowBreak };
+  const marker = useRef<maplibregl.Marker | null>(null);
+  const following = follow && !!me;
 
   useEffect(() => {
     if (!supported || !el.current) return;
     const m = new maplibregl.Map({ container: el.current, style: STYLE, center: HOUSE_CENTER, zoom: 12, attributionControl: { compact: true } });
-    m.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'bottom-right');
-    m.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'bottom-right');
+    if (!bare) {
+      m.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'bottom-right');
+      m.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'bottom-right');
+    }
+    // A drag or pinch by hand (not our own easeTo) ends following.
+    for (const ev of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) {
+      m.on(ev, (e: { originalEvent?: Event }) => {
+        if (e.originalEvent) handlers.current.onFollowBreak?.();
+      });
+    }
     m.on('load', () => {
       const empty = { type: 'FeatureCollection', features: [] } as GeoJSON.FeatureCollection;
       for (const id of ['pistes', 'lifts', 'route', 'places', 'people']) m.addSource(id, { type: 'geojson', data: empty });
@@ -135,6 +153,29 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
 
   useEffect(() => {
     const m = map.current;
+    if (!ready || !m) return;
+    if (!me) {
+      marker.current?.remove();
+      marker.current = null;
+      return;
+    }
+    if (!marker.current) {
+      const dot = document.createElement('div');
+      dot.className = 'nav-me';
+      dot.innerHTML = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#fff"/><path d="M20 7 L30 31 L20 25 L10 31 Z" fill="#1a73e8"/></svg>';
+      marker.current = new maplibregl.Marker({ element: dot, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([me.lng, me.lat]).addTo(m);
+    }
+    marker.current.setLngLat([me.lng, me.lat]).setRotation(me.bearing);
+    if (follow) m.easeTo({ center: [me.lng, me.lat], bearing: me.bearing, zoom: Math.max(m.getZoom(), 16), pitch: 50, duration: 900, offset: [0, 90] });
+  }, [ready, me?.lat, me?.lng, me?.bearing, follow]);
+
+  useEffect(() => () => {
+    marker.current?.remove();
+    marker.current = null;
+  }, []);
+
+  useEffect(() => {
+    const m = map.current;
     if (!ready || !m || !graph) return;
     const { pistes, lifts } = pisteGeoJson(graph);
     (m.getSource('pistes') as GeoJSONSource).setData(pistes);
@@ -163,6 +204,11 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
       fitted.current = null;
       return;
     }
+    // Following you: the map stays on you, not on the whole trip (nor jumps to it when you pan away).
+    if (following) {
+      fitted.current = ends;
+      return;
+    }
     // Only fit a new trip: a start or end that moved, not the same trip worked out again.
     const prev = fitted.current;
     if (prev && haversineM(prev.start, ends.start) < REFIT_M && haversineM(prev.end, ends.end) < REFIT_M) return;
@@ -170,7 +216,7 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
     const b = new maplibregl.LngLatBounds();
     for (const e of route!) for (const [lat, lng] of e.geometry) b.extend([lng, lat]);
     m.fitBounds(b, { padding: 60, maxZoom: 15 });
-  }, [ready, route]);
+  }, [ready, route, following]);
 
   if (!supported) {
     return <div className="map-fallback muted">De kaart heeft WebGL nodig en werkt niet in deze browser.</div>;

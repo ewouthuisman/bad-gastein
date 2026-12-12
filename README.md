@@ -3,8 +3,8 @@
 Groeps-app (PWA) voor de wintersport van zondag 28 februari t/m zaterdag 6 maart 2027 in
 Panorama Spa Lodges (Das Schiller), Kötschachtaler Straße 5, Bad Gastein.
 
-Vijf tabs: **Kaart** (waar is iedereen, restaurants, après), **Berg** (navigatie over de pistes,
-live liftstatus, weer, pistekaarten), **Soipie** (Soipen-meter en chat), **Huis** (alles over het huis)
+Vijf tabs: **Kaart** (waar is iedereen, restaurants, après), **Berg** (navigatie over de pistes achter de knop
+*Navigatie*, met *Start route* voor stap-voor-stap navigatie op volledig scherm; live liftstatus, weer, pistekaarten), **Soipie** (Soipen-meter en chat), **Huis** (alles over het huis)
 en **Planning** (dagplanning met stemmen).
 
 Ontwerp: [docs/superpowers/specs/2026-10-18-bad-gastein-pwa-design.md](docs/superpowers/specs/2026-10-18-bad-gastein-pwa-design.md)
@@ -62,6 +62,10 @@ npm run dev
   dan loopt de route door het dal of neemt de bus, hoe ver ook — maar altijd over open liften en pistes binnen je
   niveau. Kan het alleen via een dichte lift, dan zegt de app welke; alleen via een zwaardere piste, dan welk niveau.
   Een piste van minder dan 100 m is geen eigen stap: die hoort bij de piste ervoor of erna.
+- *Start route* (`src/features/nav/NavScreen.tsx`, logica in `guidance.ts`): de kaart volgt je, met bovenaan de stap
+  van nu en de volgende, onderaan resterende tijd, afstand en aankomsttijd. Ben je twee GPS-metingen achter elkaar
+  meer dan 50 m van de route, dan rekent hij opnieuw vanaf je locatie (hooguit elke 15 s). Gesproken aanwijzingen
+  (aan/uit onderaan) en het scherm blijft aan zolang de browser dat toelaat.
 - Busdienstregeling vervangen: zet het PDF in `data/` (bijv. `data/linie-550-winter-2026-27.pdf`), draai `npx tsx scripts/build-bus.ts data/<bestand>.pdf` (vereist `pdftotext`, pakket `poppler-utils`) en commit het resultaat `public/data/bus.json`. Het wordt automatisch gedeployed; Soipie leest het na een push naar `main` binnen 6 uur van GitHub (geen nieuwe deploy van de functie nodig).
   Nu staat er Postbus lijn 550/553, dienstregeling vanaf 13-12-2026 (`data/linie-550-winter-2026-27.pdf`). De voetnoten
   (22 = alleen 19-12 t/m 26-02, 50/51 = zomer/winter, S/F = schooldag/schoolvrij, SA/SoF), de Salzburger schoolvakanties
