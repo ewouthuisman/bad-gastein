@@ -1,31 +1,44 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { findReportUrl, parseLiftStatus } from '../../supabase/functions/lift-status/parse.ts';
+import { parseLiftStatus } from '../../supabase/functions/lift-status/parse.ts';
 
-describe('parseLiftStatus', () => {
-  const summer = parseLiftStatus(readFileSync('tests/fixtures/intermaps-summer.html', 'utf8'));
+// Cut from https://www.gastein.com/en/ski-mountain/skiing-snowboarding/piste-map/ on 12 Dec 2026.
+const items = parseLiftStatus(readFileSync('tests/fixtures/gastein-piste-map.html', 'utf8'));
+const lifts = items.filter((i) => i.kind === 'lift');
+const pistes = items.filter((i) => i.kind === 'piste');
 
-  it('reads every lift in the Intermaps report', () => {
-    expect(summer).toHaveLength(11);
+describe('parseLiftStatus (gastein.com piste map)', () => {
+  it('reads every lift and slope once', () => {
+    expect(lifts).toHaveLength(38);
+    expect(pistes).toHaveLength(76);
+    expect(new Set(items.map((i) => `${i.kind}:${i.id}`)).size).toBe(items.length);
   });
 
-  it('maps the open/closed icons', () => {
-    expect(summer.find((l) => l.name === 'Schlossalmbahn I')).toEqual({ id: 'schlossalm i', name: 'Schlossalmbahn I', kind: 'lift', isOpen: true });
-    expect(summer.find((l) => l.name === 'Stubnerkogelbahn II')?.isOpen).toBe(false);
+  it('groups them per area', () => {
+    const area = (name: string) => lifts.find((l) => l.name === name)?.area;
+    expect(area('Stubnerkogelbahn I')).toBe('Schlossalm · Angertal · Stubnerkogel');
+    expect(area('Graukogelbahn I')).toBe('Graukogel');
+    expect(area('Goldbergbahn I')).toBe('Sportgastein');
+    expect(area('Gipfelbahn Fulseck I')).toBe('Dorfgastein · Großarltal');
+    expect(area('Panoramabahn I')).toBe('Dorfgastein · Großarltal');
   });
 
-  it('treats a slopes section as pistes keyed by their number', () => {
-    const winter = parseLiftStatus(readFileSync('tests/fixtures/intermaps-winter-sample.html', 'utf8'));
-    expect(winter.filter((s) => s.kind === 'lift')).toHaveLength(2);
-    expect(winter.find((s) => s.kind === 'piste' && s.id === '27')).toMatchObject({ name: 'Jungeralm-Abfahrt', isOpen: true });
-    expect(winter.find((s) => s.id === '5a')).toMatchObject({ kind: 'piste', isOpen: false });
+  it('reads open and closed and keys lifts like the routing graph', () => {
+    expect(lifts.find((l) => l.name === 'Schlossalmbahn I')).toMatchObject({ id: 'schlossalm i', isOpen: true });
+    expect(lifts.find((l) => l.name === 'Angertalbahn')).toMatchObject({ id: 'angertal', isOpen: false });
   });
-});
 
-describe('findReportUrl', () => {
-  it('finds the current Intermaps report link on the Skigastein site', () => {
-    const html = '<a href="https://srm-reports.intermaps.com/gastein_winter?lang=en">INFO daily</a>';
-    expect(findReportUrl(html)).toBe('https://srm-reports.intermaps.com/gastein_winter?lang=en');
+  it('keys slopes by their piste number', () => {
+    expect(pistes.find((p) => p.id === 'H3')).toMatchObject({ name: 'H3 Hamburger', isOpen: true });
+    expect(pistes.find((p) => p.id === 'S1')).toMatchObject({ area: 'Sportgastein', isOpen: false });
+    expect(pistes.find((p) => p.id === 'SAS-4')).toMatchObject({ name: '4 Skiroute Katstall' });
+    expect(pistes.find((p) => p.id === '4')).toMatchObject({ name: '4 Finstergrube', area: 'Dorfgastein · Großarltal' });
   });
-  it('returns null without a link', () => expect(findReportUrl('<p>nope</p>')).toBeNull());
+
+  it('keeps the site order', () => {
+    const sas = lifts.filter((l) => l.area.startsWith('Schlossalm')).map((l) => l.name);
+    expect(sas.slice(0, 3)).toEqual(['Schlossalmbahn I', 'Schlossalmbahn II', 'Stubnerkogelbahn I']);
+  });
+
+  it('returns nothing for a page without the tables', () => expect(parseLiftStatus('<p>nope</p>')).toEqual([]));
 });
