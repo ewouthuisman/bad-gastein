@@ -113,6 +113,27 @@ describe('withBus', () => {
     expect(findRoute(withBus(near, bus, wednesday(9)), 'A', 'C', open)).toEqual({ ok: false, reason: 'no-route' });
   });
 
+  it('only rides between stops that one bus calls at both', () => {
+    // Three stops; the 553 skips the middle one, the 550 starts there.
+    const three: BusData = {
+      ...bus,
+      stops: [...bus.stops, { id: 'mid', name: 'Midden', lat: 47.12, lng: 13.1004 }],
+      directions: [{
+        id: 'up', stops: ['noord', 'mid', 'zuid'], ride: [5, 5],
+        trips: [
+          { line: '553', we: false, periods: [['2026-12-19', '2027-02-26']], t: { 0: 600, 2: 610 } },
+          { line: '550', we: false, t: { 1: 620, 2: 626 }, a: { 2: 624 } },
+        ],
+      }],
+    };
+    const ids = (d: Date) => withBus(graph, three, d).edges.filter((x) => x.busRole === 'board').map((x) => x.id);
+    expect(ids(wednesday(9))).toEqual(['board:up:noord>zuid', 'board:up:mid>zuid']);
+    // After the 553 has stopped for the season only the 550 is left, from the middle stop.
+    expect(ids(new Date(2027, 2, 3, 9))).toEqual(['board:up:mid>zuid']);
+    const ride = withBus(graph, three, wednesday(9)).edges.find((x) => x.id === 'ride:up:mid>zuid')!;
+    expect(ride.seconds).toBe(4 * 60);
+  });
+
   it('lets you start or end at a stop', () => {
     const g = withBus(graph, bus, wednesday(9));
     const r = findRoute(g, [{ nodeId: 'bus:noord', walkM: 0 }, { nodeId: 'off:noord', walkM: 0 }], 'bus:zuid', open);
@@ -156,5 +177,17 @@ describe('shipped timetable', () => {
     expect(at('bad-gastein-bahnhof', wed)).toContain('18:33');
     expect(at('dorfgastein-gipfelbahn-fulseck-talstation', wed)).toEqual([]);
     expect(at('dorfgastein-gipfelbahn-fulseck-talstation', new Date(2027, 1, 23))).toContain('08:30');
+  });
+
+  it('takes the 550 between Dorfgastein and Bad Hofgastein after the 553 has stopped', () => {
+    const ski = JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')) as SkiGraph;
+    const g = withBus(ski, data, new Date(2027, 2, 3, 10));
+    const board = (from: string, to: string) => g.edges.find((x) => x.id === `board:${from}>${to}`);
+    expect(board('up:dorfgastein-gipfelbahn-fulseck-talstation', 'bad-hofgastein-busterminal')).toBeUndefined();
+    expect(board('up:dorfgastein-dorfstra-e', 'bad-hofgastein-busterminal')?.ref).toBe('550');
+    expect(board('down:bad-hofgastein-busterminal', 'dorfgastein-gipfelbahn-fulseck-talstation')).toBeUndefined();
+    expect(board('down:bad-hofgastein-busterminal', 'dorfgastein-dorfstra-e')?.ref).toBe('550');
+    // The Dorfstraße stop is in the village, within walking reach of the Fulseck lift.
+    expect(g.nodes.some((n) => n.id === 'bus:dorfgastein-dorfstra-e')).toBe(true);
   });
 });

@@ -26,6 +26,13 @@ const liftNode = (label: string) => {
 const ANCHORS: Record<string, { lat: number; lng: number }> = {
   // The village valley station (867 m); the Gipfelexpress starts higher up, at the middle station.
   'Dorfgastein Gipfelbahn Fulseck Talstation': liftNode('Gipfelbahn Fulseck I (dal)'),
+  // In the village (Overture Maps places / OpenStreetMap): the 553 shuttle calls here on its way from the lift.
+  'Dorfgastein Gemeindeamt': { lat: 47.24097, lng: 13.10667 },
+  // Where the Dorfstraße meets the B167: line 550 serves Dorfgastein here, not at the lift (about 600 m away).
+  'Dorfgastein Dorfstraße': { lat: 47.24318, lng: 13.1031 },
+  // On the B167 where the road to the station turns off, one stop on each side of the road.
+  'Dorfgastein Abzw Bahnhof (A / B167)': { lat: 47.23984, lng: 13.1045 },
+  'Dorfgastein Abzw Bahnhof (B / B167)': { lat: 47.23984, lng: 13.1045 },
   // The winter timetable calls it plain "Busterminal"; it sits beside the Schlossalmbahn valley station.
   'Bad Hofgastein Busterminal': liftNode('Schlossalmbahn I (dal)'),
   'Bad Gastein Bahnhof': { lat: 47.11625, lng: 13.13365 },
@@ -88,13 +95,18 @@ const toTrip = (t: ParsedTrip, weekend: boolean, index: Map<string, number>): Bu
   const school = t.codes.map((c) => SCHOOL[c]).find(Boolean);
   const times: Record<number, number> = {};
   for (const [name, min] of t.times) if (index.has(name)) times[index.get(name)!] = min;
+  // Where the bus arrives earlier than it leaves (it waits at a terminal), for the ride time to that stop.
+  const arrivals: Record<number, number> = {};
+  for (const [name, min] of t.arrivals) if (index.has(name) && times[index.get(name)!] !== undefined && times[index.get(name)!] !== min) arrivals[index.get(name)!] = min;
   // Two columns close together can swap a cell; drop a time that comes later than the stop after it.
   let latest = Infinity;
   for (const i of Object.keys(times).map(Number).sort((a, b) => b - a)) {
     if (times[i] > latest) delete times[i];
     else latest = times[i];
   }
-  return { line: t.line, we: weekend, ...(periods && { periods }), ...(days && { days }), ...(school && { school }), t: times };
+  for (const i of Object.keys(arrivals)) if (times[+i] === undefined) delete arrivals[+i];
+  const a = Object.keys(arrivals).length ? { a: arrivals } : {};
+  return { line: t.line, we: weekend, ...(periods && { periods }), ...(days && { days }), ...(school && { school }), t: times, ...a };
 };
 
 const directions: BusDirection[] = [];
