@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useOnResume } from '../../lib/useOnResume';
 import { supabase, uniqueChannel } from '../../lib/supabase';
-import { viennaDate } from '../../lib/time';
+import { inTrip, viennaDate } from '../../lib/time';
 import { computeSnapshot, type SoipenRows, type SoipenSnapshot } from '../../../supabase/functions/_shared/soipenCompute.ts';
 
 export interface SoipenState {
@@ -51,8 +51,8 @@ export function useSoipen(): SoipenState {
 
   useEffect(() => {
     void load();
-    // Ask for fresh commentary; the function itself limits this to once per 10 minutes.
-    void supabase.functions.invoke('soipen-comment', { body: {} });
+    // Ask for fresh commentary, only during the trip (the function also checks, and mostly serves cached lines).
+    if (inTrip(new Date(), { dayStartsAtH: 2 })) void supabase.functions.invoke('soipen-comment', { body: {} });
     const timer = setInterval(() => void load(), 60_000);
     const ch = uniqueChannel('soipen')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'drinks' }, () => void load())

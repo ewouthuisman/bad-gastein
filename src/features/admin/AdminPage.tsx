@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { useNavData } from '../nav/useNavData';
 import { usePlaces } from '../map/places';
 import { LlmLog } from './LlmLog';
+import { SoipenLines } from './SoipenLines';
 import { NavOverrides, type OverrideRow, type StoredOverride } from './NavOverrides';
 
 function ConfigField({ k, label, hint }: { k: string; label: string; hint: string }) {
@@ -65,6 +66,7 @@ export function AdminPage() {
         <ConfigField k="piste_map_url" label="Link naar officiële pistekaart (PDF)" hint="Plak hier de PDF-link zodra Skigastein de winterkaart publiceert." />
       </div>
       <LlmLog />
+      <SoipenLines />
       {base ? (
         <NavOverrides graph={base} places={places} overrides={overrides} onInsert={insert} onDelete={remove} />
       ) : (

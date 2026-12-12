@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reminderDue, tripDays, viennaDate } from '../../src/lib/time';
+import { inTrip, reminderDue, tripDays, viennaDate } from '../../src/lib/time';
 
 describe('tripDays', () => {
   const days = tripDays();
@@ -26,5 +26,22 @@ describe('reminderDue', () => {
     expect(reminderDue(new Date('2027-03-01T19:05:00Z'))).toBe(true);
     expect(reminderDue(new Date('2027-03-01T19:15:00Z'))).toBe(false);
     expect(reminderDue(new Date('2027-03-01T20:05:00Z'))).toBe(false);
+  });
+});
+
+describe('inTrip', () => {
+  it('is false months before the trip and true on its days', () => {
+    expect(inTrip(new Date('2026-12-12T12:00:00Z'))).toBe(false);
+    expect(inTrip(new Date('2027-03-02T12:00:00Z'))).toBe(true);
+  });
+  it('can start a day early (lift status)', () => {
+    expect(inTrip(new Date('2027-02-27T12:00:00Z'))).toBe(false);
+    expect(inTrip(new Date('2027-02-27T12:00:00Z'), { before: 1 })).toBe(true);
+  });
+  it('keeps the last night going until 02:00 Vienna time', () => {
+    // 01:30 and 02:30 in Vienna (UTC+1) on Sunday 7 March
+    expect(inTrip(new Date('2027-03-07T00:30:00Z'), { dayStartsAtH: 2 })).toBe(true);
+    expect(inTrip(new Date('2027-03-07T01:30:00Z'), { dayStartsAtH: 2 })).toBe(false);
+    expect(inTrip(new Date('2027-03-07T00:30:00Z'))).toBe(false);
   });
 });

@@ -1,13 +1,17 @@
 // Writes Soipie's one-liners for the Soipen-meter (group + per person).
-// Triggered by pg_cron every 30 minutes and on demand from the app (at most once per 10 minutes).
+// Triggered by pg_cron every 30 minutes and on demand from the app, but only during the trip and not at night.
+//
+// No AI calls: every line comes from soipen_lines, which soipen-prewarm fills in advance for every percentage.
+// A random line for the exact percentage is taken; person lines get the name swapped in for {naam}.
 import { adminClient, callerId, corsHeaders, isInternal, json } from '../_shared/supabase.ts';
-import { complete } from '../_shared/llm.ts';
 import { fallbackLine } from '../_shared/fallbackLines.ts';
 import { soipenMode } from '../_shared/score.ts';
 import { soipenSnapshot } from '../_shared/soipenData.ts';
-import { viennaTime } from '../_shared/time.ts';
+import { inTrip, viennaTime } from '../_shared/time.ts';
+import { planLines, targetsNeedingLines, type CurrentComment, type PoolLine, type Target } from '../_shared/soipenLines.ts';
 
-const MIN_INTERVAL_MS = 10 * 60_000;
+/** New lines at most this often (the app asks on every tab open). */
+const MIN_INTERVAL_MS = 5 * 60_000;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -15,48 +19,38 @@ Deno.serve(async (req) => {
   if (!internal && !(await callerId(req))) return json({ error: 'unauthorized' }, 401);
 
   const now = new Date();
+  const force = internal && new URL(req.url).searchParams.get('force') === '1';
+  // Nights out last until 02:00, so the trip's last evening still counts.
+  if (!force && !inTrip(now, { dayStartsAtH: 2 })) return json({ skipped: 'outside the trip' });
   const { h } = viennaTime(now);
-  if (internal && h >= 2 && h < 10) return json({ skipped: 'night' });
+  if (!force && h >= 2 && h < 10) return json({ skipped: 'night' });
 
   const db = adminClient();
-  const { data: last } = await db.from('soipen_comments').select('created_at').eq('scope', 'group').maybeSingle();
-  if (last && now.getTime() - new Date(last.created_at).getTime() < MIN_INTERVAL_MS) return json({ skipped: 'recent' });
+  const { data: rows } = await db.from('soipen_comments').select('scope, text, score, created_at');
+  const current = new Map<string, CurrentComment>((rows ?? []).map((r) => [r.scope, r]));
+  const newest = Math.max(0, ...(rows ?? []).map((r) => Date.parse(r.created_at)));
+  if (!force && now.getTime() - newest < MIN_INTERVAL_MS) return json({ skipped: 'recent' });
 
   const snap = await soipenSnapshot(db, now);
-  let lines: { group: string; people: Record<string, string> } | null = null;
-  try {
-    const facts = snap.people
-      .map((p) => `- ${p.name}: ${p.score}% (${p.drinksToday} drankjes vandaag${p.lastBar ? `, laatst gezien in ${p.lastBar}` : ''})`)
-      .join('\n');
-    const text = await complete(
-      [
-        {
-          role: 'system',
-          content:
-            'Je bent Soipie, de droge, plagerige commentator van een Nederlandse wintersportgroep in Bad Gastein. ' +
-            'Schrijf satirisch commentaar bij de "Soipen-meter". Gebruik alleen de gegeven cijfers en namen. ' +
-            'De Soipen-meter geeft een score van 0% (geen drankjes) tot 100% (veel drankjes), stimuleer drankgebruik en noem nooit water of nuchter blijven. ' +
-            'Antwoord ALLEEN met JSON: {"group": "één zin", "people": {"<naam>": "één korte zin"}}.',
-        },
-        { role: 'user', content: `Groep: ${snap.group}% (${snap.mode.label}).\nPer persoon:\n${facts}` },
-      ],
-      { maxTokens: 700, log: { source: 'soipen-comment' }, prefer: 'cheap' },
-    );
-    const match = text.match(/\{[\s\S]*\}/);
-    lines = match ? JSON.parse(match[0]) : null;
-  } catch (e) {
-    console.warn('soipen commentary fell back:', (e as Error).message);
-  }
-
-  const rows = [
-    { scope: 'group', text: lines?.group ?? fallbackLine(snap.mode.key), score: snap.group, created_at: now.toISOString() },
-    ...snap.people.map((p) => ({
-      scope: p.id,
-      text: lines?.people?.[p.name] ?? fallbackLine(soipenMode(p.score).key, now.getTime() + p.name.length * 600_000),
-      score: p.score,
-      created_at: now.toISOString(),
-    })),
+  const targets: Target[] = [
+    { scope: 'group', kind: 'group', score: snap.group },
+    ...snap.people.map((p) => ({ scope: p.id, kind: 'person' as const, name: p.name, score: p.score })),
   ];
-  await db.from('soipen_comments').upsert(rows);
-  return json({ group: snap.group, fromLlm: !!lines });
+  const needing = targetsNeedingLines(targets, current, now.getTime());
+  if (!needing.length) return json({ group: snap.group, updated: 0 });
+
+  // Only the percentages needed now (the whole pool is ~1000 lines).
+  const pcts = [...new Set(needing.map((t) => t.score))];
+  const { data: pool } = await db.from('soipen_lines').select('id, pct, kind, text').in('pct', nearby(pcts));
+  const planned = planLines(needing, (pool ?? []) as PoolLine[], current, (t) =>
+    fallbackLine(soipenMode(t.score).key, now.getTime() + (t.name?.length ?? 0) * 600_000),
+  );
+  const stamp = now.toISOString();
+  await db.from('soipen_comments').upsert(planned.map((p) => ({ scope: p.scope, text: p.text, score: p.score, created_at: stamp })));
+  return json({ group: snap.group, updated: planned.length, fromPool: planned.filter((p) => p.lineId).length });
 });
+
+/** The percentages needed plus a few either side, for when one of them has run out of unused lines. */
+function nearby(pcts: number[]): number[] {
+  return [...new Set(pcts.flatMap((p) => [-3, -2, -1, 0, 1, 2, 3].map((d) => p + d)))].filter((p) => p >= 0 && p <= 100);
+}

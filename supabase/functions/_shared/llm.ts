@@ -23,10 +23,17 @@ async function discoverModels(key: string): Promise<string[]> {
 const CALL_TIMEOUT_MS = 10_000;
 /** Total time we spend on Gemini per reply. */
 const GEMINI_BUDGET_MS = 22_000;
-/** No answer after this long: start the next model as well, and take whichever answers first. */
-const HEDGE_MS = 2_500;
-/** At most this many models in flight at once, so 2-5 people chatting at once stay under the per-minute limits. */
-const MAX_PARALLEL = 4;
+/**
+ * No answer after this long: start the next model as well, and take whichever answers first.
+ * Every model started counts against its own daily quota, even when it loses the race and is cancelled,
+ * so hedge only on a reply that is clearly slow (a healthy one takes ~1 s).
+ */
+const HEDGE_MS = 4_000;
+/**
+ * At most this many models in flight at once. A failed model (429/503/timeout) frees its slot straight away, so this
+ * bounds what a slow-but-working model can cost: at most 2 counted requests per chat message (it used to be 4).
+ */
+const MAX_PARALLEL = 2;
 /** How far back the log is read to decide which models are healthy right now. */
 const HEALTH_WINDOW_MS = 15 * 60_000;
 const FALLBACK_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemma-3-27b-it', 'gemma-3-12b-it'];
@@ -119,7 +126,9 @@ async function tryModel(key: string, model: string, messages: ChatMessage[], max
  * The first answer wins and the rest are cancelled. On the free tier a model is often overloaded (503) or hangs for
  * seconds; trying them one after the other with long timeouts is what used to run out the clock.
  */
-async function gemini(messages: ChatMessage[], maxTokens: number, ctx?: LogCtx, prefer: Prefer = 'best'): Promise<string> {
+async function gemini(messages: ChatMessage[], maxTokens: number, ctx?: LogCtx, prefer: Prefer = 'best', t: Timing = {}): Promise<string> {
+  const callTimeout = t.callTimeoutMs ?? CALL_TIMEOUT_MS;
+  const hedgeMs = t.hedgeMs ?? HEDGE_MS;
   const [key, configured, recent] = await Promise.all([setting('GEMINI_API_KEY'), setting('GEMINI_MODEL'), recentAttempts()]);
   if (!key) throw new Error('no gemini key');
   const discovered = (candidates ??= await discoverModels(key).catch(() => FALLBACK_MODELS));
@@ -128,7 +137,7 @@ async function gemini(messages: ChatMessage[], maxTokens: number, ctx?: LogCtx, 
   const proven = provenModels(recent, ctx?.source ?? '', now - HEALTH_WINDOW_MS);
   const models = orderModels([...new Set([...(configured ? [configured] : []), ...discovered])], prefer, cooling, now, proven);
 
-  const deadline = now + GEMINI_BUDGET_MS;
+  const deadline = now + (t.budgetMs ?? GEMINI_BUDGET_MS);
   const cancel = new AbortController();
   const errors: string[] = [];
   return await new Promise<string>((resolve, reject) => {
@@ -154,13 +163,13 @@ async function gemini(messages: ChatMessage[], maxTokens: number, ctx?: LogCtx, 
       if (running >= MAX_PARALLEL) return;
       const model = models[next++];
       running++;
-      tryModel(key, model, messages, maxTokens, Math.min(CALL_TIMEOUT_MS, left), cancel.signal, ctx).then((r) => {
+      tryModel(key, model, messages, maxTokens, Math.min(callTimeout, left), cancel.signal, ctx).then((r) => {
         running--;
         if (r.ok) return finish(() => resolve(r.text));
         if (r.error) errors.push(r.error);
         launch();
       });
-      hedge = setTimeout(launch, HEDGE_MS);
+      hedge = setTimeout(launch, hedgeMs);
     };
     launch();
   });
@@ -202,10 +211,17 @@ async function openRouter(messages: ChatMessage[], maxTokens: number, ctx?: LogC
   }
 }
 
-export async function complete(messages: ChatMessage[], opts: { maxTokens?: number; log?: LogCtx; prefer?: Prefer } = {}): Promise<string> {
+/** Overrides for long background generations; the chat uses the defaults above. */
+export interface Timing {
+  callTimeoutMs?: number;
+  budgetMs?: number;
+  hedgeMs?: number;
+}
+
+export async function complete(messages: ChatMessage[], opts: { maxTokens?: number; log?: LogCtx; prefer?: Prefer; timing?: Timing } = {}): Promise<string> {
   const maxTokens = opts.maxTokens ?? 600;
   try {
-    return await gemini(messages, maxTokens, opts.log, opts.prefer);
+    return await gemini(messages, maxTokens, opts.log, opts.prefer, opts.timing);
   } catch (e) {
     console.warn('gemini failed, trying openrouter:', (e as Error).message);
     return await openRouter(messages, maxTokens, opts.log);

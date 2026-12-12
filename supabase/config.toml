@@ -428,3 +428,6 @@ verify_jwt = false
 
 [functions.lift-status]
 verify_jwt = false
+
+[functions.soipen-prewarm]
+verify_jwt = false
