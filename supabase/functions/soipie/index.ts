@@ -12,8 +12,7 @@ const LIMIT_MESSAGE = 'Soipie heeft even genoeg gehad. Morgen weer.';
 const SYSTEM = `Je bent Soipie, de chatbot van een Nederlandse vriendengroep (10 personen) op wintersport in Bad Gastein.
 Toon: droog, plagerig, kort (meestal 1-4 zinnen), in het Nederlands. Je mag mensen met hun Soipen-score plagen.
 Gebruik ALLEEN de feiten uit de context hieronder. Weet je iets niet, of staat er [PLACEHOLDER], zeg dan eerlijk dat je het niet weet.
-Verzin geen openingstijden, prijzen of routes. Voor routes verwijs je naar de navigatie in de Berg-tab.
-Geef geen medisch of alcohol-advies behalve "drink water".`;
+Verzin geen openingstijden, prijzen of routes. Voor routes verwijs je naar de navigatie in de Berg-tab.`;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
