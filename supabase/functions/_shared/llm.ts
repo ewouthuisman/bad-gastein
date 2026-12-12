@@ -23,10 +23,17 @@ async function discoverModels(key: string): Promise<string[]> {
 const CALL_TIMEOUT_MS = 10_000;
 /** Total time we spend on Gemini per reply. */
 const GEMINI_BUDGET_MS = 22_000;
-/** No answer after this long: start the next model as well, and take whichever answers first. */
-const HEDGE_MS = 2_500;
-/** At most this many models in flight at once, so 2-5 people chatting at once stay under the per-minute limits. */
-const MAX_PARALLEL = 4;
+/**
+ * No answer after this long: start the next model as well, and take whichever answers first.
+ * Every model started counts against its own daily quota, even when it loses the race and is cancelled,
+ * so hedge only on a reply that is clearly slow (a healthy one takes ~1 s).
+ */
+const HEDGE_MS = 4_000;
+/**
+ * At most this many models in flight at once. A failed model (429/503/timeout) frees its slot straight away, so this
+ * bounds what a slow-but-working model can cost: at most 2 counted requests per chat message (it used to be 4).
+ */
+const MAX_PARALLEL = 2;
 /** How far back the log is read to decide which models are healthy right now. */
 const HEALTH_WINDOW_MS = 15 * 60_000;
 const FALLBACK_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemma-3-27b-it', 'gemma-3-12b-it'];

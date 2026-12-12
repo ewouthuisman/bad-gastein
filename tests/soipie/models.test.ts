@@ -92,3 +92,15 @@ describe('offlineReply', () => {
     expect(offlineReply('Gaat het sneeuwen?', 'Dal: -2°C, sneeuw\nTop: -9°C\nMorgen')).toContain('Dal: -2°C, sneeuw · Top: -9°C');
   });
 });
+
+describe('orderModels for background jobs', () => {
+  it("'gemma' never touches a Flash model", () => {
+    expect(orderModels(['gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemma-3-27b-it'], 'gemma', new Map())).toEqual(['gemma-3-27b-it']);
+  });
+  it("'gemma' falls back to known Gemma ids when the key lists none", () => {
+    expect(orderModels(['gemini-3.5-flash'], 'gemma', new Map())).toEqual(['gemma-3-27b-it', 'gemma-3-12b-it']);
+  });
+  it("'gemma' ignores a Flash model that recently answered for the same source", () => {
+    expect(orderModels(['gemini-3.5-flash', 'gemma-3-27b-it'], 'gemma', new Map(), 0, ['gemini-3.5-flash'])).toEqual(['gemma-3-27b-it']);
+  });
+});

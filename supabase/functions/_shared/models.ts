@@ -33,7 +33,15 @@ export interface ChatMessage {
   content: string;
 }
 
-export type Prefer = 'best' | 'cheap';
+/**
+ * 'best': the chat. Flash first, then Flash-Lite, then Gemma.
+ * 'cheap': reversed, Gemma first.
+ * 'gemma': Gemma only. For background jobs (Soipen commentary): they must never spend the Flash quota the chat lives on.
+ */
+export type Prefer = 'best' | 'cheap' | 'gemma';
+
+/** Used when the key's model list has no Gemma model (or could not be read). */
+export const GEMMA_FALLBACK = ['gemma-3-27b-it', 'gemma-3-12b-it'];
 
 /** One earlier attempt, as read back from llm_log. Shared by every function instance, unlike in-memory state. */
 export interface RecentAttempt {
@@ -72,7 +80,8 @@ export function provenModels(rows: RecentAttempt[], source: string, since: numbe
  * Models that answered recently go first; models still cooling down go last instead of being skipped: they may be back.
  */
 export function orderModels(models: string[], prefer: Prefer, coolingUntil: Map<string, number>, now = Date.now(), proven: string[] = []): string[] {
-  const base = prefer === 'cheap' ? [...models].reverse() : [...models];
+  const gemma = models.filter(isGemma);
+  const base = prefer === 'gemma' ? (gemma.length ? gemma : GEMMA_FALLBACK) : prefer === 'cheap' ? [...models].reverse() : [...models];
   const list = [...new Set([...proven.filter((m) => base.includes(m)), ...base])];
   const cooling = (m: string) => (coolingUntil.get(m) ?? 0) > now;
   return [...list.filter((m) => !cooling(m)), ...list.filter(cooling)];
