@@ -1,11 +1,9 @@
 // Free-tier LLM access: Google Gemini first, an OpenRouter ":free" model as fallback.
 import { adminClient, setting } from './supabase.ts';
-import { rankFlashModels } from './models.ts';
+import { geminiBody, orderModels, rankFlashModels, type Prefer } from './models.ts';
 
-export interface ChatMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
-}
+import type { ChatMessage } from './models.ts';
+export type { ChatMessage };
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
 let candidates: string[] | null = null;
@@ -22,6 +20,13 @@ async function discoverModels(key: string): Promise<string[]> {
 }
 
 const CALL_TIMEOUT_MS = 12_000;
+/** Total time we spend on Gemini per reply, however many models we try. A 429 costs ~60 ms, a timeout 12 s. */
+const GEMINI_BUDGET_MS = 30_000;
+/** A model that answered 429 is tried last for this long (per warm function instance). */
+const COOLDOWN_MS = 10 * 60_000;
+const coolingUntil = new Map<string, number>();
+const FALLBACK_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemma-3-27b-it', 'gemma-3-12b-it'];
+
 
 export interface LogCtx {
   source: string;
@@ -58,23 +63,29 @@ export function trimToSentence(text: string): string {
   return cut > text.length * 0.3 ? text.slice(0, cut).trim() : text.trim();
 }
 
-/** Tries each model in turn: a 429 (quota) or 404/5xx/timeout on one model must not take the chatbot down. */
-async function gemini(messages: ChatMessage[], maxTokens: number, ctx?: LogCtx): Promise<string> {
+/** Tries every model in turn: a 429 (quota) or 404/5xx/timeout on one model must not take the chatbot down. */
+async function gemini(messages: ChatMessage[], maxTokens: number, ctx?: LogCtx, prefer: Prefer = 'best'): Promise<string> {
   const key = await setting('GEMINI_API_KEY');
   if (!key) throw new Error('no gemini key');
   const configured = await setting('GEMINI_MODEL');
-  const models = [...(configured ? [configured] : []), ...(candidates ??= await discoverModels(key).catch(() => ['gemini-flash-latest', 'gemini-flash-lite-latest']))];
+  const discovered = (candidates ??= await discoverModels(key).catch(() => FALLBACK_MODELS));
+  const models = orderModels([...new Set([...(configured ? [configured] : []), ...discovered])], prefer, coolingUntil);
+  const deadline = Date.now() + GEMINI_BUDGET_MS;
   const errors: string[] = [];
-  for (const model of [...new Set(models)].slice(0, 4)) {
+  for (const model of models) {
+    const left = deadline - Date.now();
+    if (left < 1_500) break;
+    const timeout = Math.min(CALL_TIMEOUT_MS, left);
     const t0 = Date.now();
     try {
-      let res = await geminiCall(key, model, messages, maxTokens, true);
+      let res = await geminiCall(key, model, messages, maxTokens, true, timeout);
       // Some models reject thinkingConfig: retry once without it.
-      if (res.status === 400) res = await geminiCall(key, model, messages, maxTokens, false);
+      if (res.status === 400) res = await geminiCall(key, model, messages, maxTokens, false, Math.min(timeout, deadline - Date.now()));
       if (!res.ok) {
         const msg = `${model} ${res.status} ${(await res.text()).slice(0, 160).replace(/\s+/g, ' ')}`;
         errors.push(msg);
         await logAttempt(ctx, { provider: 'gemini', model, ok: false, status: res.status, ms: Date.now() - t0, error: msg });
+        if (res.status === 429) coolingUntil.set(model, Date.now() + COOLDOWN_MS);
         if (res.status === 404) candidates = null;
         continue;
       }
@@ -86,6 +97,7 @@ async function gemini(messages: ChatMessage[], maxTokens: number, ctx?: LogCtx):
         await logAttempt(ctx, { provider: 'gemini', model, ok: false, status: 200, ms: Date.now() - t0, finish: cand?.finishReason, error: 'empty' });
         continue;
       }
+      coolingUntil.delete(model);
       await logAttempt(ctx, { provider: 'gemini', model, ok: true, status: 200, ms: Date.now() - t0, finish: cand?.finishReason });
       return cand?.finishReason === 'MAX_TOKENS' ? trimToSentence(text) : text;
     } catch (e) {
@@ -94,23 +106,15 @@ async function gemini(messages: ChatMessage[], maxTokens: number, ctx?: LogCtx):
       await logAttempt(ctx, { provider: 'gemini', model, ok: false, ms: Date.now() - t0, error: msg });
     }
   }
-  throw new Error(`gemini: ${errors.join(' | ')}`);
+  throw new Error(`gemini: ${errors.join(' | ') || 'no time left'}`);
 }
 
-function geminiCall(key: string, model: string, messages: ChatMessage[], maxTokens: number, noThinking: boolean): Promise<Response> {
-  const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+function geminiCall(key: string, model: string, messages: ChatMessage[], maxTokens: number, noThinking: boolean, timeoutMs: number): Promise<Response> {
   return fetch(`${GEMINI}/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
-    body: JSON.stringify({
-      systemInstruction: system ? { parts: [{ text: system }] } : undefined,
-      contents: messages
-        .filter((m) => m.role !== 'system')
-        .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-      // Thinking tokens count against maxOutputTokens: they made replies slow and cut them off mid-sentence.
-      generationConfig: { maxOutputTokens: maxTokens, temperature: 0.9, ...(noThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
-    }),
+    signal: AbortSignal.timeout(Math.max(1_000, timeoutMs)),
+    body: JSON.stringify(geminiBody(model, messages, maxTokens, noThinking)),
   });
 }
 
@@ -141,10 +145,10 @@ async function openRouter(messages: ChatMessage[], maxTokens: number, ctx?: LogC
   }
 }
 
-export async function complete(messages: ChatMessage[], opts: { maxTokens?: number; log?: LogCtx } = {}): Promise<string> {
+export async function complete(messages: ChatMessage[], opts: { maxTokens?: number; log?: LogCtx; prefer?: Prefer } = {}): Promise<string> {
   const maxTokens = opts.maxTokens ?? 600;
   try {
-    return await gemini(messages, maxTokens, opts.log);
+    return await gemini(messages, maxTokens, opts.log, opts.prefer);
   } catch (e) {
     console.warn('gemini failed, trying openrouter:', (e as Error).message);
     return await openRouter(messages, maxTokens, opts.log);
