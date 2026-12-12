@@ -6,6 +6,7 @@ import { usePlaces } from '../features/map/places';
 import { usePeople } from '../features/location/usePeople';
 import { useMyLocation } from '../features/location/LocationProvider';
 import { NavPanel } from '../features/nav/NavPanel';
+import { endpointByName } from '../features/nav/lookup';
 import { useNavData } from '../features/nav/useNavData';
 import { loadBus } from '../lib/busData';
 import { loadWalkGraph } from '../lib/walkData';
@@ -48,7 +49,12 @@ export function BergTab() {
 
   const { closed, stale } = useMemo(() => closedStatus(status, now), [status, now]);
   const onRoute = useCallback((edges: GEdge[]) => setRoute(edges), []);
-  const to = params.get('to') ?? (params.get('toPerson') ? `person:${params.get('toPerson')}` : undefined);
+  const named = (key: string) => {
+    const name = params.get(key);
+    return name ? endpointByName(name, places) : undefined;
+  };
+  const to = params.get('to') ?? named('naar') ?? (params.get('toPerson') ? `person:${params.get('toPerson')}` : undefined);
+  const from = named('van');
 
   async function changeDifficulty(d: Profile['max_difficulty']) {
     setDifficulty(d);
@@ -75,7 +81,9 @@ export function BergTab() {
           maxDifficulty={difficulty}
           onDifficultyChange={(d) => void changeDifficulty(d)}
           onRoute={onRoute}
+          initialFrom={from}
           initialTo={to}
+          initialBus={params.get('bus') === '1' || undefined}
           initialArea={todayArea}
           bus={bus}
           streets={streets}
