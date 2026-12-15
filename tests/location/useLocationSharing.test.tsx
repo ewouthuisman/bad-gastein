@@ -31,6 +31,7 @@ describe('useLocationSharing', () => {
     upsert.mockClear();
     watchPosition.mockClear();
     clearWatch.mockClear();
+    localStorage.setItem('perm-location-asked', '1');
     Object.defineProperty(navigator, 'geolocation', { value: { watchPosition, clearWatch, getCurrentPosition: vi.fn() }, configurable: true });
     setVisibility('visible');
   });
@@ -73,5 +74,19 @@ describe('useLocationSharing', () => {
     const { result } = renderHook(() => useLocationSharing(), { wrapper });
     fix(47.2, 13.2);
     expect(result.current.position).toMatchObject({ lat: 47.2, lng: 13.2 });
+  });
+
+  it('waits for the welcome question before watching, then remembers the answer', async () => {
+    localStorage.clear();
+    const getCurrentPosition = vi.fn((ok: (p: GeolocationPosition) => void) =>
+      ok({ coords: { latitude: 47.1, longitude: 13.1, accuracy: 8 }, timestamp: Date.now() } as GeolocationPosition));
+    Object.defineProperty(navigator, 'geolocation', { value: { watchPosition, clearWatch, getCurrentPosition }, configurable: true });
+    const { result } = renderHook(() => useLocationSharing(), { wrapper });
+    expect(watchPosition).not.toHaveBeenCalled();
+    await act(async () => {
+      await result.current.shareNow();
+    });
+    expect(watchPosition).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('perm-location-asked')).toBe('1');
   });
 });

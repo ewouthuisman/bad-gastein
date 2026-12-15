@@ -40,4 +40,18 @@ describe('subscribePush', () => {
     expect(await subscribePush()).toEqual({ ok: true });
     expect(upsert).toHaveBeenCalledWith({ endpoint: 'https://push.example/abc', p256dh: 'P', auth: 'A' });
   });
+
+  it('refreshes silently without prompting when permission was given before', async () => {
+    installPushApis('granted');
+    (g.Notification as { permission: string }).permission = 'granted';
+    expect(await subscribePush({ prompt: false })).toEqual({ ok: true });
+    expect((g.Notification as { requestPermission: ReturnType<typeof vi.fn> }).requestPermission).not.toHaveBeenCalled();
+    expect(upsert).toHaveBeenCalled();
+  });
+
+  it('does nothing silently when permission was never given', async () => {
+    installPushApis('granted');
+    expect(await subscribePush({ prompt: false })).toEqual({ ok: false, reason: 'denied' });
+    expect(upsert).not.toHaveBeenCalled();
+  });
 });

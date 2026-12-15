@@ -5,6 +5,7 @@ const LocationContext = createContext<LocationSharing>({
   position: null,
   lastSent: null,
   error: null,
+  enabled: false,
   shareNow: async () => false,
 });
 
