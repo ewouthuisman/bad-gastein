@@ -277,7 +277,10 @@ a {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-.map {
+/* maplibre-gl.css sets .maplibregl-map { position: relative } and arrives later, with the lazily loaded map chunk:
+   with equal weight it would win, leaving the map 0px high. The extra class makes this rule win whatever the order. */
+.map,
+.map.maplibregl-map {
   position: absolute;
   inset: 0;
 }

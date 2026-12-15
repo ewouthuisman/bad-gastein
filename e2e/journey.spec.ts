@@ -113,6 +113,13 @@ test('log in → map → vote → Soipie', async ({ page }) => {
   await test.step('map', async () => {
     await expectTabBarAtBottom(page);
     await expect(page.getByRole('button', { name: 'Restaurants' })).toBeVisible();
+    // The map fills the tab. maplibre-gl.css, loaded with the map's chunk, once overrode its position and left it
+    // 0px high. Without WebGL the tab shows a notice instead; nothing to measure then.
+    const map = page.locator('.maplibregl-map, .map-fallback').first();
+    await expect(map).toBeAttached();
+    if (await map.evaluate((el) => el.classList.contains('maplibregl-map'))) {
+      expect((await map.boundingBox())?.height ?? 0).toBeGreaterThan(300);
+    }
   });
 
   await test.step('vote', async () => {
