@@ -34,7 +34,7 @@ pas na ✅ gebeurt het. Een kaart die je 30 minuten laat liggen verloopt.
   toe met *Verbinding toevoegen*. Zie [docs/route-check.md](docs/route-check.md) voor routes die nu niet lukken.
 - **Pistekaart:** plak in *Beheer* (rondje rechtsboven → Beheer → veld *Link naar officiële pistekaart (PDF)*) de PDF-link van de officiële winterkaart zodra Skigastein die publiceert (downloads: skigastein.com/en/press-portal/downloads). Het wordt een knop in de Berg-tab onder *Pistekaarten*. Geen codewijziging nodig.
 - **Google-scores en recensies:** `GOOGLE_PLACES_API_KEY=… npx tsx scripts/fetch-google-places.ts` (Places API (New)) schrijft
-  `public/data/place-ratings.json`; commit die. Google staat caching maar 30 dagen toe. De workflow `Refresh Google ratings` ververst alles automatisch elke 21 dagen (dagelijkse check, tot 10 mrt 2027); zet daarvoor het repo-secret `GOOGLE_PLACES_API_KEY` (Settings → Secrets → Actions). Handmatig starten kan via Actions → *Run workflow* (met *force*).
+  `public/data/place-ratings.json`; commit die. Google staat caching maar 30 dagen toe. De workflow `Refresh Google ratings` ververst alles automatisch elke 21 dagen (dagelijkse check, tot 10 mrt 2027); zet daarvoor het repo-secret `GOOGLE_PLACES_API_KEY` (Settings → Secrets → Actions), en `RATINGS_DEPLOY_KEY` om te mogen pushen (zie *Deployen, CI en preview*). Handmatig starten kan via Actions → *Run workflow* (met *force*).
 - **Loopafstanden vanaf het huis** (in *Plek voorstellen*): `pip install pyarrow shapely && python3 scripts/build-walk-distances.py`
   rekent over het echte wegen- en padennet (Overture Maps, gebaseerd op OpenStreetMap) en schrijft `public/data/walk-from-house.json`; commit die.
   Opnieuw draaien als `places.json` verandert. Plekken die iemand zelf toevoegt krijgen een schatting (hemelsbreed × 1,4, met `~`).
@@ -137,8 +137,11 @@ Daarvoor zijn de repo-secrets `SUPABASE_ACCESS_TOKEN` (supabase.com → Account 
 halverwege op het live project.
 Die vijf checks zijn verplicht op `main` (GitHub → Settings → Rules → Rulesets → *main: CI verplicht*): een pull request
 kan pas mergen als ze slagen, en een commit komt alleen op `main` als hij ze al gehaald heeft. De workflow
-*Refresh Google ratings* mag er als enige omheen (hij pusht zelf naar `main`). Voeg je een job aan CI toe, zet hem dan
-ook in die ruleset.
+*Refresh Google ratings* mag er als enige omheen: hij pusht zelf naar `main`, met een deploy key (deploy keys staan
+op de bypass-lijst van de ruleset). Die key: `ssh-keygen -t ed25519 -N '' -f ratings-key`, de inhoud van
+`ratings-key.pub` als deploy key met *Allow write access* (Settings → Deploy keys), de inhoud van `ratings-key` als
+repo-secret `RATINGS_DEPLOY_KEY`; daarna beide bestanden weggooien. Voeg je een job aan CI toe, zet hem dan ook in die
+ruleset.
 
 **Preview per PR:** elke pull request krijgt een eigen URL op Vercel (project `bad-gastein-preview`); Vercel zet de
 link zelf in de PR. Previews praten met een apart Supabase-project, **bad-gastein-staging**
