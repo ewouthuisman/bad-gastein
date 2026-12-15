@@ -26,7 +26,7 @@ async function loadAll(): Promise<Line[]> {
       .order('pct')
       .order('kind')
       .range(from, from + 999);
-    out.push(...((data as Line[]) ?? []));
+    out.push(...(data ?? []));
     if (!data || data.length < 1000) return out;
   }
 }

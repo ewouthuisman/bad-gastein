@@ -20,6 +20,11 @@ Ontwerp: [docs/superpowers/specs/2026-10-18-bad-gastein-pwa-design.md](docs/supe
 Je locatie wordt alleen gedeeld zolang de app open is (zo werken web-apps). Met *Waar ben je?* vraag je
 iemand de app even te openen.
 
+**Geen bereik?** Een Crazy 88-foto, een drankje of een stem gaat gewoon: hij wacht op je telefoon en gaat vanzelf mee
+zodra je weer bereik hebt (📶 bij de opdracht, "gaat mee zodra je bereik hebt" bij een drankje). Dat gebeurt als de
+app open is; open hem dus even als je weer signaal hebt. Lukt het daarna toch niet (de stemming was intussen besloten,
+iemand anders had de opdracht al), dan zie je dat onderin.
+
 **Crazy 88:** 88 opdrachten, solo (🙋) of in een groep (👥, met een minimum aantal mensen). Tik een opdracht aan, maak
 of kies een foto en lever in; bij een groepsopdracht vink je aan wie er meededen. Iedereen op een goedgekeurde foto krijgt
 de punten, één keer per opdracht. Onder *Klassement* staan de stand en de laatste foto's. Je krijgt een melding als je
@@ -77,6 +82,13 @@ npm run dev
     Prettier bij opslaan draaien. Eén commit heeft alles in één keer geformatteerd; `git config blame.ignoreRevsFile
     .git-blame-ignore-revs` laat `git blame` daaroverheen kijken (GitHub doet dat zelf).
   - `npm run typecheck` en `npx vitest run` (app, unit tests).
+  - `npm run knip`: ongebruikte bestanden, exports en dependencies (`knip.json`). Faalt in CI, zodat nieuwe dode code
+    meteen opvalt. Iets dat alleen een test gebruikt, telt als gebruikt.
+  - Databasetypes: `supabase/functions/_shared/database.types.ts` is gegenereerd (`npm run gen:types`, vereist een
+    draaiende lokale Supabase). Draai dat na elke migratie die een tabel of functie verandert en commit het resultaat;
+    CI (`database`) faalt als het niet klopt met de migraties. App en edge functions gebruiken `_shared/db.ts`: dezelfde
+    types, met de tekstkolommen die een `check (kolom in (...))` hebben vernauwd tot die waarden
+    (`tests/lib/dbTypes.test.ts` houdt die lijst gelijk met de migraties). Een nieuwe check-kolom zet je daar ook in.
   - `npm run test:e2e` (Playwright, end-to-end): inloggen → kaart → stemmen → Soipie op een iPhone 13 (WebKit) en een
     Pixel 7 (Chromium), tegen een productie-build. Supabase wordt in de browser nagebootst (`e2e/backend.ts`, met
     dezelfde in-memory database als de Deno-tests), dus er is geen database, Docker of LLM nodig. Elke knop die de test
@@ -85,6 +97,15 @@ npm run dev
   - `npm run test:functions` (Deno, edge functions): soipie, send-reminders, lift-status en crazy88 tegen een in-memory
     Supabase (`supabase/functions/_tests/fakeDb.ts`); Gemini, gastein.com en GitHub worden ook nagebootst. Vereist Deno 2.
   - `npx supabase test db` (database/RLS, pgTAP; vereist Docker).
+- Edge functions beginnen allemaal met `serve()` uit `supabase/functions/_shared/http.ts`: preflight, `requireInternal`
+  (hook secret) of `requireUser` (JWT), en `parseBody(req, { veld: field.uuid, ... })` die de body controleert en een
+  400 met het foute veld geeft. Een bedoeld antwoord gooi je als `new HttpError(status, bericht)`; al het andere wordt
+  een gelogde 500 in JSON.
+- Offline wachtrij (`src/lib/outbox.ts`): Crazy 88-inzendingen, drankjes en stemmen gaan altijd via de outbox. Met
+  bereik meteen, anders wachten ze in IndexedDB (foto's zijn Blobs) en gaan ze op volgorde mee bij `online`, bij
+  terugkomen in de app en elke 30 s. Een drankje krijgt zijn id en tijd op de telefoon, een foto een vaste
+  bestandsnaam, zodat een nieuwe poging nooit dubbel telt. Een weigering na het wachten wordt een melding
+  (`OutboxNotices`); bij uitloggen gaat eerst weg wat kan, de rest wordt vergeten.
 - Soipie als agent (`supabase/functions/_shared/actions.ts`): het model sluit een antwoord af met `[[actie:{...}]]`
   (een tekstmarkering, geen function calling, zodat het op elk model werkt, ook Gemma). De functie controleert dat tegen
   de database en de kaartplekken, bewaart het als kaart in `soipie_actions` en voert het pas uit na ✅
@@ -121,6 +142,14 @@ npm run dev
 - Elke tab is een eigen JavaScript-chunk (`React.lazy`), en maplibre zit alleen in de chunk van de kaart. De service worker
   precachet ze allemaal, dus wisselen van tab werkt ook offline.
 
+## Privacy, bewaartermijn en na de reis
+
+Elke nacht wist de database locaties ouder dan 2 dagen, *Waar ben je?*-verzoeken ouder dan een week en het LLM-log,
+de foutmeldingen en de healthchecks ouder dan 30 dagen. Na de reis: alles stilzetten, het Crazy 88-album exporteren,
+een backup maken en dan locaties, chats, `llm_log` en `client_errors` wissen. Het draaiboek staat in
+[docs/na-de-reis.md](docs/na-de-reis.md). De workflow *Backup database* maakt elke nacht (tot eind maart) een
+versleutelde backup; daarvoor is het repo-secret `BACKUP_PASSPHRASE` nodig (zie dat document).
+
 ## Bewaking
 
 - **Crashes:** elke tab heeft een eigen ErrorBoundary. Loopt er één vast, dan zie je "Er ging iets mis" met
@@ -145,8 +174,9 @@ Daarvoor zijn de repo-secrets `SUPABASE_ACCESS_TOKEN` (supabase.com → Account 
 (Project Settings → Database) nodig. Handmatig starten kan via Actions → *Deploy Supabase* → *Run workflow*.
 
 **CI** (`.github/workflows/ci.yml`) draait bij elke pull request en vóór elke deploy naar productie, in vijf jobs:
-`lint` (ESLint en Prettier), `app` (typecheck, unit tests en build), `e2e` (Playwright op iPhone en Android),
-`database` (alle migraties op een verse lokale Supabase plus de RLS-tests, `supabase test db`) en `functions`
+`lint` (ESLint, Prettier en knip), `app` (typecheck, unit tests en build), `e2e` (Playwright op iPhone en Android),
+`database` (alle migraties op een verse lokale Supabase plus de RLS-tests, `supabase test db`, en of de gegenereerde
+databasetypes kloppen) en `functions`
 (Deno-typecheck van alle edge functions en de Deno-tests). Een migratie die niet schoon toepast, faalt dus hier en niet
 halverwege op het live project.
 Die vijf checks zijn verplicht op `main` (GitHub → Settings → Rules → Rulesets → *main: CI verplicht*): een pull request

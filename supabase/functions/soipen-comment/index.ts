@@ -3,7 +3,8 @@
 //
 // No AI calls: every line comes from soipen_lines, which soipen-prewarm fills in advance for every percentage.
 // A random line for the exact percentage is taken; person lines get the name swapped in for {naam}.
-import { adminClient, callerId, corsHeaders, isInternal, json } from '../_shared/supabase.ts';
+import { adminClient, isInternal, json } from '../_shared/supabase.ts';
+import { serve, requireUser } from '../_shared/http.ts';
 import { fallbackLine } from '../_shared/fallbackLines.ts';
 import { soipenMode } from '../_shared/score.ts';
 import { soipenSnapshot } from '../_shared/soipenData.ts';
@@ -19,10 +20,9 @@ import {
 /** New lines at most this often (the app asks on every tab open). */
 const MIN_INTERVAL_MS = 5 * 60_000;
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+serve(async (req) => {
   const internal = await isInternal(req);
-  if (!internal && !(await callerId(req))) return json({ error: 'unauthorized' }, 401);
+  if (!internal) await requireUser(req);
 
   const now = new Date();
   const force = internal && new URL(req.url).searchParams.get('force') === '1';

@@ -1,12 +1,17 @@
 // Internal endpoint: database triggers and scheduled jobs send notifications through here.
-import { adminClient, corsHeaders, isInternal, json } from '../_shared/supabase.ts';
-import { sendPush, type PushPayload } from '../_shared/push.ts';
+import { adminClient, json } from '../_shared/supabase.ts';
+import { serve, HttpError, requireInternal, parseBody, field } from '../_shared/http.ts';
+import { sendPush } from '../_shared/push.ts';
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (!(await isInternal(req))) return json({ error: 'forbidden' }, 403);
-  const { userIds, title, body, url } = (await req.json()) as { userIds: string[] | 'all' } & PushPayload;
-  if (!title || !body) return json({ error: 'title and body required' }, 400);
+serve(async (req) => {
+  await requireInternal(req);
+  const { userIds, title, body, url } = await parseBody(req, {
+    userIds: field.optional(field.either(field.oneOf(['all']), field.arrayOf(field.uuid, 100))),
+    title: field.string(200),
+    body: field.string(1000),
+    url: field.optional(field.string(500)),
+  });
+  if (!title || !body) throw new HttpError(400, 'title and body required');
   const result = await sendPush(adminClient(), userIds ?? 'all', { title, body, url: url ?? './' });
   return json(result);
 });

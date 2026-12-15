@@ -1,12 +1,12 @@
 // Runs an action after the person tapped ✅. Writes go through `asUser` (the caller's own JWT), so row level security
 // decides exactly as in the app: votes only on open polls, only your own drinks, new polls only for admins.
 // Only the server-only tables (reminders) and lookups use the service-role client.
-import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import type { Db } from './db.ts';
 import type { Proposal } from './actions.ts';
 
 export interface RunDeps {
-  db: SupabaseClient;
-  asUser: SupabaseClient;
+  db: Db;
+  asUser: Db;
   userId: string;
   myName: string;
   notify(userIds: string[] | 'all', payload: { title: string; body: string; url: string }): Promise<unknown>;

@@ -1,6 +1,7 @@
 // Soipie: the group's chatbot, answering from everything the app knows, and able to act on it.
 // A reply may end with an [[actie:{...}]] marker; that becomes a confirmation card, and only ✅ (action 'confirm') runs it.
-import { adminClient, callerId, corsHeaders, json, userClient } from '../_shared/supabase.ts';
+import { adminClient, json, userClient } from '../_shared/supabase.ts';
+import { serve, HttpError, requireUser, parseBody, field } from '../_shared/http.ts';
 import { complete, type ChatMessage } from '../_shared/llm.ts';
 import { buildContext, liveNote, soipenLive } from '../_shared/context.ts';
 import { fetchWeather, weatherSummary } from '../_shared/weather.ts';
@@ -20,7 +21,8 @@ import { ActionError, runAction } from '../_shared/actionRun.ts';
 import { loadStaticPlaces } from '../_shared/staticPlaces.ts';
 import { sendPush } from '../_shared/push.ts';
 import { sendPing } from '../_shared/ping.ts';
-import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { asJson, type Row } from '../_shared/db.ts';
+import type { Db } from '../_shared/db.ts';
 
 const PER_USER_PER_DAY = 25;
 const GROUP_PER_DAY = 150;
@@ -38,12 +40,12 @@ Navigatie: voor een route of "hoe kom ik bij X" geef je een korte reactie en slu
 
 ${ACTION_PROMPT}`;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped database rows
-type Row = Record<string, any>;
+type Card = Pick<Row<'soipie_actions'>, 'id' | 'kind' | 'summary' | 'status' | 'result' | 'created_at'>;
+type ActionStatus = Row<'soipie_actions'>['status'];
 
 /** What a proposal is checked against: the same tables the app shows. */
 async function loadWorld(
-  db: SupabaseClient,
+  db: Db,
   userId: string,
   isAdmin: boolean,
   now: Date,
@@ -73,25 +75,25 @@ async function loadWorld(
 /** ✅ or ❌ on a card. No model call, and it does not count against the daily limit. */
 async function answerCard(
   req: Request,
-  db: SupabaseClient,
+  db: Db,
   userId: string,
   id: string | undefined,
   confirm: boolean,
 ): Promise<Response> {
-  if (!id) return json({ error: 'missing id' }, 400);
+  if (!id) throw new HttpError(400, 'missing id');
   const { data: row } = await db
     .from('soipie_actions')
     .select(`${CARD}, payload`)
     .eq('id', id)
     .eq('user_id', userId)
     .maybeSingle();
-  if (!row) return json({ error: 'Die actie ken ik niet.' }, 404);
-  const done = (r: Row) =>
+  if (!row) throw new HttpError(404, 'Die actie ken ik niet.');
+  const done = (r: Card) =>
     json({ action: { id: r.id, kind: r.kind, summary: r.summary, status: r.status, result: r.result } });
   if (row.status !== 'pending') return done(row);
 
   const now = new Date();
-  const settle = async (status: string, result: string | null, from = 'pending') => {
+  const settle = async (status: ActionStatus, result: string | null, from: ActionStatus = 'pending') => {
     const { data } = await db
       .from('soipie_actions')
       .update({ status, result, resolved_at: now.toISOString() })
@@ -136,11 +138,13 @@ async function answerCard(
   }
 }
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  const userId = await callerId(req);
-  if (!userId) return json({ error: 'unauthorized' }, 401);
-  const { message, action, id } = (await req.json()) as { message?: string; action?: string; id?: string };
+serve(async (req) => {
+  const userId = await requireUser(req);
+  const { message, action, id } = await parseBody(req, {
+    message: field.optional(field.string(4000)),
+    action: field.optional(field.oneOf(['confirm', 'cancel', 'status'])),
+    id: field.optional(field.uuid),
+  });
 
   const db = adminClient();
   if (action === 'confirm' || action === 'cancel') return answerCard(req, db, userId, id, action === 'confirm');
@@ -165,9 +169,9 @@ Deno.serve(async (req) => {
   if (action === 'status') return json({ quota: quota() });
 
   const text = message?.trim().slice(0, 1000);
-  if (!text) return json({ error: 'empty message' }, 400);
+  if (!text) throw new HttpError(400, 'empty message');
   const q = quota();
-  if (q.mine.left <= 0 || q.group.left <= 0) return json({ error: LIMIT_MESSAGE, quota: q }, 429);
+  if (q.mine.left <= 0 || q.group.left <= 0) throw new HttpError(429, LIMIT_MESSAGE, { quota: q });
 
   const [{ data: history }, { data: me }, weather, staticPlaces, soipen] = await Promise.all([
     db
@@ -190,7 +194,7 @@ Deno.serve(async (req) => {
     .insert({ user_id: userId, role: 'user', content: text })
     .select('id')
     .single();
-  const past: ChatMessage[] = ((history ?? []) as Row[]).reverse().map((m) => ({
+  const past: ChatMessage[] = (history ?? []).reverse().map((m) => ({
     role: m.role,
     content: m.action ? `${m.content}\n${historyNote(m.action)}` : m.content,
   }));
@@ -217,7 +221,7 @@ Deno.serve(async (req) => {
 
   const parsed = parseAction(reply);
   let content = parsed.text;
-  let card: Row | null = null;
+  let card: Card | null = null;
   if (parsed.invalid) {
     content = `${content}\n\nIk wilde iets klaarzetten, maar dat ging mis. Vraag het nog eens.`.trim();
   } else if (parsed.raw) {
@@ -226,7 +230,12 @@ Deno.serve(async (req) => {
     if (r.ok) {
       const { data } = await db
         .from('soipie_actions')
-        .insert({ user_id: userId, kind: r.proposal.kind, payload: r.proposal.payload, summary: r.proposal.summary })
+        .insert({
+          user_id: userId,
+          kind: r.proposal.kind,
+          payload: asJson(r.proposal.payload),
+          summary: r.proposal.summary,
+        })
         .select(CARD)
         .single();
       card = data;

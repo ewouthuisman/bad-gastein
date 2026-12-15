@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["scripts/*.{ts,mjs}", "supabase/functions/*/index.ts", "supabase/functions/_tests/*.test.ts"],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "scripts/**/*.{ts,mjs}",
+    "supabase/functions/**/*.ts",
+    "tests/**/*.{ts,tsx}",
+    "e2e/**/*.ts"
+  ],
+  "ignore": ["supabase/functions/_shared/database.types.ts"],
+  "ignoreDependencies": ["npm", "jsr"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreBinaries": ["pdftotext"]
+}

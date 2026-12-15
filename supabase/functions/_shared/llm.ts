@@ -95,13 +95,20 @@ async function recentAttempts(): Promise<RecentAttempt[]> {
       .limit(300)
       .abortSignal(AbortSignal.timeout(1_500));
     const { data } = await query;
-    return (data ?? []).map((r) => ({
-      model: r.model,
-      source: r.source,
-      ok: r.ok,
-      status: r.status,
-      at: Date.parse(r.created_at),
-    }));
+    // Rows from before a model was chosen (or with none at all) say nothing about a model's health.
+    return (data ?? []).flatMap((r) =>
+      r.model === null
+        ? []
+        : [
+            {
+              model: r.model,
+              source: r.source,
+              ok: r.ok,
+              status: r.status,
+              at: Date.parse(r.created_at),
+            },
+          ],
+    );
   } catch {
     return [];
   }

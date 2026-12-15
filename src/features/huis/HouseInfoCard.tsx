@@ -22,7 +22,7 @@ export function HouseInfoCard() {
   const load = useCallback(async () => {
     const { data } = await supabase.from('house_info').select('section, title, markdown, sort').order('sort');
     if (!data) return;
-    setSections(data as HouseSection[]);
+    setSections(data);
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify(data));
     } catch {

@@ -1,5 +1,6 @@
 // Called by a database trigger when an admin decides a poll: tells the whole group.
-import { adminClient, isInternal, json } from '../_shared/supabase.ts';
+import { adminClient, json } from '../_shared/supabase.ts';
+import { serve, requireInternal, parseBody, field } from '../_shared/http.ts';
 import { sendPush } from '../_shared/push.ts';
 import { tripDays } from '../_shared/time.ts';
 
@@ -13,9 +14,9 @@ const KIND_LABEL: Record<string, string> = {
   dinner_place: 'Avondeten',
 };
 
-Deno.serve(async (req) => {
-  if (!(await isInternal(req))) return json({ error: 'forbidden' }, 403);
-  const { pollId } = (await req.json()) as { pollId: string };
+serve(async (req) => {
+  await requireInternal(req);
+  const { pollId } = await parseBody(req, { pollId: field.uuid });
   const db = adminClient();
   const { data: poll } = await db.from('polls').select('id, day, kind, decided_option_id').eq('id', pollId).single();
   if (!poll?.decided_option_id) return json({ skipped: 'not decided' });

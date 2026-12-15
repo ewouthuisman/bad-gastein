@@ -42,7 +42,7 @@ export function LlmLog() {
       .select('id, created_at, source, provider, model, ok, status, ms, finish, error')
       .order('created_at', { ascending: false })
       .limit(100);
-    setRows((data as Row[]) ?? []);
+    setRows(data ?? []);
     const status = await supabase.functions.invoke('soipie', { body: { action: 'status' } });
     setGroup((status.data?.quota?.group as GroupQuota) ?? null);
   }, []);

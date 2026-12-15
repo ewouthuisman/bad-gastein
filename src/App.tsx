@@ -11,6 +11,7 @@ import { InstallBanner, shouldShowInstallBanner } from './features/push/InstallB
 import { PermissionsOnboarding, PushKeepAlive } from './features/onboarding/PermissionsOnboarding';
 import { BarDwellTracker } from './features/soipen/BarDwellTracker';
 import { Overlay } from './lib/Overlay';
+import { OutboxNotices } from './lib/OutboxNotices';
 import { ErrorBoundary } from './lib/ErrorBoundary';
 import { lazyNamed } from './lib/lazyWithReload';
 
@@ -71,6 +72,9 @@ function SignedInShell() {
         </ErrorBoundary>
         <ErrorBoundary name="bar-dwell" silent>
           <BarDwellTracker />
+        </ErrorBoundary>
+        <ErrorBoundary name="outbox" silent>
+          <OutboxNotices />
         </ErrorBoundary>
         {showProfile && (
           <Overlay onClose={() => setShowProfile(false)}>

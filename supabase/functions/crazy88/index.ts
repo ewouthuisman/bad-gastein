@@ -1,11 +1,12 @@
 // Called by a database trigger on every new Crazy 88 submission and every change of its status.
 // New: in review mode 'ai' Gemini looks at the photo (and approves it when it is sure); whatever stays pending is
 // announced to the admins. Status: the people on the submission hear that it was approved, the submitter that it was not.
-import { adminClient, isInternal, json, setting } from '../_shared/supabase.ts';
+import { adminClient, json, setting } from '../_shared/supabase.ts';
+import { serve, requireInternal, parseBody, field } from '../_shared/http.ts';
 import { sendPush } from '../_shared/push.ts';
 import { GEMINI, logAttempt } from '../_shared/llm.ts';
 import { aiApproves, parseVerdict, reviewMode, verdictPrompt, type C88Task, type Verdict } from '../_shared/crazy88.ts';
-import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import type { Db } from '../_shared/db.ts';
 
 const URL_TAB = './#/crazy88';
 const VISION_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
@@ -17,7 +18,7 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
-async function loadPhoto(db: SupabaseClient, path: string): Promise<{ data: string; mime: string } | null> {
+async function loadPhoto(db: Db, path: string): Promise<{ data: string; mime: string } | null> {
   const { data, error } = await db.storage.from('crazy88').download(path);
   if (error || !data) return null;
   return { data: toBase64(new Uint8Array(await data.arrayBuffer())), mime: data.type || 'image/jpeg' };
@@ -77,10 +78,12 @@ export const deps = { sendPush, loadPhoto, judge };
 
 const pts = (n: number) => `${n} ${n === 1 ? 'punt' : 'punten'}`;
 
-Deno.serve(async (req) => {
-  if (!(await isInternal(req))) return json({ error: 'forbidden' }, 403);
-  const { id, event } = (await req.json()) as { id?: string; event?: 'new' | 'status' };
-  if (!id) return json({ error: 'id missing' }, 400);
+serve(async (req) => {
+  await requireInternal(req);
+  const { id, event } = await parseBody(req, {
+    id: field.uuid,
+    event: field.optional(field.oneOf(['new', 'status'])),
+  });
   const db = adminClient();
   const { data: sub } = await db
     .from('crazy88_submissions')

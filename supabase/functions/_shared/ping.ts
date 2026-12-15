@@ -1,11 +1,11 @@
 // "Waar ben je?": asks another group member to open the app so their location refreshes. Used by ping-user and Soipie.
-import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import type { Db } from './db.ts';
 import { sendPush } from './push.ts';
 
 export const PING_COOLDOWN_MS = 5 * 60_000;
 
 export async function sendPing(
-  db: SupabaseClient,
+  db: Db,
   sender: string,
   target: string,
 ): Promise<{ error?: string; status?: number; sent?: number; failed?: number }> {

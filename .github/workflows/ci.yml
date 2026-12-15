@@ -2,11 +2,12 @@ name: CI
 
 # Runs on every pull request, and before every production deploy (deploy.yml and deploy-supabase.yml call it).
 # The jobs below are required checks on main (a ruleset in Settings → Rules): a pull request cannot merge while one fails.
-# - lint: ESLint and Prettier
+# - lint: ESLint, Prettier and knip (unused files, exports and dependencies)
 # - app: type-check, unit tests (Vitest) and a production build
 # - e2e: Playwright in a phone viewport, iPhone (WebKit) and Android (Chromium), against a production build
 # - database: all migrations on a fresh local Supabase, then the pgTAP/RLS tests. A migration that does not apply
-#   cleanly fails here instead of halfway through `supabase db push` on the live project.
+#   cleanly fails here instead of halfway through `supabase db push` on the live project. Also checks that the
+#   generated database types (npm run gen:types) match the migrations.
 # - functions: type-check every edge function with Deno, and the Deno tests in supabase/functions/_tests
 on:
   pull_request:
@@ -31,6 +32,8 @@ jobs:
         run: npm run lint
       - name: Prettier
         run: npm run format:check
+      - name: Dead code (knip)
+        run: npm run knip
 
   app:
     runs-on: ubuntu-latest
@@ -78,6 +81,26 @@ jobs:
         run: supabase db start
       - name: Database tests (RLS)
         run: supabase test db
+      # The app and the edge functions are typed from supabase/functions/_shared/database.types.ts. A migration that
+      # changes a table without regenerating it would let the typecheck pass against columns that no longer exist.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Generated database types are up to date
+        run: |
+          npm run gen:types
+          if ! git diff --exit-code -- supabase/functions/_shared/database.types.ts; then
+            echo "::error file=supabase/functions/_shared/database.types.ts::Out of date with the migrations. Run \`npm run gen:types\` (needs Docker and \`npx supabase start\`) and commit the result; the diff above, and the artifact database-types, show the new file."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: database-types
+          path: supabase/functions/_shared/database.types.ts
+          retention-days: 7
 
   functions:
     runs-on: ubuntu-latest

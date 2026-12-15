@@ -2,6 +2,9 @@ import { assert, assertEquals, assertMatch } from 'jsr:@std/assert@1';
 import { FakeSupabase, handlerOf, userRequest } from './fake.ts';
 
 Deno.env.set('GEMINI_API_KEY', 'test-gemini-key');
+const A_CANCEL = '00000000-0000-4000-8000-0000000000c1';
+const A_OLD = '00000000-0000-4000-8000-0000000000c2';
+const A_BRAM = '00000000-0000-4000-8000-0000000000c3';
 const handler = await handlerOf('../soipie/index.ts');
 
 const ANNA = 'u-anna';
@@ -107,7 +110,7 @@ Deno.test('soipie: ❌ cancels a card, and an old card expires instead of runnin
   const { db } = setup('-', {
     soipie_actions: [
       {
-        id: 'a-cancel',
+        id: A_CANCEL,
         user_id: ANNA,
         kind: 'drink',
         summary: 'Log 1 bier',
@@ -116,7 +119,7 @@ Deno.test('soipie: ❌ cancels a card, and an old card expires instead of runnin
         created_at: new Date().toISOString(),
       },
       {
-        id: 'a-old',
+        id: A_OLD,
         user_id: ANNA,
         kind: 'drink',
         summary: 'Log 1 bier',
@@ -126,8 +129,8 @@ Deno.test('soipie: ❌ cancels a card, and an old card expires instead of runnin
       },
     ],
   });
-  assertEquals((await ask(db, { action: 'cancel', id: 'a-cancel' })).body.action.status, 'cancelled');
-  assertEquals((await ask(db, { action: 'confirm', id: 'a-old' })).body.action.status, 'expired');
+  assertEquals((await ask(db, { action: 'cancel', id: A_CANCEL })).body.action.status, 'cancelled');
+  assertEquals((await ask(db, { action: 'confirm', id: A_OLD })).body.action.status, 'expired');
   assertEquals(db.table('drinks'), []);
 });
 
@@ -135,7 +138,7 @@ Deno.test("soipie never runs someone else's card", async () => {
   const { db } = setup('-', {
     soipie_actions: [
       {
-        id: 'a-bram',
+        id: A_BRAM,
         user_id: 'u-bram',
         kind: 'drink',
         summary: 'Log 1 bier',
@@ -145,7 +148,7 @@ Deno.test("soipie never runs someone else's card", async () => {
       },
     ],
   });
-  const { status } = await ask(db, { action: 'confirm', id: 'a-bram' });
+  const { status } = await ask(db, { action: 'confirm', id: A_BRAM });
   assertEquals(status, 404);
   assertEquals(db.table('soipie_actions')[0].status, 'pending');
   assertEquals(db.table('drinks'), []);

@@ -3,9 +3,10 @@
 // A text marker instead of native function calling, so it works the same on every model we fall back to (Gemma has none).
 // Pure: no database, no network. Shared with the app's unit tests.
 import { addDays, tripDays, viennaDate, viennaToUtc, weekday } from './time.ts';
+import { CHECKED, type Row } from './db.ts';
 
-export const ACTION_KINDS = ['poll', 'vote', 'reminder', 'ping', 'drink', 'place'] as const;
-export type ActionKind = (typeof ACTION_KINDS)[number];
+export type PlaceKind = Row<'places'>['kind'];
+export type DrinkKind = Row<'drinks'>['kind'];
 
 export const POLL_KINDS = [
   'ski_area',
@@ -29,14 +30,14 @@ export const POLL_LABEL: Record<PollKind, string> = {
 };
 
 /** Polls whose options are places, and the kind a new place gets. */
-const PLACE_POLL: Partial<Record<PollKind, string>> = {
+const PLACE_POLL: Partial<Record<PollKind, PlaceKind>> = {
   lunch_place: 'restaurant',
   apres_place: 'apres',
   dinner_place: 'dinner',
 };
 const TIME_POLL = new Set<PollKind>(['lunch_time', 'ski_time']);
 
-export const DRINKS: Record<string, string> = {
+export const DRINKS: Record<DrinkKind, string> = {
   beer_03: 'Bier 0,3',
   beer_05: 'Bier 0,5',
   jager: 'Jägermeister',
@@ -45,7 +46,7 @@ export const DRINKS: Record<string, string> = {
   gluhwein: 'Glühwein',
 };
 
-const PLACE_KINDS: Record<string, string> = {
+const PLACE_KINDS: Partial<Record<PlaceKind, string>> = {
   restaurant: 'restaurant',
   apres: 'après',
   dinner: 'avondeten',
@@ -106,7 +107,7 @@ export function parseAction(reply: string): { text: string; raw?: Record<string,
 
 export interface PlaceRef {
   name: string;
-  kind: string;
+  kind: PlaceKind;
   /** Row in the places table; absent for map places nobody has used yet. */
   dbId?: string;
   osmId?: string;
@@ -150,8 +151,8 @@ export type Proposal =
   | { kind: 'vote'; summary: string; payload: { pollId: string; optionId: string; label: string; title: string } }
   | { kind: 'reminder'; summary: string; payload: { dueAt: string; text: string; recipients: string[] | null } }
   | { kind: 'ping'; summary: string; payload: { targetId: string; name: string } }
-  | { kind: 'drink'; summary: string; payload: { drink: string; count: number } }
-  | { kind: 'place'; summary: string; payload: { name: string; placeKind: string; website: string | null } };
+  | { kind: 'drink'; summary: string; payload: { drink: DrinkKind; count: number } }
+  | { kind: 'place'; summary: string; payload: { name: string; placeKind: PlaceKind; website: string | null } };
 
 export type Resolved = { ok: true; proposal: Proposal } | { ok: false; error: string };
 
@@ -449,7 +450,9 @@ function resolveDrink(raw: Record<string, unknown>, w: World): Resolved {
     if (!('one' in p) || p.one.id !== w.userId) return fail('je kunt alleen je eigen drankjes loggen.');
   }
   const s = norm(str(raw.soort ?? raw.kind)).replace(/ /g, '_');
-  const drink = DRINKS[s] ? s : Object.keys(DRINKS).find((k) => norm(DRINKS[k]) === norm(str(raw.soort ?? raw.kind)));
+  const drink = (Object.keys(DRINKS) as DrinkKind[]).find(
+    (k) => k === s || norm(DRINKS[k]) === norm(str(raw.soort ?? raw.kind)),
+  );
   if (!drink) return fail(`welk drankje? (${Object.values(DRINKS).join(', ')})`);
   const count = Math.round(Number(raw.aantal ?? raw.count ?? 1));
   if (!Number.isFinite(count) || count < 1) return fail('hoeveel?');
@@ -468,7 +471,7 @@ function resolvePlace(raw: Record<string, unknown>, w: World): Resolved {
       .replace(/ /g, '_')
       .replace(/^apres_ski$/, 'apres')
       .replace(/^avondeten$/, 'dinner') || 'restaurant';
-  if (!PLACE_KINDS[kind]) return fail('wat voor plek? (restaurant, après, avondeten of overig)');
+  if (!isPlaceKind(kind) || !PLACE_KINDS[kind]) return fail('wat voor plek? (restaurant, après, avondeten of overig)');
   if (w.places.some((p) => norm(p.name) === norm(name))) return fail(`'${name}' staat al op de kaart.`);
   const site = str(raw.website ?? raw.url);
   const website = /^https?:\/\/[^\s]+$/i.test(site) ? site : null;
@@ -512,12 +515,14 @@ export function resolveAction(raw: Record<string, unknown>, w: World): Resolved 
 /** True when a card can no longer be confirmed. */
 export const isExpired = (createdAt: string, now: Date) => now.getTime() - Date.parse(createdAt) > ACTION_TTL_MS;
 
+const isPlaceKind = (k: string): k is PlaceKind => (CHECKED.places.kind as readonly string[]).includes(k);
+
 /** Database places first (they carry ids), then map places nobody has used yet. */
 export function mergePlaces(
   db: {
     id: string;
     name: string;
-    kind: string;
+    kind: PlaceKind;
     osm_id?: string | null;
     lat?: number | null;
     lng?: number | null;
@@ -540,7 +545,14 @@ export function mergePlaces(
   const names = new Set(rows.map((r) => norm(r.name)));
   for (const p of map) {
     if ((p.osmId && osm.has(p.osmId)) || names.has(norm(p.name))) continue;
-    rows.push({ name: p.name, kind: p.kind, osmId: p.osmId, lat: p.lat, lng: p.lng, website: p.website });
+    rows.push({
+      name: p.name,
+      kind: isPlaceKind(p.kind) ? p.kind : 'other',
+      osmId: p.osmId,
+      lat: p.lat,
+      lng: p.lng,
+      website: p.website,
+    });
     names.add(norm(p.name));
   }
   return rows;

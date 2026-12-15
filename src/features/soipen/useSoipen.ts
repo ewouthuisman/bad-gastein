@@ -36,7 +36,7 @@ async function loadRows(now: Date): Promise<SoipenRows> {
   return {
     profiles: profiles ?? [],
     drinks: drinks ?? [],
-    visits: (visits ?? []) as unknown as SoipenRows['visits'],
+    visits: visits ?? [],
     polls: polls ?? [],
     votes: votes ?? [],
     options: options ?? [],

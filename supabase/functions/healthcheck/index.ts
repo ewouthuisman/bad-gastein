@@ -1,8 +1,10 @@
 // Daily healthcheck (GitHub Actions, or an admin via Beheer): does lift status, push, reminders and Soipie actually work?
 // Stores the result in health_checks and pushes the admins when something is off.
 import webpush from 'npm:web-push@3.6.7';
-import { adminClient, callerId, corsHeaders, isInternal, json, setting } from '../_shared/supabase.ts';
+import { adminClient, isInternal, json, setting } from '../_shared/supabase.ts';
+import { serve, HttpError, requireUser, parseBody, field } from '../_shared/http.ts';
 import { sendPush } from '../_shared/push.ts';
+import { asJson } from '../_shared/db.ts';
 import { complete } from '../_shared/llm.ts';
 import { tripDays, viennaDate, viennaTime } from '../_shared/time.ts';
 import { parseLiftStatus, STATUS_PAGE } from '../lift-status/parse.ts';
@@ -31,16 +33,15 @@ async function guarded(name: string, fn: () => Promise<Check>): Promise<Check> {
   }
 }
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+serve(async (req) => {
   const db = adminClient();
   if (!(await isInternal(req))) {
-    const uid = await callerId(req);
-    const { data: me } = uid ? await db.from('profiles').select('role').eq('id', uid).maybeSingle() : { data: null };
-    if (me?.role !== 'admin') return json({ error: 'forbidden' }, 403);
+    const uid = await requireUser(req);
+    const { data: me } = await db.from('profiles').select('role').eq('id', uid).maybeSingle();
+    if (me?.role !== 'admin') throw new HttpError(403, 'forbidden');
   }
   // An admin pressing "Nu controleren" sees the result on screen and needs no push.
-  const body = (await req.json().catch(() => ({}))) as { notify?: boolean };
+  const body = await parseBody(req, { notify: field.optional(field.boolean) });
   const notify = body.notify !== false;
   const now = new Date();
 
@@ -152,7 +153,7 @@ Deno.serve(async (req) => {
   ]);
 
   const ok = checks.every((c) => c.level !== 'fail');
-  await db.from('health_checks').insert({ ok, results: checks });
+  await db.from('health_checks').insert({ ok, results: asJson(checks) });
   // Keep a month of history.
   const monthAgo = new Date(now.getTime() - 30 * 24 * 3_600_000).toISOString();
   await db.from('health_checks').delete().lt('created_at', monthAgo);

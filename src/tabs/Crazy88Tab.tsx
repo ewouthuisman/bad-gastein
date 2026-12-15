@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { Overlay } from '../lib/Overlay';
+import { useOutbox } from '../lib/outbox';
 import { taskState, type C88Task, type ReviewMode } from '../../supabase/functions/_shared/crazy88.ts';
 import { usePhotoUrls, useCrazy88, type Person, type Submission } from '../features/crazy88/useCrazy88';
 import { SubmissionCard } from '../features/crazy88/SubmissionCard';
@@ -24,7 +25,7 @@ const MODES: { key: ReviewMode; label: string; hint: string }[] = [
   { key: 'trust', label: 'Vertrouwen', hint: 'Telt meteen; admins keuren achteraf af wat niet klopt.' },
 ];
 
-const STATE_ICON = { approved: '✅', pending: '⏳', open: '' } as const;
+const STATE_ICON = { approved: '✅', pending: '⏳', queued: '📶', open: '' } as const;
 
 function Feed({
   subs,
@@ -76,7 +77,14 @@ export function Crazy88Tab() {
   const mine = c88.ranking.find((r) => r.id === me);
   const pending = c88.submissions.filter((s) => s.status === 'pending');
   const approved = c88.submissions.filter((s) => s.status === 'approved');
-  const state = (t: C88Task) => taskState(t.id, me, c88.submissions, c88.participants);
+  // A photo waiting in the outbox (no signal) counts as handed in, so the task does not look open.
+  const waiting = new Set(
+    useOutbox().waiting.flatMap((w) => (w.kind === 'crazy88' && w.userId === me ? [w.taskId] : [])),
+  );
+  const state = (t: C88Task) => {
+    const s = taskState(t.id, me, c88.submissions, c88.participants);
+    return s === 'open' && waiting.has(t.id) ? 'queued' : s;
+  };
   const shown = c88.tasks.filter((t) => filter === 'alles' || state(t) === 'open');
   // Keep the open sheet on the latest version of its task (an admin may just have edited it).
   const openTask = open ? (c88.tasks.find((t) => t.id === open.id) ?? open) : null;

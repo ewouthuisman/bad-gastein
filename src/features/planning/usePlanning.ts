@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { enqueue, useOutbox, useOutboxSent } from '../../lib/outbox';
 import { useOnResume } from '../../lib/useOnResume';
 import { supabase, uniqueChannel } from '../../lib/supabase';
 import type { Poll, PollOption, Proposal } from './PollCard';
@@ -39,8 +40,8 @@ export function usePlanning(day: string) {
       supabase.from('profiles').select('id, display_name'),
     ]);
     setData({
-      polls: (polls as Poll[]) ?? [],
-      options: (options as (PollOption & { poll_id: string })[]) ?? [],
+      polls: polls ?? [],
+      options: options ?? [],
       votes: votes ?? [],
       names: new Map((profiles ?? []).map((p) => [p.id, p.display_name])),
     });
@@ -66,19 +67,32 @@ export function usePlanning(day: string) {
     await load();
   };
 
-  const vote = (userId: string, pollId: string, optionId: string) =>
-    run(
-      supabase
-        .from('votes')
-        .upsert(
-          { poll_id: pollId, user_id: userId, option_id: optionId, updated_at: new Date().toISOString() },
-          { onConflict: 'poll_id,user_id' },
-        ),
-    );
+  // Through the outbox: without signal the vote waits on the phone (and shows as cast) until there is signal again.
+  const vote = async (userId: string, pollId: string, optionId: string) => {
+    const label = data.options.find((o) => o.id === optionId)?.label ?? 'je keuze';
+    const r = await enqueue({ kind: 'vote', what: label, pollId, optionId }, userId);
+    setError(r.status === 'refused' ? 'Dat lukte niet. Is de stemming misschien al besloten?' : null);
+    if (r.status === 'sent') await load();
+  };
+
+  // Votes still waiting for signal count as cast on this phone, over what the database has.
+  const waiting = useOutbox().waiting;
+  const votes = useMemo(() => {
+    const queued = waiting.flatMap((w) => (w.kind === 'vote' ? [w] : []));
+    if (!queued.length) return data.votes;
+    const mine = new Map(queued.map((q) => [`${q.pollId}|${q.userId}`, q]));
+    return [
+      ...data.votes.filter((v) => !mine.has(`${v.poll_id}|${v.user_id}`)),
+      ...[...mine.values()].map((q) => ({ poll_id: q.pollId, user_id: q.userId, option_id: q.optionId })),
+    ];
+  }, [data.votes, waiting]);
+  const votesWaiting = waiting.some((w) => w.kind === 'vote');
+  // A vote that waited has just gone out: the database's version replaces the one shown from the queue.
+  useOutboxSent('vote', () => void load());
   const decide = (pollId: string, optionId: string) =>
     run(supabase.rpc('decide_poll', { p_poll: pollId, p_option: optionId }));
   const removeOption = (optionId: string) => run(supabase.from('poll_options').delete().eq('id', optionId));
-  const addPoll = async (day: string, kind: string) => {
+  const addPoll = async (day: string, kind: Poll['kind']) => {
     const { data: created } = await supabase.from('polls').insert({ day, kind }).select('id').single();
     // reset_poll fills a fresh poll with its default options.
     if (created) await supabase.rpc('reset_poll', { p_poll: created.id });
@@ -134,5 +148,5 @@ export function usePlanning(day: string) {
     );
   }
 
-  return { ...data, error, addPoll, vote, decide, undecide, reset, propose, removeOption };
+  return { ...data, votes, votesWaiting, error, addPoll, vote, decide, undecide, reset, propose, removeOption };
 }

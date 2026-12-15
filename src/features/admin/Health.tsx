@@ -46,13 +46,15 @@ export function Health() {
       .select('created_at, ok, results')
       .order('created_at', { ascending: false })
       .limit(1);
-    setLast(((data as HealthRow[] | null) ?? [])[0] ?? null);
+    const row = (data ?? [])[0];
+    // results is jsonb, written only by the healthcheck function as Check[].
+    setLast(row ? { ...row, results: row.results as unknown as Check[] } : null);
     const errs = await supabase
       .from('client_errors')
       .select('id, created_at, source, message, stack, build, user_agent, profiles(display_name)')
       .order('created_at', { ascending: false })
       .limit(30);
-    setErrors((errs.data as unknown as ErrorRow[] | null) ?? []);
+    setErrors(errs.data ?? []);
   }, []);
   useEffect(() => {
     void load();

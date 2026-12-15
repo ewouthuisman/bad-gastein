@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import type { Json } from '../../../supabase/functions/_shared/db.ts';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../auth/AuthProvider';
 import { useNavData } from '../nav/useNavData';
@@ -18,7 +19,7 @@ function ConfigField({ k, label, hint }: { k: string; label: string; hint: strin
       .select('value')
       .eq('key', k)
       .maybeSingle()
-      .then(({ data }) => setValue((data?.value as string) ?? ''));
+      .then(({ data }) => setValue(data?.value ?? ''));
   }, [k]);
   async function save() {
     const { error } = await supabase.from('app_config').update({ value: value.trim() }).eq('key', k);
@@ -49,7 +50,8 @@ export function AdminPage() {
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('nav_overrides').select('id, op, payload').order('created_at');
-    setOverrides((data as StoredOverride[]) ?? []);
+    // payload is jsonb, written only by this page (NavOverrides) as an object.
+    setOverrides((data ?? []) as StoredOverride[]);
   }, []);
   useEffect(() => {
     void load();
@@ -59,7 +61,10 @@ export function AdminPage() {
   if (!isAdmin) return <Navigate to="/kaart" replace />;
 
   async function insert(rows: OverrideRow[]) {
-    await supabase.from('nav_overrides').insert(rows);
+    // The payloads are plain JSON (edges, ids, notes); the generated Json type cannot see that through the interfaces.
+    await supabase
+      .from('nav_overrides')
+      .insert(rows.map((r) => ({ op: r.op, payload: r.payload as NonNullable<Json> })));
     await load();
   }
   async function remove(id: string) {
