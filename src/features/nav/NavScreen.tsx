@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MapView } from '../map/MapView';
 import type { AppPlace } from '../map/places';
 import type { MapPerson } from '../map/layers';
@@ -141,7 +142,8 @@ export function NavScreen({ plan: initial, replan, position, graph, places, peop
   const kmLeft = (plan.route.totalM * share) / 1000;
   const eta = new Date((now ?? new Date()).getTime() + minutesLeft * 60_000);
 
-  return (
+  // On <body>, over the tab bar: inside the scrolling page iOS would keep it under the tab bar.
+  return createPortal(
     <div className="navscreen" role="dialog" aria-label="Navigatie">
       <div className="navscreen-map">
         <MapView graph={graph} places={places} people={people} route={plan.drawn} me={me} follow={follow && !!me} onFollowBreak={() => setFollow(false)} bare />
@@ -231,6 +233,7 @@ export function NavScreen({ plan: initial, replan, position, graph, places, peop
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

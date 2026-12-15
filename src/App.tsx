@@ -16,6 +16,7 @@ import { InstallBanner, shouldShowInstallBanner } from './features/push/InstallB
 import { PermissionsOnboarding, PushKeepAlive } from './features/onboarding/PermissionsOnboarding';
 import { BarDwellTracker } from './features/soipen/BarDwellTracker';
 import { AdminPage } from './features/admin/AdminPage';
+import { Overlay } from './lib/Overlay';
 
 function SignedInShell() {
   const { session, profile, loading } = useAuth();
@@ -38,9 +39,9 @@ function SignedInShell() {
         <PushKeepAlive />
         <BarDwellTracker />
         {showProfile && (
-          <div className="overlay" onClick={(e) => e.target === e.currentTarget && setShowProfile(false)}>
+          <Overlay onClose={() => setShowProfile(false)}>
             <ProfileSheet onClose={() => setShowProfile(false)} />
-          </div>
+          </Overlay>
         )}
       </div>
     </LocationProvider>
