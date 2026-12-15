@@ -98,7 +98,7 @@ export const AI_MIN_CONFIDENCE = 0.7;
 
 export function verdictPrompt(task: C88Task, people: string[], note: string | null): string {
   return [
-    'Je beoordeelt een foto voor de Crazy 88, een fotospel van een Nederlandse vriendengroep op wintersport in Bad Gastein (Oostenrijk).',
+    'Je beoordeelt een foto voor de Crazy 88, een fotospel van een skigrage Nederlandse vriendengroep op wintersport, met flink wat après-ski, in Bad Gastein (Oostenrijk).',
     `Opdracht #${task.id} (${task.kind === 'group' ? `groepsopdracht, minstens ${task.min_people} personen` : 'solo-opdracht'}): ${task.title}`,
     `Volgens de inzender doen mee: ${people.join(', ')}.`,
     note ? `Toelichting van de inzender: ${note}` : '',

@@ -190,8 +190,8 @@ export function TaskSheet({
         ×
       </button>
       <p className="muted" style={{ margin: 0 }}>
-        #{task.id} · {task.kind === 'group' ? `👥 Groep, minstens ${task.min_people}` : '🙋 Solo'} · {task.points}{' '}
-        {task.points === 1 ? 'punt' : 'punten'}
+        #{task.id} · {task.kind === 'group' ? `👥 Groep, minstens ${task.min_people} · ` : ''}
+        {task.points} {task.points === 1 ? 'punt' : 'punten'}
       </p>
       {editing ? (
         <EditTask task={task} c88={c88} onDone={() => setEditing(false)} />

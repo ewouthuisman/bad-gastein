@@ -7,13 +7,11 @@ import { SubmissionCard } from '../features/crazy88/SubmissionCard';
 import { TaskSheet } from '../features/crazy88/TaskSheet';
 
 type View = 'opdrachten' | 'klassement' | 'beoordelen';
-type Filter = 'alles' | 'solo' | 'groep' | 'open';
+type Filter = 'alles' | 'open';
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'alles', label: 'Alles' },
   { key: 'open', label: 'Nog te doen' },
-  { key: 'solo', label: '🙋 Solo' },
-  { key: 'groep', label: '👥 Groep' },
 ];
 
 const MODES: { key: ReviewMode; label: string; hint: string }[] = [
@@ -79,13 +77,7 @@ export function Crazy88Tab() {
   const pending = c88.submissions.filter((s) => s.status === 'pending');
   const approved = c88.submissions.filter((s) => s.status === 'approved');
   const state = (t: C88Task) => taskState(t.id, me, c88.submissions, c88.participants);
-  const shown = c88.tasks.filter(
-    (t) =>
-      filter === 'alles' ||
-      (filter === 'solo' && t.kind === 'solo') ||
-      (filter === 'groep' && t.kind === 'group') ||
-      (filter === 'open' && state(t) === 'open'),
-  );
+  const shown = c88.tasks.filter((t) => filter === 'alles' || state(t) === 'open');
   // Keep the open sheet on the latest version of its task (an admin may just have edited it).
   const openTask = open ? (c88.tasks.find((t) => t.id === open.id) ?? open) : null;
 
@@ -163,7 +155,7 @@ export function Crazy88Tab() {
                     <span className="c88-num">{t.id}</span>
                     <span className="c88-title">
                       {t.title}
-                      <span className="muted">{t.kind === 'group' ? `👥 min. ${t.min_people}` : '🙋 solo'}</span>
+                      {t.kind === 'group' && <span className="muted">👥 min. {t.min_people}</span>}
                     </span>
                     <span className="c88-pts">
                       {STATE_ICON[s]} {t.points}

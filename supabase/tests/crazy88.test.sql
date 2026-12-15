@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(20);
 
 create function pg_temp.affected(q text) returns int language plpgsql as $f$
 declare n int; begin execute q; get diagnostics n = row_count; return n; end $f$;
@@ -11,8 +11,13 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000b2', 'bram@test.nl', '{"group_code":"TESTCODE","display_name":"Bram"}'),
   ('00000000-0000-0000-0000-0000000000c3', 'sjoerd@test.nl', '{"group_code":"TESTCODE","display_name":"Sjoerd"}');
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000c3';
+-- All 88 tasks are solo; the group rules are tested on two tasks made group here.
+update public.crazy88_tasks set kind = 'group', min_people = 4 where id = 52;
+update public.crazy88_tasks set kind = 'group', min_people = 2 where id = 86;
 
 select is((select count(*)::int from public.crazy88_tasks), 88, 'there are 88 tasks');
+select is((select count(*)::int from public.crazy88_tasks where kind = 'solo' and id not in (52, 86)), 86,
+  'every seeded task is solo');
 select is((select value from public.app_config where key = 'crazy88_review'), 'ai', 'review is AI by default');
 
 -- As Anna (member) ----------------------------------------------------------------
