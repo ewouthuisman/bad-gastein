@@ -5,6 +5,7 @@ import type { PlaceKind } from '../nav/types';
 import { AREA_LABEL, type AreaKey } from '../nav/areas';
 import { safeUrl } from '../../lib/safeUrl';
 import { formatRating, formatWalk, groupByCuisine } from './placeList';
+import { Overlay } from '../../lib/Overlay';
 
 export type PollKind = 'lunch_place' | 'apres_place' | 'dinner_place' | 'ski_area' | 'ski_time' | 'lunch_time' | 'apres_or_spa';
 
@@ -143,7 +144,7 @@ export function PollCard(props: PollCardProps) {
       </div>
 
       {picking && !placeKind && (
-        <div className="overlay" onClick={(e) => e.target === e.currentTarget && setPicking(false)}>
+        <Overlay onClose={() => setPicking(false)}>
           <div className="card" role="dialog" aria-label="Optie voorstellen">
             <h2>Optie voorstellen</h2>
             <label className="field">
@@ -158,11 +159,11 @@ export function PollCard(props: PollCardProps) {
               <button type="button" className="btn" onClick={() => setPicking(false)}>Annuleren</button>
             </div>
           </div>
-        </div>
+        </Overlay>
       )}
 
       {picking && placeKind && (
-        <div className="overlay" onClick={(e) => e.target === e.currentTarget && setPicking(false)}>
+        <Overlay onClose={() => setPicking(false)}>
           <div className="card" role="dialog" aria-label="Plek voorstellen">
             <h2>Plek voorstellen</h2>
             <input className="search" placeholder="Zoeken…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Zoeken" />
@@ -193,7 +194,7 @@ export function PollCard(props: PollCardProps) {
               <button type="button" className="btn" onClick={() => setPicking(false)}>Annuleren</button>
             </div>
           </div>
-        </div>
+        </Overlay>
       )}
     </div>
   );

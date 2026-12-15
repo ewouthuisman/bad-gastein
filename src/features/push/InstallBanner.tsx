@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { InstallGuide } from './InstallGuide';
 import { isStandalone } from './subscribe';
+import { Overlay } from '../../lib/Overlay';
 
 const KEY = 'install-banner-dismissed';
 
@@ -28,12 +29,12 @@ export function InstallBanner({ onClose }: { onClose?: () => void }) {
     onClose?.();
   }
   return (
-    <div className="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
+    <Overlay onClose={() => close()}>
       <div className="card" role="dialog" aria-label="Installeren">
         <InstallGuide />
         <p className="muted">Geïnstalleerd werkt alles beter: meldingen, volledig scherm en offline kaarten.</p>
         <button type="button" className="btn" onClick={close}>Later</button>
       </div>
-    </div>
+    </Overlay>
   );
 }

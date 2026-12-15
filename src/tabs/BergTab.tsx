@@ -6,6 +6,7 @@ import { targetForStatus, targetHref, type NavTarget } from '../features/nav/tar
 import { LiftStatus, type LiftStatusRow } from '../features/berg/LiftStatus';
 import { WeatherCard } from '../features/berg/WeatherCard';
 import { PisteMaps } from '../features/berg/PisteMaps';
+import { Overlay } from '../lib/Overlay';
 
 export function BergTab() {
   const navigate = useNavigate();
@@ -41,12 +42,12 @@ export function BergTab() {
       <WeatherCard />
       <PisteMaps />
       {picked && (
-        <div className="overlay" onClick={(e) => e.target === e.currentTarget && setPicked(null)}>
+        <Overlay onClose={() => setPicked(null)}>
           <div className="card" role="dialog" aria-label={picked.target.title} style={{ position: 'relative' }}>
             <button type="button" className="sheet-close" aria-label="Sluiten" onClick={() => setPicked(null)}>×</button>
             <EndChooser target={picked.target} open={picked.row.is_open} onPick={(end) => navigate(targetHref(picked.target, end))} />
           </div>
-        </div>
+        </Overlay>
       )}
     </section>
   );

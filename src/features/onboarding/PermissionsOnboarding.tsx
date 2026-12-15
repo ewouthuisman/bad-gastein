@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMyLocation } from '../location/LocationProvider';
 import { pushSupported, subscribePush } from '../push/subscribe';
 import { locationPermission, markOnboardingDone, notificationPermission, onboardingDone } from './prefs';
+import { Overlay } from '../../lib/Overlay';
 
 type Step = 'todo' | 'busy' | 'on' | 'off';
 
@@ -59,7 +60,7 @@ export function PermissionsOnboarding() {
   const allDone = loc !== 'todo' && loc !== 'busy' && (!canPush || (push !== 'todo' && push !== 'busy'));
 
   return (
-    <div className="overlay">
+    <Overlay>
       <div className="card" role="dialog" aria-label="Welkom">
         <h2>Welkom 👋</h2>
         <p className="muted">Twee dingen om de app goed te laten werken. Je hoeft dit maar één keer te doen.</p>
@@ -96,7 +97,7 @@ export function PermissionsOnboarding() {
           </button>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }
 
