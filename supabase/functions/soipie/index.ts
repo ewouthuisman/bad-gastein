@@ -20,7 +20,8 @@ import { ActionError, runAction } from '../_shared/actionRun.ts';
 import { loadStaticPlaces } from '../_shared/staticPlaces.ts';
 import { sendPush } from '../_shared/push.ts';
 import { sendPing } from '../_shared/ping.ts';
-import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { asJson, type Row } from '../_shared/db.ts';
+import type { Db } from '../_shared/db.ts';
 
 const PER_USER_PER_DAY = 25;
 const GROUP_PER_DAY = 150;
@@ -38,12 +39,12 @@ Navigatie: voor een route of "hoe kom ik bij X" geef je een korte reactie en slu
 
 ${ACTION_PROMPT}`;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped database rows
-type Row = Record<string, any>;
+type Card = Pick<Row<'soipie_actions'>, 'id' | 'kind' | 'summary' | 'status' | 'result' | 'created_at'>;
+type ActionStatus = Row<'soipie_actions'>['status'];
 
 /** What a proposal is checked against: the same tables the app shows. */
 async function loadWorld(
-  db: SupabaseClient,
+  db: Db,
   userId: string,
   isAdmin: boolean,
   now: Date,
@@ -73,7 +74,7 @@ async function loadWorld(
 /** ✅ or ❌ on a card. No model call, and it does not count against the daily limit. */
 async function answerCard(
   req: Request,
-  db: SupabaseClient,
+  db: Db,
   userId: string,
   id: string | undefined,
   confirm: boolean,
@@ -86,12 +87,12 @@ async function answerCard(
     .eq('user_id', userId)
     .maybeSingle();
   if (!row) return json({ error: 'Die actie ken ik niet.' }, 404);
-  const done = (r: Row) =>
+  const done = (r: Card) =>
     json({ action: { id: r.id, kind: r.kind, summary: r.summary, status: r.status, result: r.result } });
   if (row.status !== 'pending') return done(row);
 
   const now = new Date();
-  const settle = async (status: string, result: string | null, from = 'pending') => {
+  const settle = async (status: ActionStatus, result: string | null, from: ActionStatus = 'pending') => {
     const { data } = await db
       .from('soipie_actions')
       .update({ status, result, resolved_at: now.toISOString() })
@@ -190,7 +191,7 @@ Deno.serve(async (req) => {
     .insert({ user_id: userId, role: 'user', content: text })
     .select('id')
     .single();
-  const past: ChatMessage[] = ((history ?? []) as Row[]).reverse().map((m) => ({
+  const past: ChatMessage[] = (history ?? []).reverse().map((m) => ({
     role: m.role,
     content: m.action ? `${m.content}\n${historyNote(m.action)}` : m.content,
   }));
@@ -217,7 +218,7 @@ Deno.serve(async (req) => {
 
   const parsed = parseAction(reply);
   let content = parsed.text;
-  let card: Row | null = null;
+  let card: Card | null = null;
   if (parsed.invalid) {
     content = `${content}\n\nIk wilde iets klaarzetten, maar dat ging mis. Vraag het nog eens.`.trim();
   } else if (parsed.raw) {
@@ -226,7 +227,12 @@ Deno.serve(async (req) => {
     if (r.ok) {
       const { data } = await db
         .from('soipie_actions')
-        .insert({ user_id: userId, kind: r.proposal.kind, payload: r.proposal.payload, summary: r.proposal.summary })
+        .insert({
+          user_id: userId,
+          kind: r.proposal.kind,
+          payload: asJson(r.proposal.payload),
+          summary: r.proposal.summary,
+        })
         .select(CARD)
         .single();
       card = data;

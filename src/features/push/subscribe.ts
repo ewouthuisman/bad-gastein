@@ -32,10 +32,12 @@ function base64UrlToBytes(b64: string): Uint8Array<ArrayBuffer> {
 const RLS_REFUSED = '42501';
 
 async function store(sub: PushSubscription): Promise<{ code?: string } | null> {
-  const json = sub.toJSON();
+  const { endpoint, keys } = sub.toJSON();
+  // A subscription without keys cannot be pushed to; storing it would only fail later in send-push.
+  if (!endpoint || !keys?.p256dh || !keys?.auth) return { code: 'no-keys' };
   const { error } = await supabase
     .from('push_subscriptions')
-    .upsert({ endpoint: json.endpoint, p256dh: json.keys?.p256dh, auth: json.keys?.auth });
+    .upsert({ endpoint, p256dh: keys.p256dh, auth: keys.auth });
   return error;
 }
 

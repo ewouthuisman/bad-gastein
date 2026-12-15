@@ -5,7 +5,7 @@ import { adminClient, isInternal, json, setting } from '../_shared/supabase.ts';
 import { sendPush } from '../_shared/push.ts';
 import { GEMINI, logAttempt } from '../_shared/llm.ts';
 import { aiApproves, parseVerdict, reviewMode, verdictPrompt, type C88Task, type Verdict } from '../_shared/crazy88.ts';
-import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import type { Db } from '../_shared/db.ts';
 
 const URL_TAB = './#/crazy88';
 const VISION_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
@@ -17,7 +17,7 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
-async function loadPhoto(db: SupabaseClient, path: string): Promise<{ data: string; mime: string } | null> {
+async function loadPhoto(db: Db, path: string): Promise<{ data: string; mime: string } | null> {
   const { data, error } = await db.storage.from('crazy88').download(path);
   if (error || !data) return null;
   return { data: toBase64(new Uint8Array(await data.arrayBuffer())), mime: data.type || 'image/jpeg' };

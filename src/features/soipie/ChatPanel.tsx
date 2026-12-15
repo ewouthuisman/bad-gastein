@@ -57,7 +57,7 @@ export function ChatPanel() {
       .select('id, role, content, created_at, action:soipie_actions(id, kind, summary, status, result)')
       .order('created_at', { ascending: false })
       .limit(30)
-      .then(({ data }) => setMessages(((data as unknown as Msg[]) ?? []).reverse()));
+      .then(({ data }) => setMessages((data ?? []).reverse()));
   }, []);
 
   useEffect(() => {

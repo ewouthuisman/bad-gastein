@@ -3,13 +3,6 @@ import { useOnResume } from '../../lib/useOnResume';
 import { supabase, uniqueChannel } from '../../lib/supabase';
 import type { MapPerson } from '../map/layers';
 
-interface Row {
-  id: string;
-  display_name: string;
-  color: string;
-  locations: { lat: number; lng: number; updated_at: string } | null;
-}
-
 /** Everyone in the group with their last known location, kept live via Realtime. */
 export function usePeople(): MapPerson[] {
   const [people, setPeople] = useState<MapPerson[]>([]);
@@ -26,7 +19,7 @@ export function usePeople(): MapPerson[] {
         .order('display_name');
       if (cancelled || !data) return;
       setPeople(
-        (data as unknown as Row[]).map((r) => ({
+        data.map((r) => ({
           id: r.id,
           name: r.display_name,
           color: r.color,

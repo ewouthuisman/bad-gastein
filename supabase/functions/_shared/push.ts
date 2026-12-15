@@ -1,5 +1,5 @@
 import webpush from 'npm:web-push@3.6.7';
-import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import type { Db } from './db.ts';
 import { setting } from './supabase.ts';
 
 export interface PushPayload {
@@ -21,7 +21,7 @@ async function configure() {
 
 /** Sends a notification to every device of the given users; prunes expired subscriptions. */
 export async function sendPush(
-  db: SupabaseClient,
+  db: Db,
   userIds: string[] | 'all',
   payload: PushPayload,
 ): Promise<{ sent: number; failed: number }> {

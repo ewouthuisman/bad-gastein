@@ -42,7 +42,7 @@ export function useNavData() {
           /* offline cache unavailable */
         }
       }
-      if (s) setStatus(s as LiftStatusRow[]);
+      if (s) setStatus(s);
     }
     void load();
     const ch = uniqueChannel('nav')

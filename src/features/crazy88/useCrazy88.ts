@@ -66,11 +66,11 @@ export function useCrazy88() {
         supabase.from('app_config').select('value').eq('key', 'crazy88_review').maybeSingle(),
       ]);
     setData({
-      tasks: (tasks as C88Task[]) ?? [],
-      submissions: (submissions as Submission[]) ?? [],
-      participants: (participants as C88Participant[]) ?? [],
-      people: (people as Person[]) ?? [],
-      mode: reviewMode((cfg as { value?: string } | null)?.value),
+      tasks: tasks ?? [],
+      submissions: submissions ?? [],
+      participants: participants ?? [],
+      people: people ?? [],
+      mode: reviewMode(cfg?.value),
       loaded: true,
     });
   }, []);
@@ -113,7 +113,7 @@ export function useCrazy88() {
   }
 
   async function review(id: string, status: 'approved' | 'rejected' | 'pending', note?: string) {
-    const { error } = await supabase.rpc('crazy88_review', { p_id: id, p_status: status, p_note: note ?? null });
+    const { error } = await supabase.rpc('crazy88_review', { p_id: id, p_status: status, p_note: note });
     await load();
     if (error) throw new Error(errorText(error.message));
   }

@@ -14,7 +14,7 @@ export function PisteMaps() {
       .select('value')
       .eq('key', 'piste_map_url')
       .maybeSingle()
-      .then(({ data }) => setPdf(safeUrl(data?.value as string | undefined) ?? null));
+      .then(({ data }) => setPdf(safeUrl(data?.value) ?? null));
   }, []);
   return (
     <div className="card">

@@ -32,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
-    setProfile((data as Profile) ?? null);
+    setProfile(data ?? null);
   }
 
   useEffect(() => {

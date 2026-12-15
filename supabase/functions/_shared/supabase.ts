@@ -1,4 +1,7 @@
-import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import type { Database, Db } from './db.ts';
+
+export type { Db };
 
 export const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,8 +17,8 @@ export function json(body: unknown, status = 200): Response {
 }
 
 /** Service-role client: bypasses RLS, only for use inside edge functions. */
-export function adminClient(): SupabaseClient {
-  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+export function adminClient(): Db {
+  return createClient<Database>(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false },
   });
 }
@@ -52,8 +55,8 @@ export async function isInternal(req: Request): Promise<boolean> {
 }
 
 /** A client acting as the caller: row level security applies exactly as in the app. */
-export function userClient(req: Request): SupabaseClient {
-  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+export function userClient(req: Request): Db {
+  return createClient<Database>(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     auth: { persistSession: false },
   });

@@ -1,5 +1,5 @@
 // Everything Soipie knows, as compact Dutch text for the system prompt.
-import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import type { Db } from './db.ts';
 import { tripDays, viennaDate, viennaTime } from './time.ts';
 import { loadSoipenRows } from './soipenData.ts';
 import { computeSnapshot } from './soipenCompute.ts';
@@ -21,16 +21,13 @@ const POLL_TITLE: Record<string, string> = {
   dinner_place: 'Avondeten',
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped database rows
-type Row = Record<string, any>;
-
 function ago(iso: string, now: Date): string {
   const min = Math.round((now.getTime() - new Date(iso).getTime()) / 60_000);
   return min < 60 ? `${min} min geleden` : `${Math.floor(min / 60)} u ${min % 60} min geleden`;
 }
 
 /** The Soipen-meter as it stands right now: computed from the drinks and bar visits at the moment of the question. */
-export async function soipenLive(db: SupabaseClient, now: Date): Promise<string> {
+export async function soipenLive(db: Db, now: Date): Promise<string> {
   const snap = computeSnapshot(await loadSoipenRows(db, now), now);
   return [
     `Groep: ${snap.group}% (${snap.mode.label})`,
@@ -49,29 +46,24 @@ export function liveNote(now: Date, soipen: string): string {
 
 /** The Crazy 88 standings and the latest approved tasks, compact. */
 export function crazy88Text(
-  tasks: Row[],
-  subs: Row[],
-  parts: Row[],
-  profiles: Row[],
+  tasks: C88Task[],
+  subs: (C88Submission & { created_at: string })[],
+  parts: C88Participant[],
+  profiles: { id: string; display_name: string }[],
   name: Map<string, string>,
 ): string {
   if (!tasks.length) return 'Nog niet gestart.';
-  const rank = standings(
-    tasks as C88Task[],
-    subs as C88Submission[],
-    parts as C88Participant[],
-    profiles as { id: string; display_name: string }[],
-  );
-  const title = new Map(tasks.map((t: Row) => [t.id, `#${t.id} ${t.title}`]));
+  const rank = standings(tasks, subs, parts, profiles);
+  const title = new Map(tasks.map((t) => [t.id, `#${t.id} ${t.title}`]));
   const recent = subs
-    .filter((s: Row) => s.status === 'approved')
-    .sort((a: Row, b: Row) => String(b.created_at).localeCompare(String(a.created_at)))
+    .filter((s) => s.status === 'approved')
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
     .slice(0, 5)
-    .map((s: Row) => {
-      const who = parts.filter((p: Row) => p.submission_id === s.id).map((p: Row) => name.get(p.user_id) ?? '?');
+    .map((s) => {
+      const who = parts.filter((p) => p.submission_id === s.id).map((p) => name.get(p.user_id) ?? '?');
       return `- ${title.get(s.task_id) ?? s.task_id}: ${who.join(', ')}`;
     });
-  const waiting = subs.filter((s: Row) => s.status === 'pending').length;
+  const waiting = subs.filter((s) => s.status === 'pending').length;
   return [
     `Klassement: ${rank.map((r) => `${r.rank}. ${r.name} ${r.points} pt (${r.tasks} opdr.)`).join('; ')}.`,
     waiting ? `${waiting} inzending(en) wachten op beoordeling.` : '',
@@ -82,7 +74,7 @@ export function crazy88Text(
 }
 
 export async function buildContext(
-  db: SupabaseClient,
+  db: Db,
   now: Date,
   opts: { weather?: string; staticPlaces?: StaticPlace[]; soipen?: string } = {},
 ): Promise<string> {
@@ -113,27 +105,25 @@ export async function buildContext(
     db.from('crazy88_participants').select('submission_id, user_id'),
     loadBus(),
   ]);
-  const name = new Map((profiles ?? []).map((p: Row) => [p.id, p.display_name]));
+  const name = new Map((profiles ?? []).map((p) => [p.id, p.display_name]));
   const { h, m } = viennaTime(now);
   const today = viennaDate(now);
 
   const planning: string[] = [];
   for (const d of tripDays()) {
-    const dayPolls = (polls ?? []).filter((p: Row) => p.day === d.date);
+    const dayPolls = (polls ?? []).filter((p) => p.day === d.date);
     if (!dayPolls.length) continue;
     planning.push(`${d.label}${d.date === today ? ' (vandaag)' : ''}:`);
     for (const p of dayPolls) {
-      const opts = (options ?? []).filter((o: Row) => o.poll_id === p.id);
-      const decided = opts.find((o: Row) => o.id === p.decided_option_id);
+      const opts = (options ?? []).filter((o) => o.poll_id === p.id);
+      const decided = opts.find((o) => o.id === p.decided_option_id);
       if (decided) {
         planning.push(`- ${POLL_TITLE[p.kind] ?? p.kind}: BESLOTEN → ${decided.label}`);
         continue;
       }
       const tally = opts
-        .map((o: Row) => {
-          const who = (votes ?? [])
-            .filter((v: Row) => v.option_id === o.id)
-            .map((v: Row) => name.get(v.user_id) ?? '?');
+        .map((o) => {
+          const who = (votes ?? []).filter((v) => v.option_id === o.id).map((v) => name.get(v.user_id) ?? '?');
           return `${o.label} (${who.length}${who.length ? `: ${who.join(', ')}` : ''})`;
         })
         .join('; ');
@@ -141,14 +131,14 @@ export async function buildContext(
     }
   }
 
-  const houseText = (house ?? []).map((s: Row) => `### ${s.title}\n${s.markdown}`).join('\n\n');
-  const closed = (lifts ?? []).filter((l: Row) => !l.is_open);
+  const houseText = (house ?? []).map((s) => `### ${s.title}\n${s.markdown}`).join('\n\n');
+  const closed = (lifts ?? []).filter((l) => !l.is_open);
   const liftUpdated = (lifts ?? [])
-    .map((l: Row) => l.updated_at)
+    .map((l) => l.updated_at)
     .sort()
     .pop();
   const liftText = lifts?.length
-    ? `Laatst bijgewerkt ${liftUpdated ? ago(liftUpdated, now) : 'onbekend'}. Dicht: ${closed.map((l: Row) => l.name).join(', ') || 'niets'}.`
+    ? `Laatst bijgewerkt ${liftUpdated ? ago(liftUpdated, now) : 'onbekend'}. Dicht: ${closed.map((l) => l.name).join(', ') || 'niets'}.`
     : 'Liftstatus onbekend.';
 
   const c88Text = crazy88Text(c88Tasks ?? [], c88Subs ?? [], c88Parts ?? [], profiles ?? [], name);
@@ -156,29 +146,28 @@ export async function buildContext(
   const soipenText = opts.soipen ?? (await soipenLive(db, now));
 
   const locText = (locations ?? [])
-    .map(
-      (l: Row) =>
-        `- ${name.get(l.user_id) ?? '?'}: ${l.lat.toFixed(4)}, ${l.lng.toFixed(4)} (${ago(l.updated_at, now)})`,
-    )
+    .map((l) => `- ${name.get(l.user_id) ?? '?'}: ${l.lat.toFixed(4)}, ${l.lng.toFixed(4)} (${ago(l.updated_at, now)})`)
     .join('\n');
 
   // Database places carry menus; map places (OpenStreetMap + Google) carry cuisine, mountain and score.
-  const dbPlaces = (places ?? []).filter((p: Row) => p.kind !== 'house');
-  const inDb = new Set(dbPlaces.flatMap((p: Row) => [p.osm_id, String(p.name).toLowerCase()]).filter(Boolean));
-  const mapOnly = (opts.staticPlaces ?? []).filter((p) => !inDb.has(p.osmId) && !inDb.has(p.name.toLowerCase()));
+  const dbPlaces = (places ?? []).filter((p) => p.kind !== 'house');
+  const inDb = new Set(dbPlaces.flatMap((p) => [p.osm_id, p.name.toLowerCase()]).filter((k): k is string => !!k));
+  const mapOnly = (opts.staticPlaces ?? []).filter(
+    (p) => !(p.osmId && inDb.has(p.osmId)) && !inDb.has(p.name.toLowerCase()),
+  );
   const byOsm = new Map((opts.staticPlaces ?? []).filter((p) => p.osmId).map((p) => [p.osmId, p]));
   const facts = (p: Partial<StaticPlace> | undefined, kind: string) =>
     [kind, p?.area, p?.cuisine?.replace(/;/g, '/'), p?.rating != null ? `★${p.rating}` : ''].filter(Boolean).join(', ');
   const placesText = (menuChars: number) =>
     [
-      ...dbPlaces.map((p: Row) => {
+      ...dbPlaces.map((p) => {
         const menu =
           p.menu_text && menuChars > 0
-            ? `\n  Menu: ${String(p.menu_text).slice(0, menuChars)}`
+            ? `\n  Menu: ${p.menu_text.slice(0, menuChars)}`
             : p.menu_url
               ? ` (menu: ${p.menu_url})`
               : '';
-        return `- ${p.name} [${facts(byOsm.get(p.osm_id), p.kind)}]${menu}`;
+        return `- ${p.name} [${facts(p.osm_id ? byOsm.get(p.osm_id) : undefined, p.kind)}]${menu}`;
       }),
       ...mapOnly.map((p) => `- ${p.name} [${facts(p, p.kind)}]`),
     ].join('\n');

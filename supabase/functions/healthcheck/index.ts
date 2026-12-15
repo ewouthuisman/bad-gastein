@@ -3,6 +3,7 @@
 import webpush from 'npm:web-push@3.6.7';
 import { adminClient, callerId, corsHeaders, isInternal, json, setting } from '../_shared/supabase.ts';
 import { sendPush } from '../_shared/push.ts';
+import { asJson } from '../_shared/db.ts';
 import { complete } from '../_shared/llm.ts';
 import { tripDays, viennaDate, viennaTime } from '../_shared/time.ts';
 import { parseLiftStatus, STATUS_PAGE } from '../lift-status/parse.ts';
@@ -152,7 +153,7 @@ Deno.serve(async (req) => {
   ]);
 
   const ok = checks.every((c) => c.level !== 'fail');
-  await db.from('health_checks').insert({ ok, results: checks });
+  await db.from('health_checks').insert({ ok, results: asJson(checks) });
   // Keep a month of history.
   const monthAgo = new Date(now.getTime() - 30 * 24 * 3_600_000).toISOString();
   await db.from('health_checks').delete().lt('created_at', monthAgo);

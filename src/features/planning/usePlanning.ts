@@ -39,8 +39,8 @@ export function usePlanning(day: string) {
       supabase.from('profiles').select('id, display_name'),
     ]);
     setData({
-      polls: (polls as Poll[]) ?? [],
-      options: (options as (PollOption & { poll_id: string })[]) ?? [],
+      polls: polls ?? [],
+      options: options ?? [],
       votes: votes ?? [],
       names: new Map((profiles ?? []).map((p) => [p.id, p.display_name])),
     });
@@ -78,7 +78,7 @@ export function usePlanning(day: string) {
   const decide = (pollId: string, optionId: string) =>
     run(supabase.rpc('decide_poll', { p_poll: pollId, p_option: optionId }));
   const removeOption = (optionId: string) => run(supabase.from('poll_options').delete().eq('id', optionId));
-  const addPoll = async (day: string, kind: string) => {
+  const addPoll = async (day: string, kind: Poll['kind']) => {
     const { data: created } = await supabase.from('polls').insert({ day, kind }).select('id').single();
     // reset_poll fills a fresh poll with its default options.
     if (created) await supabase.rpc('reset_poll', { p_poll: created.id });

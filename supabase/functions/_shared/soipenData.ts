@@ -1,15 +1,15 @@
-import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import type { Db } from './db.ts';
 import { computeSnapshot, type SoipenRows, type SoipenSnapshot } from './soipenCompute.ts';
 import { viennaDate } from './time.ts';
 
 export type { SoipenSnapshot };
 
 /** Loads the last 48 hours of drinks and bar visits plus today's votes, and computes the scores. */
-export async function soipenSnapshot(db: SupabaseClient, now: Date): Promise<SoipenSnapshot> {
+export async function soipenSnapshot(db: Db, now: Date): Promise<SoipenSnapshot> {
   return computeSnapshot(await loadSoipenRows(db, now), now);
 }
 
-export async function loadSoipenRows(db: SupabaseClient, now: Date): Promise<SoipenRows> {
+export async function loadSoipenRows(db: Db, now: Date): Promise<SoipenRows> {
   const since = new Date(now.getTime() - 48 * 3_600_000).toISOString();
   const [{ data: profiles }, { data: drinks }, { data: visits }, { data: polls }] = await Promise.all([
     db.from('profiles').select('id, display_name'),
