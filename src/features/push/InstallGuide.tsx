@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { platform, subscribePush } from './subscribe';
+import { notificationPermission } from '../onboarding/prefs';
 
 export function InstallGuide({ platformOverride }: { platformOverride?: 'ios' | 'android' | 'other' }) {
   const p = platformOverride ?? platform();
@@ -27,7 +28,10 @@ export function InstallGuide({ platformOverride }: { platformOverride?: 'ios' | 
 }
 
 export function NotificationsCard() {
-  const [state, setState] = useState<'idle' | 'busy' | 'on' | 'unsupported' | 'denied' | 'error'>('idle');
+  const [state, setState] = useState<'idle' | 'busy' | 'on' | 'unsupported' | 'denied' | 'error'>(() => {
+    const p = notificationPermission();
+    return p === 'granted' ? 'on' : p === 'denied' ? 'denied' : 'idle';
+  });
 
   async function enable() {
     setState('busy');

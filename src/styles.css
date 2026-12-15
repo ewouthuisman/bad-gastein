@@ -226,3 +226,4 @@ a { color: var(--accent); }
 .action-card.done { border-color: #4cc38a66; }
 .action-card.failed { border-color: #ef5d5d66; }
 .action-card.cancelled, .action-card.expired { opacity: 0.7; border-color: transparent; }
+.card[aria-label="Welkom"] h3 { margin: 14px 0 2px; font-size: 1rem; }

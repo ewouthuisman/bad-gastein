@@ -12,9 +12,11 @@ function dismissed(): boolean {
   }
 }
 
+export const shouldShowInstallBanner = () => !isStandalone() && !dismissed();
+
 /** First-launch hint for people who opened the shared link in the browser instead of the installed app. */
-export function InstallBanner() {
-  const [hidden, setHidden] = useState(() => isStandalone() || dismissed());
+export function InstallBanner({ onClose }: { onClose?: () => void }) {
+  const [hidden, setHidden] = useState(() => !shouldShowInstallBanner());
   if (hidden) return null;
   function close() {
     try {
@@ -23,6 +25,7 @@ export function InstallBanner() {
       /* private mode: the banner simply shows again next time */
     }
     setHidden(true);
+    onClose?.();
   }
   return (
     <div className="overlay" onClick={(e) => e.target === e.currentTarget && close()}>

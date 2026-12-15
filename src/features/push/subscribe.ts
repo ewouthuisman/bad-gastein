@@ -28,11 +28,15 @@ function base64UrlToBytes(b64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-/** Asks for notification permission and stores this device's push subscription. */
-export async function subscribePush(): Promise<PushResult> {
+/**
+ * Asks for notification permission and stores this device's push subscription.
+ * With `prompt: false` it never asks: it only refreshes the subscription when permission was already given
+ * (run at every start, so a subscription lost or rotated by an app update is stored again).
+ */
+export async function subscribePush({ prompt = true }: { prompt?: boolean } = {}): Promise<PushResult> {
   if (!pushSupported()) return { ok: false, reason: 'unsupported' };
   try {
-    const permission = await Notification.requestPermission();
+    const permission = prompt ? await Notification.requestPermission() : Notification.permission;
     if (permission !== 'granted') return { ok: false, reason: 'denied' };
     const reg = await navigator.serviceWorker.ready;
     const existing = await reg.pushManager.getSubscription();

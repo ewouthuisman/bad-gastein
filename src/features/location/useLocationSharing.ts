@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { haversineM } from '../../lib/geo';
 import { useAuth } from '../../auth/AuthProvider';
+import { locationAsked, locationPermission, markLocationAsked } from '../onboarding/prefs';
 
 export interface MyPosition {
   lat: number;
@@ -14,6 +15,8 @@ export interface LocationSharing {
   position: MyPosition | null;
   lastSent: Date | null;
   error: string | null;
+  /** True once the user was asked for location (or already allowed it): the watcher only runs then. */
+  enabled: boolean;
   /** Resolves true when the position was stored; false on failure (see `error`). */
   shareNow: () => Promise<boolean>;
 }
@@ -28,6 +31,7 @@ export function useLocationSharing(): LocationSharing {
   const [position, setPosition] = useState<MyPosition | null>(null);
   const [lastSent, setLastSent] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [enabled, setEnabled] = useState(locationAsked);
   const last = useRef<{ pos: MyPosition; sentAt: number } | null>(null);
   const latest = useRef<MyPosition | null>(null);
 
@@ -57,8 +61,23 @@ export function useLocationSharing(): LocationSharing {
     [send],
   );
 
+  // Someone who allowed location before (an older version, or another tab) needs no welcome question.
   useEffect(() => {
-    if (!userId || !('geolocation' in navigator)) return;
+    if (enabled) return;
+    let live = true;
+    void locationPermission().then((state) => {
+      if (live && state === 'granted') {
+        markLocationAsked();
+        setEnabled(true);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled || !userId || !('geolocation' in navigator)) return;
     let watchId: number | null = null;
     const onError = (e: GeolocationPositionError) =>
       setError(e.code === e.PERMISSION_DENIED ? 'Geen toestemming voor locatie' : 'Locatie niet beschikbaar');
@@ -81,7 +100,7 @@ export function useLocationSharing(): LocationSharing {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [userId, onFix, send]);
+  }, [enabled, userId, onFix, send]);
 
   const shareNow = useCallback(async (): Promise<boolean> => {
     if (!('geolocation' in navigator)) {
@@ -99,14 +118,18 @@ export function useLocationSharing(): LocationSharing {
       });
     } catch (e) {
       const err = e as GeolocationPositionError;
+      markLocationAsked();
+      setEnabled(true);
       setError(err.code === err.PERMISSION_DENIED ? 'Geen toestemming voor locatie' : 'Locatie niet beschikbaar');
       return false;
     }
+    markLocationAsked();
+    setEnabled(true);
     const pos = { lat: fix.coords.latitude, lng: fix.coords.longitude, accuracy: fix.coords.accuracy, at: new Date() };
     latest.current = pos;
     setPosition(pos);
     return send(pos);
   }, [send]);
 
-  return { position, lastSent, error, shareNow };
+  return { position, lastSent, error, enabled, shareNow };
 }

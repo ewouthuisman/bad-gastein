@@ -12,13 +12,15 @@ import { RegisterPage } from './auth/RegisterPage';
 import { ProfileSheet } from './auth/ProfileSheet';
 import { LocationProvider } from './features/location/LocationProvider';
 import { initials } from './features/map/layers';
-import { InstallBanner } from './features/push/InstallBanner';
+import { InstallBanner, shouldShowInstallBanner } from './features/push/InstallBanner';
+import { PermissionsOnboarding, PushKeepAlive } from './features/onboarding/PermissionsOnboarding';
 import { BarDwellTracker } from './features/soipen/BarDwellTracker';
 import { AdminPage } from './features/admin/AdminPage';
 
 function SignedInShell() {
   const { session, profile, loading } = useAuth();
   const [showProfile, setShowProfile] = useState(false);
+  const [installOpen, setInstallOpen] = useState(shouldShowInstallBanner);
   if (loading) return <div className="page muted">Laden…</div>;
   if (!session) return <Navigate to="/login" replace />;
   return (
@@ -32,7 +34,8 @@ function SignedInShell() {
           onClick={() => setShowProfile(true)}>
           {initials(profile?.display_name ?? '?')}
         </button>
-        <InstallBanner />
+        {installOpen ? <InstallBanner onClose={() => setInstallOpen(false)} /> : <PermissionsOnboarding />}
+        <PushKeepAlive />
         <BarDwellTracker />
         {showProfile && (
           <div className="overlay" onClick={(e) => e.target === e.currentTarget && setShowProfile(false)}>
