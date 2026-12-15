@@ -5,7 +5,7 @@ Panorama Spa Lodges (Das Schiller), Kötschachtaler Straße 5, Bad Gastein.
 
 Vijf tabs: **Kaart** (waar is iedereen, restaurants, après), **Berg** (navigatie over de pistes achter de knop
 *Navigatie*, met *Start route* voor stap-voor-stap navigatie op volledig scherm; een tabel met alle liften en de
-langste afdaling die vanaf elke lift nu open is, live status, weer, pistekaarten), **Soipie** (Soipen-meter, chat en
+langste afdaling die vanaf elke lift nu open is (tik op een afdaling en hij licht op een kaart op), live status, weer, pistekaarten), **Soipie** (Soipen-meter, chat en
 onderaan, ingeklapt, alles over het huis; Soipie weet dat ook), **Crazy 88** (fotospel met klassement)
 en **Planning** (dagplanning met stemmen).
 

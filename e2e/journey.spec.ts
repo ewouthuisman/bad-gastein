@@ -178,6 +178,12 @@ test('log in → map → vote → Soipie', async ({ page }) => {
     await expect(chooser).toBeVisible();
     await expectReachable(page, chooser.getByRole('button', { name: /Berg/ }));
     await chooser.getByRole('button', { name: 'Sluiten' }).click();
+    // A tap on a descent shows the whole way down on a map.
+    await descent.getByText('Totaal').click();
+    const shown = page.getByRole('dialog', { name: /^Stubnerkogelbahn II → / });
+    await expect(shown.locator('.maplibregl-canvas, .map-fallback')).toBeVisible();
+    await expectReachable(page, shown.getByRole('button', { name: 'Sluiten' }));
+    await shown.getByRole('button', { name: 'Sluiten' }).click();
   });
 
   await test.step('Soipie', async () => {

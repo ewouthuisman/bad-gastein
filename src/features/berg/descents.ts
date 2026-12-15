@@ -28,6 +28,8 @@ export interface Descent {
   lengthM: number;
   dropM: number;
   to: Destination;
+  /** Every edge of the way down, top to bottom (skating links included), to draw it on a map. */
+  edgeIds: string[];
 }
 
 export interface LiftRow {
@@ -276,7 +278,15 @@ export function buildLiftTable(graph: SkiGraph): LiftRow[] {
       // A copy: the destination is shared through the memo with other lifts, and twins below add to it.
       const to: Destination =
         b.to.kind === 'lift' ? { ...b.to, names: [...b.to.names], statusIds: [...b.to.statusIds] } : { ...b.to };
-      found.push({ legs: legs.map(strip), lengthM, dropM, to, end: b.end, id: legs.map((l) => l.id).join('>') });
+      found.push({
+        legs: legs.map(strip),
+        lengthM,
+        dropM,
+        to,
+        edgeIds: edges.map((e) => e.id),
+        end: b.end,
+        id: legs.map((l) => l.id).join('>'),
+      });
     }
     found.sort((a, b) => b.lengthM - a.lengthM);
     // The same pistes to two stations side by side (or a station and the valley next to it), perhaps with a short

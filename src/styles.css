@@ -1639,3 +1639,21 @@ button.chip::after {
 .more-descents {
   justify-self: start;
 }
+
+/* Berg: a descent tapped in the lift table, drawn on a map in a pop-up. */
+.descent.can-show {
+  cursor: pointer;
+}
+.descent-map-card {
+  position: relative;
+}
+.descent-map-card h2 {
+  margin-top: 0;
+  padding-right: 40px;
+}
+.descent-map {
+  position: relative;
+  height: min(60vh, 520px);
+  border-radius: 10px;
+  overflow: hidden;
+}
