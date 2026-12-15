@@ -69,3 +69,41 @@ end;
 $$;
 revoke execute on function public.health_snapshot() from public, anon, authenticated;
 grant execute on function public.health_snapshot() to service_role;
+
+-- The daily healthcheck runs from here, at 11:07 in Bad Gastein (10:07 UTC in winter): during lift hours, so the lift data
+-- must be fresh. pg_net waits up to 2 minutes (Soipie's test question can take a while).
+-- If private.settings is empty this does nothing, and the GitHub workflow notices that the last result is too old.
+select cron.schedule(
+  'healthcheck',
+  '7 10 * * *',
+  $$ select net.http_post(
+       url => u.value || '/healthcheck',
+       headers => jsonb_build_object('Content-Type', 'application/json', 'x-hook-secret', h.value),
+       body => '{}'::jsonb,
+       timeout_milliseconds => 120000)
+     from private.settings u, private.settings h
+     where u.key = 'functions_url' and h.key = 'hook_secret' $$
+);
+
+-- For the GitHub workflow (anon key, no secret): only when the last check ran, whether it passed, and the names of
+-- the checks that did not. The details stay admin-only.
+create or replace function public.health_latest()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((
+    select jsonb_build_object(
+      'at', c.created_at,
+      'ok', c.ok,
+      'fail', (select coalesce(jsonb_agg(r->>'name'), '[]'::jsonb) from jsonb_array_elements(c.results) r where r->>'level' = 'fail'),
+      'warn', (select coalesce(jsonb_agg(r->>'name'), '[]'::jsonb) from jsonb_array_elements(c.results) r where r->>'level' = 'warn')
+    )
+    from public.health_checks c
+    order by c.created_at desc
+    limit 1
+  ), '{}'::jsonb);
+$$;
+grant execute on function public.health_latest() to anon, authenticated;

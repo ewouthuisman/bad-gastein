@@ -1,129 +1,47 @@
 name: Preview
 
-# A preview deploy per pull request, so a change can be tried on a phone before it reaches main (= production).
-#
-# Frontend → Vercel (only static files: the app is built here, Vercel just hosts it). Needs the repo secrets
-#   VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID. Without them this job only says so and stops.
-# Database → by default the preview talks to the LIVE Supabase project (the app shows a red banner saying so).
-#   With a second, free Supabase project as staging, set the repo variables STAGING_SUPABASE_URL and
-#   STAGING_SUPABASE_ANON_KEY (optional STAGING_VAPID_PUBLIC_KEY) and the secret STAGING_SUPABASE_DB_PASSWORD:
-#   then every PR that touches supabase/ first puts its migrations and edge functions on staging, and the preview uses it.
+# Preview per pull request:
+# - Frontend: Vercel (project bad-gastein-preview) builds every PR branch itself and links the preview in the PR.
+#   vercel.json turns off deploys of main: production stays on GitHub Pages. The preview talks to the staging
+#   Supabase project and shows an orange banner.
+# - Database: this workflow puts the PR's migrations and edge functions on that staging project first, so the preview
+#   runs against the schema of the PR. Uses the existing SUPABASE_ACCESS_TOKEN secret (same Supabase account); the CLI
+#   logs in to the database with a temporary role, so no database password is needed.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/functions/**'
+      - 'supabase/config.toml'
+      - '.github/workflows/preview.yml'
+  workflow_dispatch:
 
-permissions:
-  contents: read
-  pull-requests: write
-
+# One staging project: one deploy at a time, never cancelled halfway through a migration.
 concurrency:
-  group: preview-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: supabase-staging
+  cancel-in-progress: false
+
+env:
+  STAGING_REF: faucyeujhgvimzpmvwok
 
 jobs:
   staging-supabase:
+    # A fork's PR gets no secrets; and its code should not reach staging anyway.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    # A single staging project: one PR at a time deploys to it.
-    concurrency:
-      group: supabase-staging
-      cancel-in-progress: false
-    outputs:
-      enabled: ${{ steps.cfg.outputs.enabled }}
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_SUPABASE_DB_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Is staging configured, and does this PR touch supabase/?
-        id: cfg
-        env:
-          URL: ${{ vars.STAGING_SUPABASE_URL }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ -z "$URL" ]; then
-            echo "::notice::Geen staging-Supabase ingesteld (variabele STAGING_SUPABASE_URL): de preview gebruikt de live database."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          echo "enabled=true" >> "$GITHUB_OUTPUT"
-          ref=$(echo "$URL" | sed -E 's#^https?://([a-z0-9]+)\.supabase\.co.*#\1#')
-          if ! echo "$ref" | grep -Eq '^[a-z0-9]{20}$'; then echo "::error::Kan project-ref niet uit STAGING_SUPABASE_URL halen"; exit 1; fi
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-          if git diff --quiet "$BASE" HEAD -- supabase/; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
       - uses: supabase/setup-cli@v1
-        if: steps.cfg.outputs.changed == 'true'
         with:
-          version: 2.121.0
-      - name: Migrations and functions to staging
-        if: steps.cfg.outputs.changed == 'true'
+          version: 2.121.0 # same as the supabase devDependency
+      - name: Link staging
         run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
-            echo "::error::SUPABASE_ACCESS_TOKEN of STAGING_SUPABASE_DB_PASSWORD ontbreekt"; exit 1
-          fi
-          supabase link --project-ref "${{ steps.cfg.outputs.ref }}"
-          supabase db push --linked --include-all
-          supabase functions deploy --use-api --project-ref "${{ steps.cfg.outputs.ref }}"
-
-  frontend:
-    needs: staging-supabase
-    runs-on: ubuntu-latest
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-    steps:
-      - name: Is Vercel configured?
-        id: cfg
-        run: |
-          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "::notice::Geen preview: zet de repo-secrets VERCEL_TOKEN, VERCEL_ORG_ID en VERCEL_PROJECT_ID (zie README)."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/checkout@v4
-        if: steps.cfg.outputs.enabled == 'true'
-      - uses: actions/setup-node@v4
-        if: steps.cfg.outputs.enabled == 'true'
-        with:
-          node-version: 24
-          cache: npm
-      - name: Build
-        if: steps.cfg.outputs.enabled == 'true'
-        env:
-          STAGING: ${{ needs.staging-supabase.outputs.enabled }}
-          VITE_SUPABASE_URL: ${{ needs.staging-supabase.outputs.enabled == 'true' && vars.STAGING_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ needs.staging-supabase.outputs.enabled == 'true' && vars.STAGING_SUPABASE_ANON_KEY || vars.VITE_SUPABASE_ANON_KEY }}
-          VITE_VAPID_PUBLIC_KEY: ${{ needs.staging-supabase.outputs.enabled == 'true' && vars.STAGING_VAPID_PUBLIC_KEY || vars.VITE_VAPID_PUBLIC_KEY }}
-        run: |
-          npm ci
-          export VITE_PREVIEW="PR #${{ github.event.pull_request.number }} · $([ "$STAGING" = true ] && echo 'staging-database' || echo 'LIVE database')"
-          npm run build
-      - name: Deploy to Vercel
-        id: deploy
-        if: steps.cfg.outputs.enabled == 'true'
-        run: |
-          # Build Output API: Vercel serves dist/ as it is and builds nothing itself.
-          mkdir -p .vercel/output
-          cp -r dist .vercel/output/static
-          echo '{"version":3}' > .vercel/output/config.json
-          url=$(npx --yes vercel@latest deploy --prebuilt --token "$VERCEL_TOKEN" --yes)
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
-      - name: Link in the pull request
-        if: steps.cfg.outputs.enabled == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          URL: ${{ steps.deploy.outputs.url }}
-          DB: "${{ needs.staging-supabase.outputs.enabled == 'true' && 'staging-database' || 'LIVE database (let op, wat je hier doet ziet de groep)' }}"
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          marker='<!-- preview-link -->'
-          body="$marker
-          **Preview:** $URL
-          Database: $DB · commit ${SHA:0:7}"
-          api="repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments"
-          id=$(gh api "$api?per_page=100" --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")
-          if [ -n "$id" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" > /dev/null
-          else gh api -X POST "$api" -f body="$body" > /dev/null; fi
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "::error::Repo secret SUPABASE_ACCESS_TOKEN ontbreekt"; exit 1; fi
+          supabase link --project-ref "$STAGING_REF"
+      - name: Migrations to staging
+        run: supabase db push --linked --include-all
+      - name: Edge functions to staging
+        run: supabase functions deploy --use-api --project-ref "$STAGING_REF"

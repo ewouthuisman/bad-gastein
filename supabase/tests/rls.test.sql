@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(31);
 
 create function pg_temp.affected(q text) returns int language plpgsql as $f$
 declare n int; begin execute q; get diagnostics n = row_count; return n; end $f$;
@@ -127,6 +127,7 @@ select throws_ok($$insert into public.health_checks (ok, results) values (true, 
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 select throws_ok($$insert into public.client_errors (source, message) values ('login', 'x')$$, '42501', null, 'anon cannot write the error log');
+select is(public.health_latest(), '{}'::jsonb, 'anon may ask for the healthcheck verdict (no details)');
 select is((select count(*)::int from public.profiles), 0, 'anon sees no profiles');
 select is((select count(*)::int from public.polls), 0, 'anon sees no polls');
 

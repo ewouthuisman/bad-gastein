@@ -1,14 +1,20 @@
 name: Healthcheck
 
-# Every day: keeps the free Supabase project awake (it pauses after a week without activity) and checks that the
-# things the group relies on actually work: private.settings, the pg_cron jobs, lift status (also whether gastein.com
-# still parses), push, reminders and a live Soipie question. Problems go as a push to the admins and fail this run,
-# so GitHub mails you too. Results are in the app: Beheer → Gezondheid.
-# Needs the repo secret HOOK_SECRET (same value as the edge function secret / private.settings hook_secret).
+# Every day: keeps the free Supabase projects awake (they pause after a week without activity) and reports the
+# healthcheck. The check itself runs inside Supabase (pg_cron, 11:07 in Bad Gastein): private.settings, the pg_cron
+# jobs, lift status (also whether gastein.com still parses), push, reminders and a live Soipie question. Problems push
+# the admins; this run then fails too, so GitHub mails you. It also fails when no check ran for a day — which is what
+# happens when private.settings is empty or the database is paused. Details: in the app, Beheer → Gezondheid.
+# No secrets needed: health_latest() gives only the verdict and the names of failing checks to the anon key.
 on:
   schedule:
-    - cron: '7 10 * * *' # 11:07 in Bad Gastein: during lift hours, so the lift data must be fresh
+    - cron: '37 10 * * *' # half an hour after the check in Supabase
   workflow_dispatch:
+
+env:
+  # Staging (preview deploys): public URL and publishable key, like the ones in every browser.
+  STAGING_URL: https://faucyeujhgvimzpmvwok.supabase.co
+  STAGING_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZhdWN5ZXVqaGd2aW16cG12d29rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjIxNTksImV4cCI6MjExMjg5ODE1OX0.tioLhMtrRBWa8K7ziDbfVyLsisCRRyMf1eh3UCv3nNg
 
 jobs:
   check:
@@ -18,36 +24,32 @@ jobs:
         id: window
         run: |
           if [ "$(date -u +%Y%m%d)" -gt 20270310 ]; then echo "active=false" >> "$GITHUB_OUTPUT"; else echo "active=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Keep Supabase awake
+      - name: Keep staging awake
         if: steps.window.outputs.active == 'true'
+        continue-on-error: true
         run: |
-          curl -sf --retry 3 "${{ vars.VITE_SUPABASE_URL }}/rest/v1/app_config?select=key&limit=1" \
-            -H "apikey: ${{ vars.VITE_SUPABASE_ANON_KEY }}" > /dev/null
-          echo "Supabase pinged"
-      - name: Run the healthcheck
+          curl -sf --retry 3 "$STAGING_URL/rest/v1/app_config?select=key&limit=1" -H "apikey: $STAGING_KEY" > /dev/null
+          echo "Staging pinged"
+      - name: Healthcheck result (also keeps production awake)
         if: steps.window.outputs.active == 'true'
         env:
-          HOOK_SECRET: ${{ secrets.HOOK_SECRET }}
           URL: ${{ vars.VITE_SUPABASE_URL }}
+          KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
         run: |
-          if [ -z "$HOOK_SECRET" ]; then echo "::error::Repo secret HOOK_SECRET ontbreekt (Settings → Secrets → Actions)"; exit 1; fi
-          status=$(curl -s -o result.json -w '%{http_code}' --max-time 120 -X POST "$URL/functions/v1/healthcheck" \
-            -H "x-hook-secret: $HOOK_SECRET" -H 'Content-Type: application/json' -d '{}')
-          echo "HTTP $status"
-          if [ "$status" != "200" ]; then
-            echo "::error::Healthcheck-functie antwoordde $status (niet gedeployd, of HOOK_SECRET klopt niet)"; cat result.json; exit 1
-          fi
+          curl -sf --retry 3 -X POST "$URL/rest/v1/rpc/health_latest" -H "apikey: $KEY" -H 'Content-Type: application/json' -d '{}' > result.json \
+            || { echo "::error::Supabase onbereikbaar (gepauzeerd?)"; exit 1; }
+          cat result.json; echo
           node -e '
             const r = require("./result.json");
-            const icon = { ok: "✅", warn: "⚠️", fail: "❌" };
-            const lines = ["## Healthcheck", "", "| | Controle | Detail |", "|---|---|---|",
-              ...r.checks.map((c) => `| ${icon[c.level]} | ${c.name} | ${c.detail.replace(/\|/g, "/")} |`)];
-            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
-            for (const c of r.checks) {
-              if (c.level === "fail") console.log(`::error title=${c.name}::${c.detail}`);
-              else if (c.level === "warn") console.log(`::warning title=${c.name}::${c.detail}`);
-              else console.log(`ok   ${c.name}: ${c.detail}`);
-            }
-            console.log(`Push naar admins: ${r.pushed}`);
+            const out = (s) => require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, s + "\n");
+            if (!r.at) { console.log("::error::Nog nooit een healthcheck gedraaid (migratie toegepast? private.settings ingevuld?)"); process.exit(1); }
+            const hours = (Date.now() - Date.parse(r.at)) / 3.6e6;
+            out(`## Healthcheck\n\nLaatste controle: ${r.at} (${hours.toFixed(1)} uur geleden)\n`);
+            out(r.ok ? "✅ Geen fouten" : `❌ Fout: ${r.fail.join(", ")}`);
+            if (r.warn.length) out(`⚠️ Let op: ${r.warn.join(", ")}`);
+            out("\nDetails: app → Beheer → Gezondheid");
+            for (const n of r.warn) console.log(`::warning title=${n}::zie Beheer → Gezondheid`);
+            for (const n of r.fail) console.log(`::error title=${n}::zie Beheer → Gezondheid`);
+            if (hours > 26) { console.log("::error::De healthcheck draaide al meer dan een dag niet: pg_cron of private.settings werkt niet"); process.exit(1); }
             process.exit(r.ok ? 0 : 1);
           '

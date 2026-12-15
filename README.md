@@ -40,6 +40,7 @@ pas na ✅ gebeurt het. Een kaart die je 30 minuten laat liggen verloopt.
   Opnieuw draaien als `places.json` verandert. Plekken die iemand zelf toevoegt krijgen een schatting (hemelsbreed × 1,4, met `~`).
 - **Gezondheid:** *Beheer* → *Gezondheid* toont de laatste healthcheck en de fouten die telefoons meldden (een tab
   die vastliep, met versie en toestel). *Nu controleren* draait de check meteen. Zie *Bewaking* hieronder.
+- **Meldingen bij problemen** krijg je alleen als je als admin meldingen aan hebt staan op je telefoon.
 - **Admin maken:** in de Supabase SQL-editor: `update profiles set role = 'admin' where display_name = 'Naam';`
 
 ## Ontwikkelen
@@ -95,14 +96,15 @@ npm run dev
   *Opnieuw laden* / *Opnieuw proberen*, en de andere tabs blijven werken. De fout gaat naar de tabel `client_errors`
   (net als `llm_log`, alleen admins lezen hem), net als fouten buiten React om (`window.onerror`, onafgevangen promises).
   Zonder bereik (in de lift) wacht de melding in de telefoon en gaat hij mee zodra er weer netwerk is.
-- **Healthcheck:** de workflow *Healthcheck* (dagelijks 11:07 in Bad Gastein, tot 10 mrt 2027) houdt Supabase wakker
-  (vervangt de oude keepalive) en roept de edge function `healthcheck` aan. Die controleert `private.settings`
-  (dé stille valkuil hieronder), of alle pg_cron-taken draaien en niet falen, of functies de database-aanroepen niet
-  weigeren (401/403 = hook secret klopt niet), of de liftstatus vers is en gastein.com nog te lezen valt, de
-  VAPID-sleutels en of de admins meldingen aan hebben, of herinneringen blijven hangen, en stelt Soipie een echte testvraag.
-  Is er iets mis, dan krijgen de admins een pushmelding én faalt de workflow (dan mailt GitHub). Uitslag staat in
-  *Beheer → Gezondheid* en in de samenvatting van de workflow-run.
-  Nodig: repo-secret `HOOK_SECRET` (dezelfde waarde als de function secret / `hook_secret` in `private.settings`).
+- **Healthcheck:** elke dag om 11:07 (Bad Gastein) start pg_cron in Supabase de edge function `healthcheck`. Die
+  controleert `private.settings` (dé stille valkuil hieronder), of alle pg_cron-taken draaien en niet falen, of functies
+  de database-aanroepen niet weigeren (401/403 = hook secret klopt niet), of de liftstatus vers is en gastein.com nog te
+  lezen valt, de VAPID-sleutels en of de admins meldingen aan hebben, of herinneringen blijven hangen, en stelt Soipie
+  een echte testvraag. Is er iets mis, dan krijgen de admins een pushmelding. Uitslag in *Beheer → Gezondheid*.
+  Een half uur later leest de workflow *Healthcheck* de uitslag (`health_latest()`: alleen goed/fout en de namen, geen
+  details) en faalt bij een probleem, of als er al een dag geen check draaide (lege `private.settings`, gepauzeerde
+  database, kapotte pg_cron); dan mailt GitHub je. Die workflow houdt ook productie en staging wakker (vervangt keepalive).
+  Geen secrets nodig.
 
 ## Deployen, CI en preview
 
@@ -116,19 +118,16 @@ alle migraties op een verse lokale Supabase plus de RLS-tests (`supabase test db
 functions. Een migratie die niet schoon toepast, faalt dus hier en niet halverwege op het live project.
 Tip: zet in GitHub → Settings → Branches een regel op `main` die de CI-checks verplicht, en werk via pull requests.
 
-**Preview per PR** (`.github/workflows/preview.yml`): elke pull request krijgt een eigen URL op Vercel, met een
-banner bovenin, en de link komt als reactie in de PR. Eenmalig instellen:
-1. Vercel → *Add New → Project*, kies een leeg project (geen Git-koppeling nodig; de workflow bouwt zelf).
-   Zet bij *Settings → Deployment Protection* de *Vercel Authentication* uit als ook anderen de preview moeten kunnen openen.
-2. Repo-secrets `VERCEL_TOKEN` (vercel.com → Account Settings → Tokens), `VERCEL_ORG_ID` en `VERCEL_PROJECT_ID`
-   (Project → Settings → General).
-Zonder staging gebruikt de preview de **live** database (rode banner): handig voor schermwijzigingen, maar wat je er
-doet ziet de groep. Supabase-branching vraagt een betaald plan; een tweede gratis project als staging kan wel:
-3. Maak een tweede Supabase-project, doorloop daar de checklist hieronder (eigen `private.settings`, VAPID-sleutels en
-   groepscode), en zet repo-variabelen `STAGING_SUPABASE_URL`, `STAGING_SUPABASE_ANON_KEY` (optioneel
-   `STAGING_VAPID_PUBLIC_KEY`) en secret `STAGING_SUPABASE_DB_PASSWORD`. Raakt een PR `supabase/`, dan gaan migraties
-   en functies eerst naar staging, en de preview praat met staging (oranje banner). Let op: een gratis project pauzeert
-   na een week zonder gebruik; *Restore* in het Supabase-dashboard maakt het weer wakker.
+**Preview per PR:** elke pull request krijgt een eigen URL op Vercel (project `bad-gastein-preview`); Vercel zet de
+link zelf in de PR. Previews praten met een apart Supabase-project, **bad-gastein-staging**
+(`faucyeujhgvimzpmvwok`), en tonen een oranje banner. `vercel.json` zet deploys van `main` op Vercel uit: productie
+blijft GitHub Pages. Raakt een PR `supabase/`, dan zet de workflow *Preview* eerst de migraties en edge functions op
+staging (met het bestaande secret `SUPABASE_ACCESS_TOKEN`; geen databasewachtwoord nodig).
+- Staging heeft eigen accounts: registreer je in de preview opnieuw, met dezelfde groepscode als de echte app.
+- Staging leest zijn serverinstellingen (VAPID-sleutels, hook secret) uit `private.settings`, niet uit function secrets.
+  Soipie werkt op staging alleen als je daar ook `GEMINI_API_KEY` in `private.settings` zet.
+- Supabase-branching (een database per PR) vraagt een betaald plan; één gedeelde staging is het gratis alternatief.
+  De laatst gedeployde PR bepaalt het schema op staging.
 
 ## Online zetten (checklist — alleen nodig bij een nieuw Supabase-project; voor de huidige versie is dit al gedaan)
 
@@ -142,4 +141,4 @@ doet ziet de groep. Supabase-branching vraagt een betaald plan; een tweede grati
    herinneringen, liftstatus of Soipen-commentaar uit.
 6. Groepscode instellen: `update app_config set value = '<code>' where key = 'group_code';` (of via Beheer).
 7. GitHub: repo-variabelen `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY`; Pages-bron = GitHub Actions;
-   repo-secret `HOOK_SECRET` voor de dagelijkse healthcheck.
+   geen extra secrets nodig voor de healthcheck.
