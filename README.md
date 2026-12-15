@@ -58,7 +58,19 @@ npm run dev
 - `supabase/functions/.env` (niet in git): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `HOOK_SECRET`,
   optioneel `GEMINI_API_KEY`, `GEMINI_MODEL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`.
 - Edge functions lokaal: `npx supabase functions serve --env-file supabase/functions/.env`
-- Tests: `npx vitest run` (app) en `npx supabase test db` (database/RLS).
+- Tests en codekwaliteit (alles draait ook in CI):
+  - `npm run lint` (ESLint) en `npm run format` (Prettier; `npm run format:check` controleert alleen). Je editor kan
+    Prettier bij opslaan draaien. Eén commit heeft alles in één keer geformatteerd; `git config blame.ignoreRevsFile
+    .git-blame-ignore-revs` laat `git blame` daaroverheen kijken (GitHub doet dat zelf).
+  - `npm run typecheck` en `npx vitest run` (app, unit tests).
+  - `npm run test:e2e` (Playwright, end-to-end): inloggen → kaart → stemmen → Soipie op een iPhone 13 (WebKit) en een
+    Pixel 7 (Chromium), tegen een productie-build. Supabase wordt in de browser nagebootst (`e2e/backend.ts`, met
+    dezelfde in-memory database als de Deno-tests), dus er is geen database, Docker of LLM nodig. Elke knop die de test
+    aanraakt moet boven het tabmenu eindigen en echt aanklikbaar zijn, zodat pop-ups achter het menu (PR #30) opvallen.
+    Eerst eenmalig `npx playwright install chromium webkit`; alleen Android: `npm run test:e2e -- --project=android`.
+  - `npm run test:functions` (Deno, edge functions): soipie, send-reminders en lift-status tegen een in-memory
+    Supabase (`supabase/functions/_tests/fakeDb.ts`); Gemini, gastein.com en GitHub worden ook nagebootst. Vereist Deno 2.
+  - `npx supabase test db` (database/RLS, pgTAP; vereist Docker).
 - Soipie als agent (`supabase/functions/_shared/actions.ts`): het model sluit een antwoord af met `[[actie:{...}]]`
   (een tekstmarkering, geen function calling, zodat het op elk model werkt, ook Gemma). De functie controleert dat tegen
   de database en de kaartplekken, bewaart het als kaart in `soipie_actions` en voert het pas uit na ✅
@@ -118,10 +130,15 @@ Raakt de push `supabase/` (migraties, edge functions of `config.toml`), dan zet 
 Daarvoor zijn de repo-secrets `SUPABASE_ACCESS_TOKEN` (supabase.com → Account → Access Tokens) en `SUPABASE_DB_PASSWORD`
 (Project Settings → Database) nodig. Handmatig starten kan via Actions → *Deploy Supabase* → *Run workflow*.
 
-**CI** (`.github/workflows/ci.yml`) draait bij elke pull request en vóór elke deploy naar productie: unit tests en build,
-alle migraties op een verse lokale Supabase plus de RLS-tests (`supabase test db`), en een Deno-typecheck van alle edge
-functions. Een migratie die niet schoon toepast, faalt dus hier en niet halverwege op het live project.
-Tip: zet in GitHub → Settings → Branches een regel op `main` die de CI-checks verplicht, en werk via pull requests.
+**CI** (`.github/workflows/ci.yml`) draait bij elke pull request en vóór elke deploy naar productie, in vijf jobs:
+`lint` (ESLint en Prettier), `app` (typecheck, unit tests en build), `e2e` (Playwright op iPhone en Android),
+`database` (alle migraties op een verse lokale Supabase plus de RLS-tests, `supabase test db`) en `functions`
+(Deno-typecheck van alle edge functions en de Deno-tests). Een migratie die niet schoon toepast, faalt dus hier en niet
+halverwege op het live project.
+Die vijf checks zijn verplicht op `main` (GitHub → Settings → Rules → Rulesets → *main: CI verplicht*): een pull request
+kan pas mergen als ze slagen, en een commit komt alleen op `main` als hij ze al gehaald heeft. De workflow
+*Refresh Google ratings* mag er als enige omheen (hij pusht zelf naar `main`). Voeg je een job aan CI toe, zet hem dan
+ook in die ruleset.
 
 **Preview per PR:** elke pull request krijgt een eigen URL op Vercel (project `bad-gastein-preview`); Vercel zet de
 link zelf in de PR. Previews praten met een apart Supabase-project, **bad-gastein-staging**
