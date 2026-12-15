@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { PollCard, type PollCardProps } from '../../src/features/planning/PollCard';
@@ -96,5 +96,36 @@ describe('PollCard', () => {
   it('time polls have no proposing or route', () => {
     render(<PollCard {...base} poll={{ ...base.poll, kind: 'lunch_time' }} options={[{ id: 't1', label: '12:00', place_id: null, created_by: null }]} votes={[]} />);
     expect(screen.queryByRole('button', { name: 'Plek voorstellen' })).not.toBeInTheDocument();
+  });
+
+  it('holding a place asks to open its website instead of proposing it', async () => {
+    const onPropose = vi.fn();
+    const places = base.places.map((p) => (p.name === 'Jungerstube' ? { ...p, website: 'https://jungerstube.at' } : p));
+    render(<PollCard {...base} places={places} area="stubnerkogel" onPropose={onPropose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Plek voorstellen' }));
+    const row = within(screen.getByRole('dialog', { name: 'Plek voorstellen' })).getByRole('button', { name: 'Jungerstube' });
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(row, { clientX: 5, clientY: 5 });
+      act(() => vi.advanceTimersByTime(600));
+      fireEvent.pointerUp(row);
+      fireEvent.click(row);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(onPropose).not.toHaveBeenCalled();
+    const ask = screen.getByRole('dialog', { name: 'Naar de website' });
+    expect(within(ask).getByRole('link', { name: 'Naar de website' })).toHaveAttribute('href', 'https://jungerstube.at');
+    await userEvent.click(within(ask).getByRole('button', { name: 'Annuleren' }));
+    expect(screen.queryByRole('dialog', { name: 'Naar de website' })).not.toBeInTheDocument();
+  });
+
+  it('a short tap still proposes the place', async () => {
+    const onPropose = vi.fn();
+    render(<PollCard {...base} area="stubnerkogel" onPropose={onPropose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Plek voorstellen' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Plek voorstellen' })).getByRole('button', { name: 'Jungerstube' }));
+    expect(onPropose).toHaveBeenCalledWith({ place: expect.objectContaining({ name: 'Jungerstube' }) });
+    expect(screen.queryByRole('dialog', { name: 'Naar de website' })).not.toBeInTheDocument();
   });
 });

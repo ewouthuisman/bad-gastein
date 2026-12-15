@@ -113,6 +113,8 @@ a { color: var(--accent); }
 .place-head span:not(:first-child), .place-row .rating, .place-row .walk { text-align: right; white-space: nowrap; }
 .place-row { width: 100%; background: var(--surface-2); color: var(--text); border: 0; border-radius: 8px; padding: 9px 8px; margin: 3px 0; font: inherit; text-align: left; cursor: pointer; }
 .place-row:active { filter: brightness(1.2); }
+.place-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.small-hint { font-size: .75rem; margin: 6px 0 0; }
 .place-row .name { overflow-wrap: anywhere; line-height: 1.25; }
 .place-row .rating { color: #f5c542; font-size: .85rem; }
 .place-row .walk { font-size: .75rem; color: var(--muted); }
