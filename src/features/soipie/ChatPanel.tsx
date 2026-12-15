@@ -129,7 +129,8 @@ export function ChatPanel() {
       <div className="chat-log">
         {messages.length === 0 && (
           <p className="muted">
-            Soipie weet alles van de planning, het huis, de liften, het weer en wie er het meest gesoipt is.
+            Soipie weet alles van de planning, het huis, de liften, het weer, de Crazy 88 en wie er het meest gesoipt
+            is.
           </p>
         )}
         {messages.map((m) => {

@@ -54,7 +54,7 @@ describe('App shell', () => {
     const labels = within(nav)
       .getAllByRole('link')
       .map((a) => a.querySelector('.tab-label')?.textContent);
-    expect(labels).toEqual(['Kaart', 'Berg', 'Soipie', 'Huis', 'Planning']);
+    expect(labels).toEqual(['Kaart', 'Berg', 'Soipie', 'Crazy 88', 'Planning']);
   });
 
   it('defaults to kaart', async () => {

@@ -52,7 +52,29 @@ export class Backend {
     for (const a of accounts) this.db.users[`token-${a.id}`] = a.id;
     // Columns that default to auth.uid() in the migrations.
     this.db.owners = { drinks: 'user_id', chat_messages: 'user_id', places: 'created_by' };
+    // Crazy 88: the same checks as the migration's crazy88_submit, enough of them to show the app reacting.
+    this.db.rpcs.crazy88_submit = (args, userId) => {
+      const people = [...new Set([...((args.p_people as string[]) ?? []), userId!])];
+      const id = `c88-${this.db.table('crazy88_submissions').length + 1}`;
+      this.db.table('crazy88_submissions').push({
+        id,
+        task_id: args.p_task,
+        submitted_by: userId,
+        photo_path: args.p_photo,
+        note: args.p_note || null,
+        status: 'pending',
+        review_note: null,
+        reviewed_by: null,
+        ai_note: null,
+        created_at: new Date().toISOString(),
+      });
+      for (const p of people) this.db.table('crazy88_participants').push({ submission_id: id, user_id: p });
+      return id;
+    };
   }
+
+  /** Photos uploaded to Storage, by path in the bucket. */
+  photos = new Map<string, number>();
 
   async attach(page: Page): Promise<void> {
     await page.routeWebSocket(/\/realtime\/v1\//, () => {
@@ -66,6 +88,9 @@ export class Backend {
       const headers = new Headers(await req.allHeaders());
       if (req.method() === 'OPTIONS') {
         return route.fulfill({ status: 204, headers: cors(headers) });
+      }
+      if (url.pathname.startsWith('/storage/v1/')) {
+        return route.fulfill(this.storage(req.method(), url, req.postDataBuffer(), headers));
       }
       const text = req.postData() ?? '';
       const res = this.answer(req.method(), url, headers, parse(text));
@@ -92,6 +117,42 @@ export class Backend {
       return a ? { status: 200, body: session(a).user } : { status: 401, body: { message: 'invalid JWT' } };
     }
     return this.db.handle(method, url, headers, body);
+  }
+
+  /** Upload, signed links and the photos behind them, for the crazy88 bucket. */
+  private storage(method: string, url: URL, body: Buffer | null, headers: Headers) {
+    const json = (status: number, data: unknown) => ({
+      status,
+      headers: { ...cors(headers), 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!this.db.userOf(headers) && !url.pathname.includes('/object/sign/')) return json(401, { message: 'no' });
+    const upload = url.pathname.match(/^\/storage\/v1\/object\/crazy88\/(.+)$/);
+    if (upload && method === 'POST') {
+      this.photos.set(decodeURIComponent(upload[1]), body?.length ?? 0);
+      return json(200, { Key: `crazy88/${upload[1]}`, Id: upload[1] });
+    }
+    if (url.pathname === '/storage/v1/object/sign/crazy88' && method === 'POST') {
+      const { paths } = JSON.parse(body?.toString() ?? '{}') as { paths: string[] };
+      return json(
+        200,
+        paths.map((path) => ({ path, signedURL: `/object/sign/crazy88/${path}?token=t`, error: null })),
+      );
+    }
+    if (url.pathname.startsWith('/storage/v1/object/sign/crazy88/')) {
+      // A 1×1 PNG stands in for every photo.
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      );
+      return { status: 200, headers: { ...cors(headers), 'Content-Type': 'image/png' }, body: png };
+    }
+    if (url.pathname === '/storage/v1/object/crazy88' && method === 'DELETE') {
+      const { prefixes } = JSON.parse(body?.toString() ?? '{}') as { prefixes: string[] };
+      for (const p of prefixes) this.photos.delete(p);
+      return json(200, []);
+    }
+    return json(404, { message: `unexpected storage call ${method} ${url.pathname}` });
   }
 
   /** Same contract as supabase/functions/soipie: status, message, confirm and cancel. */

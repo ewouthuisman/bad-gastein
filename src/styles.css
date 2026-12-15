@@ -1148,3 +1148,179 @@ button.chip::after {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Crazy 88 */
+.c88-me {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.c88-points {
+  font-size: 2.4rem;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1;
+}
+.day-strip button.chip,
+.c88-filters button.chip {
+  border: 0;
+  cursor: pointer;
+  color: var(--text);
+}
+.day-strip button.chip.on,
+.c88-filters button.chip.on {
+  color: var(--accent-ink);
+}
+.c88-filters {
+  margin-bottom: 10px;
+}
+.c88-filters .chip {
+  padding: 6px 12px;
+}
+.c88-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.c88-task {
+  display: grid;
+  grid-template-columns: 2.2em 1fr auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.c88-task.approved {
+  opacity: 0.6;
+}
+.c88-task.pending {
+  outline: 1px dashed var(--accent);
+}
+.c88-num {
+  font-weight: 800;
+  color: var(--accent);
+  text-align: center;
+}
+.c88-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.c88-title .muted {
+  font-size: 0.75rem;
+}
+.c88-pts {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.c88-sheet {
+  position: relative;
+  margin-bottom: 0;
+}
+.c88-sheet h2 {
+  padding-right: 36px;
+}
+.c88-state {
+  font-weight: 600;
+}
+.c88-form {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff14;
+}
+.c88-form h3 {
+  margin-top: 0;
+}
+.c88-file {
+  display: block;
+  text-align: center;
+  margin-bottom: 10px;
+}
+.c88-preview {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  background: #0006;
+}
+.c88-people-pick {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.c88-people-pick legend {
+  margin-bottom: 6px;
+}
+.c88-pick {
+  cursor: pointer;
+  color: var(--text);
+  padding: 6px 10px;
+}
+.c88-pick.on {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.c88-pick:disabled:not(.on) {
+  opacity: 0.4;
+}
+.c88-sub {
+  background: var(--surface);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.c88-sheet .c88-sub {
+  background: var(--surface-2);
+}
+.c88-sub img {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  object-fit: cover;
+}
+.c88-sub.rejected img {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.c88-photo-loading {
+  height: 160px;
+  display: grid;
+  place-items: center;
+}
+.c88-sub-body {
+  padding: 10px 12px 12px;
+}
+.c88-sub-body p {
+  margin: 0 0 6px;
+}
+.c88-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.c88-note {
+  font-style: italic;
+}
+.c88-ranking li {
+  grid-template-columns: 1fr auto 3em;
+}
+.c88-edit .row .field {
+  flex: 1;
+}
+.house-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 1.1rem;
+  padding: 4px 0;
+}

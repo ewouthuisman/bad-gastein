@@ -437,3 +437,6 @@ verify_jwt = false
 
 [functions.healthcheck]
 verify_jwt = false
+
+[functions.crazy88]
+verify_jwt = false

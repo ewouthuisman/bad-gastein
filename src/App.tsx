@@ -19,7 +19,7 @@ import { lazyNamed } from './lib/lazyWithReload';
 const KaartTab = lazyNamed(() => import('./tabs/KaartTab'), 'KaartTab');
 const BergTab = lazyNamed(() => import('./tabs/BergTab'), 'BergTab');
 const AiTab = lazyNamed(() => import('./tabs/AiTab'), 'AiTab');
-const HuisTab = lazyNamed(() => import('./tabs/HuisTab'), 'HuisTab');
+const Crazy88Tab = lazyNamed(() => import('./tabs/Crazy88Tab'), 'Crazy88Tab');
 const PlanningTab = lazyNamed(() => import('./tabs/PlanningTab'), 'PlanningTab');
 const AdminPage = lazyNamed(() => import('./features/admin/AdminPage'), 'AdminPage');
 
@@ -106,7 +106,9 @@ export function AppRoutes() {
         <Route path="/kaart" element={guarded('kaart', <KaartTab />)} />
         <Route path="/berg" element={guarded('berg', <BergTab />)} />
         <Route path="/ai" element={guarded('ai', <AiTab />)} />
-        <Route path="/huis" element={guarded('huis', <HuisTab />)} />
+        <Route path="/crazy88" element={guarded('crazy88', <Crazy88Tab />)} />
+        {/* The house moved under Soipie; old links and notifications still land somewhere sensible. */}
+        <Route path="/huis" element={<Navigate to="/ai" replace />} />
         <Route path="/planning" element={guarded('planning', <PlanningTab />)} />
         <Route path="/admin" element={guarded('admin', <AdminPage />)} />
         <Route path="*" element={<Navigate to="/kaart" replace />} />

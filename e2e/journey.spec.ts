@@ -53,6 +53,12 @@ function setup() {
       },
     ],
     votes: [{ poll_id: 'p-area', user_id: BRAM.id, option_id: 'o-graukogel' }],
+    crazy88_tasks: [
+      { id: 1, title: 'Selfie op de top van de Stubnerkogel', points: 2, kind: 'solo', min_people: 1 },
+      { id: 86, title: 'Deel met z’n tweeën een kaasfondue', points: 2, kind: 'group', min_people: 2 },
+    ],
+    app_config: [{ key: 'crazy88_review', value: 'manual' }],
+    house_info: [{ section: 'algemeen', title: 'Algemeen', markdown: 'Sleutel ligt bij de buren.', sort: 1 }],
   });
   backend.soipieReply = (message) =>
     /bier/i.test(message)
@@ -163,6 +169,56 @@ test('log in → map → vote → Soipie', async ({ page }) => {
     await confirm.click();
     await expect(card).toContainText('Gelogd. Proost!');
     expect(backend.db.table('drinks').filter((d) => d.user_id === ANNA.id)).toHaveLength(1);
+
+    // The house lives under Soipie now, folded away.
+    await page.getByText('🏠 Het huis').click();
+    await expect(page.getByText('Sleutel ligt bij de buren.')).toBeVisible();
+    await expectTabBarAtBottom(page);
+  });
+
+  await test.step('Crazy 88', async () => {
+    const tabs = page.getByRole('navigation', { name: 'Tabs' });
+    await tabs.getByRole('link', { name: /Crazy 88/ }).click();
+    await expect(page.getByRole('heading', { name: 'Crazy 88', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /kaasfondue/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Opdracht 86' });
+    await expect(sheet).toBeVisible();
+    await sheet.locator('input[type=file]').setInputFiles({
+      name: 'fondue.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    // A group task needs two people: Anna alone is not enough.
+    await expect(sheet.getByRole('button', { name: 'Nog 1 mensen kiezen' })).toBeDisabled();
+    await sheet.getByRole('button', { name: 'Bram' }).click();
+    const send = sheet.getByRole('button', { name: 'Inleveren' });
+    await expectReachable(page, send);
+    await send.click();
+    await expect(sheet.getByText('Je inzending wacht op beoordeling.')).toBeVisible();
+    const sub = backend.db.table('crazy88_submissions')[0];
+    expect(sub.task_id).toBe(86);
+    expect(backend.photos.has(String(sub.photo_path))).toBe(true);
+    expect(
+      backend.db
+        .table('crazy88_participants')
+        .map((p) => p.user_id)
+        .sort(),
+    ).toEqual([ANNA.id, BRAM.id]);
+
+    // An admin approves; back on the tab, both have the points.
+    sub.status = 'approved';
+    await page.getByRole('button', { name: 'Sluiten' }).click();
+    await tabs.getByRole('link', { name: /Planning/ }).click();
+    await tabs.getByRole('link', { name: /Crazy 88/ }).click();
+    await page.getByRole('tab', { name: 'Klassement' }).click();
+    const ranking = page.locator('.c88-ranking');
+    await expect(ranking.locator('li')).toHaveCount(2);
+    await expect(ranking.locator('li.me')).toContainText('Anna');
+    await expect(ranking.locator('li.me')).toContainText('2');
+    await expect(page.getByRole('img', { name: /Foto bij Deel/ })).toBeVisible();
     await expectTabBarAtBottom(page);
   });
 });
