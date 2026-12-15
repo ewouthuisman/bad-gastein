@@ -20,6 +20,7 @@ const POLL_TITLE: Record<string, string> = {
   dinner_place: 'Avondeten',
 };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped database rows
 type Row = Record<string, any>;
 
 function ago(iso: string, now: Date): string {

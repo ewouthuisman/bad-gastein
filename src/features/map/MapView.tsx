@@ -164,6 +164,8 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
       m.remove();
       map.current = null;
     };
+    // The map is built once; `bare` only matters for that first build.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supported]);
 
   useEffect(() => {
@@ -182,6 +184,8 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
     }
     marker.current.setLngLat([me.lng, me.lat]).setRotation(me.bearing);
     if (follow) m.easeTo({ center: [me.lng, me.lat], bearing: me.bearing, zoom: Math.max(m.getZoom(), 16), pitch: 50, duration: 900, offset: [0, 90] });
+    // Only a new position, heading or follow mode moves the marker, not a new `me` object with the same values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, me?.lat, me?.lng, me?.bearing, follow]);
 
   useEffect(() => () => {

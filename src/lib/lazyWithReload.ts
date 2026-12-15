@@ -12,6 +12,7 @@ export function lazyNamed<M, K extends keyof M>(load: () => Promise<M>, name: K)
   return lazy(async () => {
     try {
       const m = await load();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- lazy() takes a component with any props
       return { default: m[name] as ComponentType<any> };
     } catch (err) {
       const last = Number(sessionStorage.getItem(RELOADED) ?? 0);

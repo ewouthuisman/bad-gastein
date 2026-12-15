@@ -29,6 +29,7 @@ Navigatie: voor een route of "hoe kom ik bij X" geef je een korte reactie en slu
 
 ${ACTION_PROMPT}`;
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped database rows
 type Row = Record<string, any>;
 
 /** What a proposal is checked against: the same tables the app shows. */

@@ -18,7 +18,10 @@ export function assignAreas(graph: SkiGraph): void {
     const seen = new Set(seeds.map((n) => n.id));
     const stack = [...seen];
     while (stack.length) {
-      for (const next of adj.get(stack.pop()!) ?? []) if (!seen.has(next)) (seen.add(next), stack.push(next));
+      for (const next of adj.get(stack.pop()!) ?? []) if (!seen.has(next)) {
+        seen.add(next);
+        stack.push(next);
+      }
     }
     for (const id of seen) byId.get(id)!.area = area.key;
   }
@@ -64,7 +67,10 @@ export function linkValleyEnds(graph: SkiGraph, maxM = VALLEY_WALK_M): number {
     const home = new Set([anchor.id]);
     const stack = [anchor.id];
     while (stack.length) {
-      for (const prev of rev.get(stack.pop()!) ?? []) if (!home.has(prev)) (home.add(prev), stack.push(prev));
+      for (const prev of rev.get(stack.pop()!) ?? []) if (!home.has(prev)) {
+        home.add(prev);
+        stack.push(prev);
+      }
     }
     const stations = graph.edges
       .filter((e) => e.kind === 'lift' && home.has(e.from) && byId.get(e.from)?.area === area.key)
