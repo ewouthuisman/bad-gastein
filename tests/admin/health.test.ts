@@ -59,7 +59,9 @@ describe('healthcheck verdicts', () => {
     expect(checkReminders(2).level).toBe('fail');
     expect(checkReminders(0).level).toBe('ok');
     expect(checkSoipie({ ok: false, ms: 0, error: 'no gemini key' }, { ok: 0, failed: 0 }).level).toBe('fail');
-    expect(checkSoipie({ ok: true, ms: 900 }, { ok: 3, failed: 12 }).level).toBe('warn');
+    // Failed attempts in the model race are normal as long as some succeed.
+    expect(checkSoipie({ ok: true, ms: 900 }, { ok: 5, failed: 9 }).level).toBe('ok');
+    expect(checkSoipie({ ok: true, ms: 900 }, { ok: 0, failed: 12 }).level).toBe('warn');
     expect(checkClientErrors(3, 'TypeError: x').level).toBe('warn');
   });
 
