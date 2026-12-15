@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { HashRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { TabBar } from './tabs/TabBar';
 import { KaartTab } from './tabs/KaartTab';
@@ -17,6 +17,10 @@ import { PermissionsOnboarding, PushKeepAlive } from './features/onboarding/Perm
 import { BarDwellTracker } from './features/soipen/BarDwellTracker';
 import { AdminPage } from './features/admin/AdminPage';
 import { Overlay } from './lib/Overlay';
+import { ErrorBoundary } from './lib/ErrorBoundary';
+
+/** Every tab gets its own ErrorBoundary: a crash in one leaves the others working. */
+const guarded = (name: string, el: ReactElement) => <ErrorBoundary name={name}>{el}</ErrorBoundary>;
 
 function SignedInShell() {
   const { session, profile, loading } = useAuth();
@@ -35,12 +39,15 @@ function SignedInShell() {
           onClick={() => setShowProfile(true)}>
           {initials(profile?.display_name ?? '?')}
         </button>
-        {installOpen ? <InstallBanner onClose={() => setInstallOpen(false)} /> : <PermissionsOnboarding />}
-        <PushKeepAlive />
-        <BarDwellTracker />
+        {/* Helpers around the tabs: if one crashes it disappears quietly instead of taking the tabs with it. */}
+        <ErrorBoundary name="onboarding" silent>
+          {installOpen ? <InstallBanner onClose={() => setInstallOpen(false)} /> : <PermissionsOnboarding />}
+        </ErrorBoundary>
+        <ErrorBoundary name="push-keepalive" silent><PushKeepAlive /></ErrorBoundary>
+        <ErrorBoundary name="bar-dwell" silent><BarDwellTracker /></ErrorBoundary>
         {showProfile && (
           <Overlay onClose={() => setShowProfile(false)}>
-            <ProfileSheet onClose={() => setShowProfile(false)} />
+            <ErrorBoundary name="profiel"><ProfileSheet onClose={() => setShowProfile(false)} /></ErrorBoundary>
           </Overlay>
         )}
       </div>
@@ -62,26 +69,30 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route element={<PublicShell />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/registreer" element={<RegisterPage />} />
+        <Route path="/login" element={guarded('login', <LoginPage />)} />
+        <Route path="/registreer" element={guarded('registreer', <RegisterPage />)} />
       </Route>
       <Route element={<SignedInShell />}>
         <Route path="/" element={<Navigate to="/kaart" replace />} />
-        <Route path="/kaart" element={<KaartTab />} />
-        <Route path="/berg" element={<BergTab />} />
-        <Route path="/ai" element={<AiTab />} />
-        <Route path="/huis" element={<HuisTab />} />
-        <Route path="/planning" element={<PlanningTab />} />
-        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/kaart" element={guarded('kaart', <KaartTab />)} />
+        <Route path="/berg" element={guarded('berg', <BergTab />)} />
+        <Route path="/ai" element={guarded('ai', <AiTab />)} />
+        <Route path="/huis" element={guarded('huis', <HuisTab />)} />
+        <Route path="/planning" element={guarded('planning', <PlanningTab />)} />
+        <Route path="/admin" element={guarded('admin', <AdminPage />)} />
         <Route path="*" element={<Navigate to="/kaart" replace />} />
       </Route>
     </Routes>
   );
 }
 
+/** Set by the Preview workflow: a pull request build, maybe on the live database. Never set in production. */
+const PREVIEW: string | undefined = import.meta.env.VITE_PREVIEW;
+
 export function App() {
   return (
     <AuthProvider>
+      {PREVIEW && <div className={`preview-banner${PREVIEW.includes('LIVE') ? ' live' : ''}`} role="status">Preview · {PREVIEW}</div>}
       <HashRouter>
         <AppRoutes />
       </HashRouter>

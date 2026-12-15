@@ -1,0 +1,53 @@
+name: Healthcheck
+
+# Every day: keeps the free Supabase project awake (it pauses after a week without activity) and checks that the
+# things the group relies on actually work: private.settings, the pg_cron jobs, lift status (also whether gastein.com
+# still parses), push, reminders and a live Soipie question. Problems go as a push to the admins and fail this run,
+# so GitHub mails you too. Results are in the app: Beheer → Gezondheid.
+# Needs the repo secret HOOK_SECRET (same value as the edge function secret / private.settings hook_secret).
+on:
+  schedule:
+    - cron: '7 10 * * *' # 11:07 in Bad Gastein: during lift hours, so the lift data must be fresh
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stop after the trip
+        id: window
+        run: |
+          if [ "$(date -u +%Y%m%d)" -gt 20270310 ]; then echo "active=false" >> "$GITHUB_OUTPUT"; else echo "active=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Keep Supabase awake
+        if: steps.window.outputs.active == 'true'
+        run: |
+          curl -sf --retry 3 "${{ vars.VITE_SUPABASE_URL }}/rest/v1/app_config?select=key&limit=1" \
+            -H "apikey: ${{ vars.VITE_SUPABASE_ANON_KEY }}" > /dev/null
+          echo "Supabase pinged"
+      - name: Run the healthcheck
+        if: steps.window.outputs.active == 'true'
+        env:
+          HOOK_SECRET: ${{ secrets.HOOK_SECRET }}
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+        run: |
+          if [ -z "$HOOK_SECRET" ]; then echo "::error::Repo secret HOOK_SECRET ontbreekt (Settings → Secrets → Actions)"; exit 1; fi
+          status=$(curl -s -o result.json -w '%{http_code}' --max-time 120 -X POST "$URL/functions/v1/healthcheck" \
+            -H "x-hook-secret: $HOOK_SECRET" -H 'Content-Type: application/json' -d '{}')
+          echo "HTTP $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::Healthcheck-functie antwoordde $status (niet gedeployd, of HOOK_SECRET klopt niet)"; cat result.json; exit 1
+          fi
+          node -e '
+            const r = require("./result.json");
+            const icon = { ok: "✅", warn: "⚠️", fail: "❌" };
+            const lines = ["## Healthcheck", "", "| | Controle | Detail |", "|---|---|---|",
+              ...r.checks.map((c) => `| ${icon[c.level]} | ${c.name} | ${c.detail.replace(/\|/g, "/")} |`)];
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            for (const c of r.checks) {
+              if (c.level === "fail") console.log(`::error title=${c.name}::${c.detail}`);
+              else if (c.level === "warn") console.log(`::warning title=${c.name}::${c.detail}`);
+              else console.log(`ok   ${c.name}: ${c.detail}`);
+            }
+            console.log(`Push naar admins: ${r.pushed}`);
+            process.exit(r.ok ? 0 : 1);
+          '

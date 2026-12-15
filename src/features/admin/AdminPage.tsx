@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { useNavData } from '../nav/useNavData';
 import { usePlaces } from '../map/places';
 import { LlmLog } from './LlmLog';
+import { Health } from './Health';
 import { SoipenLines } from './SoipenLines';
 import { NavOverrides, type OverrideRow, type StoredOverride } from './NavOverrides';
 
@@ -65,6 +66,7 @@ export function AdminPage() {
         <ConfigField k="group_code" label="Groepscode" hint="Nodig om een account te maken. Deel hem alleen met de groep." />
         <ConfigField k="piste_map_url" label="Link naar officiële pistekaart (PDF)" hint="Plak hier de PDF-link zodra Skigastein de winterkaart publiceert." />
       </div>
+      <Health />
       <LlmLog />
       <SoipenLines />
       {base ? (
