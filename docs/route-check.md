@@ -35,7 +35,7 @@ Graaf 2026-10-19: 880 knopen, 2240 verbindingen.
 - Jaegerhaeusl: 14 min
 - Alpenpension Gastein: 48 min
 - Lederhosenbar: 17 min
-- Windischgrätzhöhe: 20 min
+- Windischgrätzhöhe: 19 min
 - Restaurant Orania Stüberl: 17 min
 - Eisschützenstüberl: 32 min
 - Bellini Bar & Pizza: 14 min
@@ -92,7 +92,7 @@ Graaf 2026-10-19: 880 knopen, 2240 verbindingen.
 - Rossalm: 31 min
 - Schirmbar: 37 min
 - Wengeralm: 133 min, met de bus
-- Jungeralm - Kresseben: 44 min
+- Jungeralm - Kresseben: 43 min
 - Gasthaus Bäckerwirtsgut: 47 min
 - Stubneralm: 41 min
 - Mühlwinkelhütte: 126 min, met de bus

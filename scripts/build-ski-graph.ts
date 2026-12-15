@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { assignAreas, filterPlaces, linkValleyEnds } from './lib/areas';
 import { buildGraph, buildPlaces, type OverpassJson } from './lib/build-graph';
 import { addElevation } from './lib/elevation';
+import { encodeSkiGraph } from '../src/features/nav/graphCodec';
 
 const osm = JSON.parse(readFileSync('data/osm-snapshot.json', 'utf8')) as OverpassJson;
 // Huts and bars become anchor points so routes can end halfway down a piste.
@@ -21,7 +22,7 @@ await addElevation(graph.nodes);
 await addElevation(places);
 
 mkdirSync('public/data', { recursive: true });
-writeFileSync('public/data/ski-graph.json', JSON.stringify(graph));
+writeFileSync('public/data/ski-graph.json', JSON.stringify(encodeSkiGraph(graph)));
 writeFileSync('public/data/places.json', JSON.stringify(places, null, 1));
 
 const count = (k: string) => graph.edges.filter((e) => e.kind === k).length;

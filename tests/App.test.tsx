@@ -36,9 +36,10 @@ describe('App shell', () => {
     expect(labels).toEqual(['Kaart', 'Berg', 'Soipie', 'Huis', 'Planning']);
   });
 
-  it('defaults to kaart', () => {
+  it('defaults to kaart', async () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { name: 'Kaart' })).toBeInTheDocument();
+    // The tabs are loaded lazily, in their own chunk.
+    expect(await screen.findByRole('heading', { name: 'Kaart' })).toBeInTheDocument();
   });
 
   it('redirects to login when signed out', () => {

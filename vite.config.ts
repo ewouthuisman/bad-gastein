@@ -35,6 +35,8 @@ export default defineConfig({
       },
     }),
   ],
+  // maplibre-gl alone is about 1 MB; it sits in its own lazily loaded chunk (src/features/map/LazyMapView.tsx).
+  build: { chunkSizeWarningLimit: 1100 },
   test: {
     environment: 'jsdom',
     setupFiles: ['tests/setup.ts'],

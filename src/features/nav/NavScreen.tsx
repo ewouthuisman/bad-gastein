@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MapView } from '../map/MapView';
+import { MapView } from '../map/LazyMapView';
 import type { AppPlace } from '../map/places';
 import type { MapPerson } from '../map/layers';
 import type { MyPosition } from '../location/useLocationSharing';

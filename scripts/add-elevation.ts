@@ -4,17 +4,18 @@
 // npx tsx scripts/add-elevation.ts
 import { readFileSync, writeFileSync } from 'node:fs';
 import { addElevation } from './lib/elevation';
+import { decodeSkiGraph, encodeSkiGraph } from '../src/features/nav/graphCodec';
 
 type Point = { lat: number; lng: number; ele?: number };
 
-const graph = JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')) as { nodes: Point[] };
+const graph = decodeSkiGraph(JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')));
 const places = JSON.parse(readFileSync('public/data/places.json', 'utf8')) as Point[];
 const bus = JSON.parse(readFileSync('public/data/bus.json', 'utf8')) as { stops: Point[] };
 await addElevation(graph.nodes);
 await addElevation(places);
 await addElevation(bus.stops);
 // Keep each file's own layout so the diff stays readable.
-writeFileSync('public/data/ski-graph.json', JSON.stringify(graph));
+writeFileSync('public/data/ski-graph.json', JSON.stringify(encodeSkiGraph(graph)));
 writeFileSync('public/data/places.json', JSON.stringify(places, null, 1));
 writeFileSync('public/data/bus.json', JSON.stringify(bus));
 const eles = graph.nodes.map((n) => n.ele!);

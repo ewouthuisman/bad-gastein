@@ -89,6 +89,11 @@ npm run dev
 - Looproutes over straten en paden: `pip install pyarrow shapely && python3 scripts/fetch-walk-network.py` haalt het wegennet
   van het dal uit Overture Maps (OSM-data, rechtstreeks van hun S3-bucket) naar `data/walk-segments.json`; daarna
   `npx tsx scripts/build-walk-graph.ts` voor `public/data/walk-graph.json`. Commit beide. Zonder dat bestand loopt de route hemelsbreed.
+- `ski-graph.json` en `walk-graph.json` staan in een compact formaat (coördinaten als gehele getallen in 1e-5 graad,
+  delta-gecodeerd, knooppunten per index): ongeveer de helft kleiner. Lees ze in scripts en tests altijd via
+  `decodeSkiGraph` / `decodeWalkGraph` uit `src/features/nav/graphCodec.ts`, schrijf ze met `encodeSkiGraph` / `encodeWalkGraph`.
+- Elke tab is een eigen JavaScript-chunk (`React.lazy`), en maplibre zit alleen in de chunk van de kaart. De service worker
+  precachet ze allemaal, dus wisselen van tab werkt ook offline.
 
 ## Bewaking
 

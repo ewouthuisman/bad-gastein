@@ -1,12 +1,15 @@
 import type { GoogleInfo } from '../features/nav/googleTypes';
 import type { Place, SkiGraph } from '../features/nav/types';
+import { decodeSkiGraph, type SkiGraphFile } from '../features/nav/graphCodec';
 
 // Shipped with the app and precached by the service worker, so these work offline.
 let graphPromise: Promise<SkiGraph> | null = null;
 let placesPromise: Promise<Place[]> | null = null;
 
 export function loadGraph(): Promise<SkiGraph> {
-  graphPromise ??= fetch('./data/ski-graph.json').then((r) => r.json() as Promise<SkiGraph>);
+  graphPromise ??= fetch('./data/ski-graph.json')
+    .then((r) => r.json() as Promise<SkiGraphFile | SkiGraph>)
+    .then(decodeSkiGraph);
   return graphPromise;
 }
 

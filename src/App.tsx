@@ -1,11 +1,6 @@
-import { useState, type ReactElement } from 'react';
+import { Suspense, useState, type ReactElement } from 'react';
 import { HashRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { TabBar } from './tabs/TabBar';
-import { KaartTab } from './tabs/KaartTab';
-import { BergTab } from './tabs/BergTab';
-import { AiTab } from './tabs/AiTab';
-import { HuisTab } from './tabs/HuisTab';
-import { PlanningTab } from './tabs/PlanningTab';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { LoginPage } from './auth/LoginPage';
 import { RegisterPage } from './auth/RegisterPage';
@@ -15,12 +10,25 @@ import { initials } from './features/map/layers';
 import { InstallBanner, shouldShowInstallBanner } from './features/push/InstallBanner';
 import { PermissionsOnboarding, PushKeepAlive } from './features/onboarding/PermissionsOnboarding';
 import { BarDwellTracker } from './features/soipen/BarDwellTracker';
-import { AdminPage } from './features/admin/AdminPage';
 import { Overlay } from './lib/Overlay';
 import { ErrorBoundary } from './lib/ErrorBoundary';
+import { lazyNamed } from './lib/lazyWithReload';
+
+// Every tab is its own chunk (the map one with maplibre in it), so the first start only loads what it shows.
+// The service worker precaches them all, so switching tabs works offline too.
+const KaartTab = lazyNamed(() => import('./tabs/KaartTab'), 'KaartTab');
+const BergTab = lazyNamed(() => import('./tabs/BergTab'), 'BergTab');
+const AiTab = lazyNamed(() => import('./tabs/AiTab'), 'AiTab');
+const HuisTab = lazyNamed(() => import('./tabs/HuisTab'), 'HuisTab');
+const PlanningTab = lazyNamed(() => import('./tabs/PlanningTab'), 'PlanningTab');
+const AdminPage = lazyNamed(() => import('./features/admin/AdminPage'), 'AdminPage');
 
 /** Every tab gets its own ErrorBoundary: a crash in one leaves the others working. */
-const guarded = (name: string, el: ReactElement) => <ErrorBoundary name={name}>{el}</ErrorBoundary>;
+const guarded = (name: string, el: ReactElement) => (
+  <ErrorBoundary name={name}>
+    <Suspense fallback={<div className="page muted" aria-busy="true">Laden…</div>}>{el}</Suspense>
+  </ErrorBoundary>
+);
 
 function SignedInShell() {
   const { session, profile, loading } = useAuth();

@@ -4,14 +4,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fallbackGraphOf, planRoute, walkGraph, type Plan } from '../src/features/nav/plan';
 import { StreetRouter } from '../src/features/nav/streets';
+import { decodeSkiGraph, decodeWalkGraph } from '../src/features/nav/graphCodec';
 import type { BusData } from '../src/features/nav/bus';
 import type { Place, SkiGraph } from '../src/features/nav/types';
 import type { AppPlace } from '../src/features/map/places';
 
-const base = JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')) as SkiGraph;
+const base: SkiGraph = decodeSkiGraph(JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')));
 const places = JSON.parse(readFileSync('public/data/places.json', 'utf8')) as Place[];
 const bus = JSON.parse(readFileSync('public/data/bus.json', 'utf8')) as BusData;
-const streets = new StreetRouter(JSON.parse(readFileSync('public/data/walk-graph.json', 'utf8')));
+const streets = new StreetRouter(decodeWalkGraph(JSON.parse(readFileSync('public/data/walk-graph.json', 'utf8'))));
 // A Monday morning in our week, so the buses run.
 const now = new Date('2027-03-01T10:00:00');
 const graph = walkGraph(base, streets);
