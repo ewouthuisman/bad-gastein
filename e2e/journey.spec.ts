@@ -82,7 +82,12 @@ async function logIn(page: Page, backend: Backend) {
   await page.getByLabel('Wachtwoord').fill(ANNA.password);
   await page.getByRole('button', { name: 'Inloggen' }).click();
   await expect(page).toHaveURL(/#\/kaart/);
-  // First start: the welcome with location and notifications. Its buttons must be tappable too.
+  // First start: a three-screen tour, then the welcome with location and notifications. All tappable.
+  for (const name of ['Volgende', 'Volgende', 'Aan de slag']) {
+    const next = page.getByRole('dialog', { name: 'Rondleiding' }).getByRole('button', { name });
+    await expectReachable(page, next);
+    await next.click();
+  }
   const later = page.getByRole('button', { name: 'Later' });
   await expect(later).toBeVisible();
   await expectReachable(page, later);

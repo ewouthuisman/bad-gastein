@@ -15,6 +15,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectManifest: {
         globPatterns: ['**/*.{js,mjs,css,html,png,svg,json,pdf,webp}'],
+        // iOS reads the splash screens once, when the app goes on the home screen: no need to cache them offline.
+        globIgnores: ['splash/**'],
         maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
       },
       manifest: {

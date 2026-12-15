@@ -7,7 +7,7 @@
   --accent: #ffb547;
   --accent-ink: #1b1204;
   --ok: #4cc38a;
-  --bad: #ef5d5d;
+  --bad: #ff6b6b;
   --blue: #3b82f6;
   --red: #e5484d;
   --black: #111;
@@ -724,7 +724,7 @@ a {
   background: none;
   border: 0;
   padding: 4px 0;
-  min-height: 32px;
+  min-height: 44px;
   color: var(--accent);
   font: inherit;
   text-align: left;
@@ -1049,4 +1049,99 @@ a {
 .preview-banner.live {
   background: #d0021b;
   color: #fff;
+}
+
+/* Tappable with gloves on: small buttons keep their look, but the area that reacts to a tap is at least 44px. */
+.btn.small,
+button.chip {
+  position: relative;
+}
+.btn.small::after,
+button.chip::after,
+.profile-btn::after,
+.sheet-close::after,
+.reset-poll::after,
+.remove-option::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+button.chip::after {
+  inset: -11px 0;
+}
+.profile-btn::after {
+  inset: -4px;
+}
+.sheet-close::after {
+  inset: -6px;
+}
+.reset-poll::after {
+  inset: -8px;
+}
+.remove-option::after {
+  inset: -10px;
+}
+
+/* The map's own zoom, compass and locate buttons. */
+.maplibregl-ctrl.maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}
+
+/* Switching tabs: the new tab fades in instead of popping. */
+.tab-view {
+  animation: tab-in 160ms ease-out;
+}
+@keyframes tab-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* First start: the three tour screens. */
+.tour {
+  text-align: center;
+}
+.tour-icon {
+  font-size: 56px;
+  line-height: 1;
+  margin: 8px 0 4px;
+}
+.tour h2 {
+  margin-top: 8px;
+  outline: none;
+}
+.tour p {
+  line-height: 1.45;
+}
+.tour-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 4px;
+}
+.tour-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  transition: background 160ms;
+}
+.tour-dots span.on {
+  background: var(--accent);
+}
+.tour-actions {
+  justify-content: space-between;
+}
+.tour-actions .btn {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
