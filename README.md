@@ -122,8 +122,11 @@ Tip: zet in GitHub → Settings → Branches een regel op `main` die de CI-check
 link zelf in de PR. Previews praten met een apart Supabase-project, **bad-gastein-staging**
 (`faucyeujhgvimzpmvwok`), en tonen een oranje banner. `vercel.json` zet deploys van `main` op Vercel uit: productie
 blijft GitHub Pages. Raakt een PR `supabase/`, dan zet de workflow *Preview* eerst de migraties en edge functions op
-staging (met het bestaande secret `SUPABASE_ACCESS_TOKEN`; geen databasewachtwoord nodig).
+staging. Daarvoor is repo-secret `STAGING_SUPABASE_ACCESS_TOKEN` nodig: een Supabase access token dat bij het
+staging-project mag (het bestaande `SUPABASE_ACCESS_TOKEN` mag alleen bij productie). Geen databasewachtwoord nodig.
+Zonder dat token waarschuwt de workflow alleen, en houdt staging het schema dat het had.
 - Staging heeft eigen accounts: registreer je in de preview opnieuw, met dezelfde groepscode als de echte app.
+  Net als bij productie moet in staging *Authentication → Sign In / Providers → Email → Confirm email* uit staan.
 - Staging leest zijn serverinstellingen (VAPID-sleutels, hook secret) uit `private.settings`, niet uit function secrets.
   Soipie werkt op staging alleen als je daar ook `GEMINI_API_KEY` in `private.settings` zet.
 - Supabase-branching (een database per PR) vraagt een betaald plan; één gedeelde staging is het gratis alternatief.
