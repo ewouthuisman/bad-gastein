@@ -9,10 +9,11 @@ import { haversineM, type LatLng } from '../src/lib/geo';
 import type { BusData } from '../src/features/nav/bus';
 import type { Place, SkiGraph } from '../src/features/nav/types';
 import type { WalkGraphData } from '../src/features/nav/streets';
+import { decodeSkiGraph, encodeWalkGraph } from '../src/features/nav/graphCodec';
 
 type Segment = [cls: string, coords: [number, number][], connectors: [number, number][]];
 const snapshot = JSON.parse(readFileSync('data/walk-segments.json', 'utf8')) as { source: string; segments: Segment[] };
-const graph = JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')) as SkiGraph;
+const graph: SkiGraph = decodeSkiGraph(JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')));
 const bus = JSON.parse(readFileSync('public/data/bus.json', 'utf8')) as BusData;
 const places = JSON.parse(readFileSync('public/data/places.json', 'utf8')) as Place[];
 
@@ -112,5 +113,6 @@ const outWays = kept.map((w) => [
 ]);
 
 const data: WalkGraphData = { version: new Date().toISOString().slice(0, 10), source: snapshot.source, n: out, w: outWays };
-writeFileSync('public/data/walk-graph.json', JSON.stringify(data));
-console.log(`${out.length / 2} nodes, ${outWays.length} ways (${outWays.filter((w) => w[0] === 1).length} paths/tracks), ${(JSON.stringify(data).length / 1024).toFixed(0)} KiB`);
+const file = JSON.stringify(encodeWalkGraph(data));
+writeFileSync('public/data/walk-graph.json', file);
+console.log(`${out.length / 2} nodes, ${outWays.length} ways (${outWays.filter((w) => w[0] === 1).length} paths/tracks), ${(file.length / 1024).toFixed(0)} KiB`);

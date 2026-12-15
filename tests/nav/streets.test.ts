@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { StreetRouter, withStreets, type WalkGraphData } from '../../src/features/nav/streets';
 import { haversineM } from '../../src/lib/geo';
+import { decodeWalkGraph } from '../../src/features/nav/graphCodec';
 import type { SkiGraph } from '../../src/features/nav/types';
 
 // A square block: a street round three sides (0-1-2-3), and a path straight across the fourth (3-0).
@@ -60,7 +61,7 @@ describe('withStreets', () => {
 });
 
 describe('shipped walk network', () => {
-  const data = JSON.parse(readFileSync('public/data/walk-graph.json', 'utf8')) as WalkGraphData;
+  const data: WalkGraphData = decodeWalkGraph(JSON.parse(readFileSync('public/data/walk-graph.json', 'utf8')));
   const r = new StreetRouter(data);
 
   it('walks from the house to the Stubnerkogelbahn through the village, not as the crow flies', () => {

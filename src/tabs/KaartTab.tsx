@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { MapView, type MapFilter } from '../features/map/MapView';
+import { MapView } from '../features/map/LazyMapView';
+import type { MapFilter } from '../features/map/MapView';
 import { usePlaces } from '../features/map/places';
 import { usePeople } from '../features/location/usePeople';
 import { useMyLocation } from '../features/location/LocationProvider';

@@ -4,6 +4,7 @@ import { departures, expectedWaitMin, hhmm, tripRuns, withBus, type BusData } fr
 import { findRoute } from '../../src/features/nav/route';
 import { describeRoute } from '../../src/features/nav/describe';
 import type { GEdge, SkiGraph } from '../../src/features/nav/types';
+import { decodeSkiGraph } from '../../src/features/nav/graphCodec';
 
 const e = (id: string, from: string, to: string, extra: Partial<GEdge>): GEdge => ({
   id, from, to, kind: 'link', lengthM: 100, geometry: [[0, 0], [0, 0]], ...extra,
@@ -180,7 +181,7 @@ describe('shipped timetable', () => {
   });
 
   it('takes the 550 between Dorfgastein and Bad Hofgastein after the 553 has stopped', () => {
-    const ski = JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')) as SkiGraph;
+    const ski: SkiGraph = decodeSkiGraph(JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')));
     const g = withBus(ski, data, new Date(2027, 2, 3, 10));
     const board = (from: string, to: string) => g.edges.find((x) => x.id === `board:${from}>${to}`);
     expect(board('up:dorfgastein-gipfelbahn-fulseck-talstation', 'bad-hofgastein-busterminal')).toBeUndefined();

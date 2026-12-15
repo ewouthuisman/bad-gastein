@@ -10,12 +10,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { addElevation } from './lib/elevation';
 import { parsePage, parseWords, type ParsedTrip } from './lib/parse-timetable';
 import type { SkiGraph } from '../src/features/nav/types';
-import { StreetRouter, type StreetPath, type WalkGraphData } from '../src/features/nav/streets';
+import { StreetRouter, type StreetPath } from '../src/features/nav/streets';
 import { haversineM } from '../src/lib/geo';
+import { decodeSkiGraph, decodeWalkGraph } from '../src/features/nav/graphCodec';
 import type { BusCalendar, BusData, BusDirection, BusStop, BusTrip } from '../src/features/nav/bus';
 
 const pdf = process.argv[2] ?? 'data/linie-550-winter-2026-27.pdf';
-const graph = JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')) as SkiGraph;
+const graph: SkiGraph = decodeSkiGraph(JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')));
 const liftNode = (label: string) => {
   const n = graph.nodes.find((x) => x.label === label);
   if (!n) throw new Error(`lift station ${label} not in the ski graph`);
@@ -133,7 +134,7 @@ for (const dir of ['up', 'down'] as const) {
   directions.push({ id: dir, stops: kept.map(slug), ride, trips: trips.map(({ t, weekend }) => toTrip(t, weekend, index)).filter((t) => Object.keys(t.t).length > 1) });
 }
 
-const streets = new StreetRouter(JSON.parse(readFileSync('public/data/walk-graph.json', 'utf8')) as WalkGraphData);
+const streets = new StreetRouter(decodeWalkGraph(JSON.parse(readFileSync('public/data/walk-graph.json', 'utf8'))));
 const roads = new Map<string, StreetPath | null>();
 /** The point a fraction f of the way from A to B: along the road when the street network has one, else straight. */
 function along(A: { lat: number; lng: number }, B: { lat: number; lng: number }, f: number) {
