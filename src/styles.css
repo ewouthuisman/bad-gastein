@@ -628,28 +628,12 @@ a {
   padding: 6px 0;
   line-height: 1.35;
 }
-.status-grid {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .status-area {
   margin-top: 14px;
 }
 .status-area h3 {
   font-size: 0.95rem;
   margin: 0 0 8px;
-}
-.status-area details {
-  margin-top: 8px;
-}
-.status-area summary {
-  cursor: pointer;
-  margin-bottom: 6px;
-  font-size: 0.85rem;
 }
 .weather {
   width: 100%;
@@ -824,14 +808,6 @@ a {
 }
 .end-buttons .btn {
   flex: 1 1 140px;
-}
-.status-btn {
-  border: 0;
-  padding: 0;
-  background: none;
-  cursor: pointer;
-  color: inherit;
-  font: inherit;
 }
 .nav-start {
   width: 100%;
@@ -1338,4 +1314,328 @@ button.chip::after {
 .outbox-notices .toast {
   box-shadow: 0 2px 12px #0006;
   gap: 8px;
+}
+
+/* Berg: lift table. A row per lift; tap it for the descents from its top, hold it (or the arrow) for the route. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.lift-hint {
+  font-size: 0.8rem;
+  margin-top: -4px;
+}
+.lift-table,
+.descent {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.lift-table th,
+.descent th {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+  padding: 0 4px 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.lift-table {
+  table-layout: auto;
+}
+.lift-table td {
+  padding: 7px 3px;
+  border-top: 1px solid #ffffff10;
+  vertical-align: middle;
+}
+.lift-table .num,
+.descent .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.lift-table th:nth-child(n + 3):nth-child(-n + 5) {
+  text-align: right;
+}
+.lift-row,
+.leg-row {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.lift-row.can-expand {
+  cursor: pointer;
+}
+/* Status: a thin green or red edge at the start of the row. */
+.lift-row > td:first-child,
+.leg-row > td:first-child {
+  box-shadow: inset 3px 0 0 transparent;
+}
+.lift-row.is-open > td:first-child,
+.leg-row.is-open > td:first-child {
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.lift-row.is-closed > td:first-child,
+.leg-row.is-closed > td:first-child {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+.lift-row.is-closed .lt-name,
+.lift-row.is-closed .num {
+  color: var(--muted);
+}
+.lift-row.expanded > td {
+  background: var(--surface-2);
+}
+.lift-row.expanded > td:first-child {
+  border-top-left-radius: 10px;
+}
+.lift-row.expanded > td:last-child {
+  border-top-right-radius: 10px;
+}
+.lt-type {
+  width: 24px;
+  padding-left: 7px !important;
+  color: var(--muted);
+}
+.lift-icon {
+  display: block;
+}
+.dest-lift .lift-icon {
+  display: inline-block;
+  vertical-align: -1px;
+}
+.lt-name {
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.lift-table td.num {
+  width: 1%;
+  padding-left: 6px;
+}
+.lt-toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.25;
+}
+.lt-toggle .chev {
+  flex: none;
+  display: inline-block;
+  width: 0.8em;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.expanded .lt-toggle .chev {
+  transform: rotate(90deg);
+}
+.lt-best {
+  width: 58px;
+  white-space: nowrap;
+}
+.lt-best .km {
+  display: block;
+  font-weight: 700;
+  text-align: right;
+}
+.lt-best .bar {
+  display: block;
+  height: 3px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: #ffffff14;
+  overflow: hidden;
+}
+.lt-best .bar span {
+  display: block;
+  height: 100%;
+  margin-left: auto;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.lt-go {
+  width: 30px;
+  padding-right: 0 !important;
+  text-align: right;
+}
+.route-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff10;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 0;
+}
+.route-btn svg {
+  width: 16px;
+  height: 16px;
+  transform: rotate(45deg);
+}
+.route-btn:active {
+  background: #ffffff26;
+}
+.descents-row > td {
+  padding: 0 4px 10px !important;
+  background: var(--surface-2);
+  border-top: 0 !important;
+  border-bottom-left-radius: 10px;
+  border-bottom-right-radius: 10px;
+}
+.descents {
+  display: grid;
+  gap: 8px;
+}
+.descent {
+  table-layout: fixed;
+  background: var(--surface);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.descent col.c-piste {
+  width: 27%;
+}
+.descent col.c-len {
+  width: 16%;
+}
+.descent col.c-drop {
+  width: 20%;
+}
+.descent col.c-go {
+  width: 34px;
+}
+.descent th {
+  padding-top: 6px;
+}
+.descent td {
+  padding: 5px 4px;
+  vertical-align: middle;
+}
+.descent tbody tr + tr td {
+  border-top: 1px solid #ffffff0c;
+}
+.descent tfoot td {
+  border-top: 1px solid #ffffff26;
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.descent tfoot td:first-child {
+  padding-left: 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.descent.is-closed tbody,
+.descent.is-closed tfoot {
+  opacity: 0.6;
+}
+.leg-piste {
+  padding-left: 8px !important;
+}
+.leg-name {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.68rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A piste number as on the sign: bold on white, framed thick in the piste's colour. */
+.piste-sign {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.3em;
+  height: 1.75em;
+  padding: 0 4px;
+  border: 3px solid var(--sign, #888);
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+  font-weight: 800;
+  font-size: 0.85rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  vertical-align: middle;
+}
+.piste-sign.small {
+  min-width: 2em;
+  height: 1.55em;
+  border-width: 2.5px;
+  font-size: 0.75rem;
+}
+.piste-sign.blue {
+  --sign: #2f7cf6;
+}
+.piste-sign.red {
+  --sign: #e5484d;
+}
+.piste-sign.black {
+  --sign: #111;
+  box-shadow: 0 0 0 1px #ffffff55;
+}
+.piste-sign.route {
+  --sign: #ff8c00;
+  border-style: dashed;
+}
+.piste-sign .dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--surface);
+}
+.piste-sign .dot.on {
+  background: var(--ok);
+}
+.piste-sign .dot.off {
+  background: var(--bad);
+}
+.dest {
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+.dest.valley {
+  white-space: nowrap;
+}
+.dest.lifts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font-size: 0.75rem;
+}
+.dest-lift {
+  white-space: nowrap;
+}
+.dest-lift .lift-icon {
+  color: var(--muted);
+}
+.dest-lift.is-open .lift-icon {
+  color: var(--ok);
+}
+.dest-lift.is-closed .lift-icon {
+  color: var(--bad);
+}
+.more-descents {
+  justify-self: start;
 }

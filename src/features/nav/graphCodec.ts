@@ -48,6 +48,7 @@ const PLAIN = [
   'name',
   'difficulty',
   'liftType',
+  'occupancy',
   'statusId',
   'seconds',
   'busRole',

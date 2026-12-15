@@ -4,7 +4,8 @@ Groeps-app (PWA) voor de wintersport van zondag 28 februari t/m zaterdag 6 maart
 Panorama Spa Lodges (Das Schiller), Kötschachtaler Straße 5, Bad Gastein.
 
 Vijf tabs: **Kaart** (waar is iedereen, restaurants, après), **Berg** (navigatie over de pistes achter de knop
-*Navigatie*, met *Start route* voor stap-voor-stap navigatie op volledig scherm; live liftstatus, weer, pistekaarten), **Soipie** (Soipen-meter, chat en
+*Navigatie*, met *Start route* voor stap-voor-stap navigatie op volledig scherm; een tabel met alle liften en de
+langste afdaling die vanaf elke lift nu open is, live status, weer, pistekaarten), **Soipie** (Soipen-meter, chat en
 onderaan, ingeklapt, alles over het huis; Soipie weet dat ook), **Crazy 88** (fotospel met klassement)
 en **Planning** (dagplanning met stemmen).
 
@@ -111,6 +112,11 @@ npm run dev
   de database en de kaartplekken, bewaart het als kaart in `soipie_actions` en voert het pas uit na ✅
   (`_shared/actionRun.ts`), met de rechten van de gebruiker zelf (RLS). Herinneringen staan in `reminders`;
   pg_cron roept elke minuut `send-reminders` aan, maar alleen als er één klaarstaat.
+- Liftentabel (Berg-tab, `src/features/berg/descents.ts`): per lift worden vanaf het bergstation alle afdalingen
+  berekend over de pistegraaf (pistes bergaf en de korte verbindingen ertussen), de langste per eindpunt (een dalstation
+  of het dal van een dorp). Pistes die in elkaar overlopen worden één afdaling met een regel per piste; een korte
+  uitstap naar een andere piste of een naamloos stukje wordt bij de piste eromheen geteld. De live status komt er
+  pas bij het tonen overheen. Personen per stoel/cabine komen uit OSM (`aerialway:occupancy`).
 - Pistenetwerk opnieuw bouwen: `npx tsx scripts/fetch-osm.ts` (alleen als je verse OSM-data wilt),
   `npx tsx scripts/build-ski-graph.ts`, daarna `npx tsx scripts/check-routes.ts` (rekent elke route plek → plek
   door zoals de app, en schrijft `docs/route-check.md`).
