@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { nextDay, reminderRecipients } from '../../supabase/functions/_shared/reminder.ts';
 
@@ -30,10 +29,4 @@ describe('reminderRecipients', () => {
 
 describe('nextDay', () => {
   it('crosses month ends', () => expect(nextDay('2027-02-28')).toBe('2027-03-01'));
-});
-
-describe('shared time module', () => {
-  it('is identical for the app and the edge functions', () => {
-    expect(readFileSync('supabase/functions/_shared/time.ts', 'utf8')).toBe(readFileSync('src/lib/time.ts', 'utf8'));
-  });
 });

@@ -8,9 +8,6 @@ import { CHECKED, type Row } from './db.ts';
 export type PlaceKind = Row<'places'>['kind'];
 export type DrinkKind = Row<'drinks'>['kind'];
 
-export const ACTION_KINDS = ['poll', 'vote', 'reminder', 'ping', 'drink', 'place'] as const;
-export type ActionKind = (typeof ACTION_KINDS)[number];
-
 export const POLL_KINDS = [
   'ski_area',
   'ski_time',

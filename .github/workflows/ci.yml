@@ -2,7 +2,7 @@ name: CI
 
 # Runs on every pull request, and before every production deploy (deploy.yml and deploy-supabase.yml call it).
 # The jobs below are required checks on main (a ruleset in Settings → Rules): a pull request cannot merge while one fails.
-# - lint: ESLint and Prettier
+# - lint: ESLint, Prettier and knip (unused files, exports and dependencies)
 # - app: type-check, unit tests (Vitest) and a production build
 # - e2e: Playwright in a phone viewport, iPhone (WebKit) and Android (Chromium), against a production build
 # - database: all migrations on a fresh local Supabase, then the pgTAP/RLS tests. A migration that does not apply
@@ -32,6 +32,8 @@ jobs:
         run: npm run lint
       - name: Prettier
         run: npm run format:check
+      - name: Dead code (knip)
+        run: npm run knip
 
   app:
     runs-on: ubuntu-latest

@@ -16,7 +16,8 @@
     "format:check": "prettier --check .",
     "test:e2e": "playwright test",
     "test:functions": "cd supabase/functions && DENO_NO_PACKAGE_JSON=1 deno test --allow-env --allow-read _tests/",
-    "gen:types": "supabase gen types typescript --local --schema public > supabase/functions/_shared/database.types.ts && prettier --write supabase/functions/_shared/database.types.ts"
+    "gen:types": "supabase gen types typescript --local --schema public > supabase/functions/_shared/database.types.ts && prettier --write supabase/functions/_shared/database.types.ts",
+    "knip": "knip"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
@@ -43,6 +44,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "jsdom": "^30.1.3",
+    "knip": "^6.56.0",
     "prettier": "^3.10.3",
     "supabase": "^2.121.0",
     "tsx": "^4.23.15",
