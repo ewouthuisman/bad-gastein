@@ -120,7 +120,7 @@ export function ChatPanel() {
               {m.action && <ActionCard action={m.action} onAnswer={(ok) => void answer(m.action!, ok)} />}
               {nav && (
                 <p style={{ margin: '8px 0 0' }}>
-                  <a className="btn primary" href={navHref(nav)}>🧭 Open route in Berg-tab</a>
+                  <a className="btn primary" href={navHref(nav)}>🧭 Open route op de kaart</a>
                 </p>
               )}
             </div>

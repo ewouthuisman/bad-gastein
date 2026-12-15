@@ -39,7 +39,7 @@ describe('navigation marker', () => {
     const { text, nav } = parseNav('Pak de bus.\n[[nav:Huis>Goldbergbahn:bus]]');
     expect(text).toBe('Pak de bus.');
     expect(nav).toEqual({ from: 'Huis', to: 'Goldbergbahn', bus: true });
-    expect(navHref(nav!)).toBe('#/berg?naar=Goldbergbahn&van=Huis&bus=1');
+    expect(navHref(nav!)).toBe('#/kaart?naar=Goldbergbahn&van=Huis&bus=1');
   });
 
   it('leaves text without a marker alone', () => {

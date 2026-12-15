@@ -22,6 +22,10 @@ export interface NavPanelProps {
   onRoute: (edges: GEdge[]) => void;
   initialFrom?: string;
   initialTo?: string;
+  /** How to list a destination that is a point of its own (the end of a piste) rather than a place or lift station. */
+  toLabel?: string;
+  /** What to call endpoint values in the route; see PlanInput. */
+  names?: Record<string, string>;
   /** Switch "met de bus" on when arriving from a link that asks for it. */
   initialBus?: boolean;
   /** Ski area to start in (the one the group decided on); the user can still switch. */
@@ -143,12 +147,13 @@ export function NavPanel(props: NavPanelProps) {
     ? {
         from, to, graph, fallbackGraph, useBus, hasBus: !!props.bus, places, people, position: props.position,
         closedStatusIds: props.closedStatusIds, notes: props.notes, maxDifficulty: props.maxDifficulty, streets: props.streets ?? null,
+        names: props.names,
       }
     : null;
   const result = useMemo(
     () => (input ? planRoute(input) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [from, to, graph, fallbackGraph, useBus, props.maxDifficulty, props.closedStatusIds, props.position, places, people, props.notes, props.streets],
+    [from, to, graph, fallbackGraph, useBus, props.maxDifficulty, props.closedStatusIds, props.position, places, people, props.notes, props.streets, props.names],
   );
   // Rerouting during navigation uses whatever is current then (closed lifts, the bus at that minute).
   const latest = useRef(input);
@@ -184,6 +189,9 @@ export function NavPanel(props: NavPanelProps) {
       return (
         <>
           <option value={scope}>Dalstation{label ? ` (${label})` : ''}</option>
+          {props.toLabel && props.initialTo?.startsWith('node:') && scopeOf(props.initialTo, props) === scope && !lifts.some((l) => l.value === props.initialTo) && (
+            <option value={props.initialTo}>{props.toLabel}</option>
+          )}
           {lifts.length > 0 && (
             <optgroup label="Liften">
               {lifts.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}

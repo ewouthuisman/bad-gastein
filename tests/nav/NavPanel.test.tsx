@@ -165,6 +165,13 @@ describe('NavPanel', () => {
     expect(screen.getAllByRole('option', { name: 'Testbahn (dal)' })).toHaveLength(2); // once in Van, once in Naar
   });
 
+  it('shows a picked piste end by its own label and routes there', () => {
+    const g: SkiGraph = { ...graph, nodes: graph.nodes.map((n) => ({ ...n, area: 'graukogel' as const })) };
+    render(<NavPanel {...base} graph={g} initialTo="node:H" toLabel="Piste 27: einde (dal)" names={{ 'node:H': 'het einde van piste 27' }} />);
+    expect((screen.getByLabelText('Naar: plek') as HTMLSelectElement).selectedOptions[0]).toHaveTextContent('Piste 27: einde (dal)');
+    expect(screen.getByRole('list', { name: 'Route' })).toHaveTextContent('Neem piste 27');
+  });
+
   it('offers every mountain in both Van and Naar', () => {
     render(<NavPanel {...base} />);
     expect(screen.getAllByRole('option', { name: '⛰ Stubnerkogel (Bad Gastein)' })).toHaveLength(2);
