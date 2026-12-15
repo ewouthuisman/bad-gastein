@@ -62,7 +62,17 @@ interface WayInfo {
   name?: string;
   difficulty?: Difficulty;
   liftType?: string;
+  occupancy?: number;
   bothWays: boolean;
+}
+
+/** People per carrier: OSM's aerialway:occupancy, else what the lift type carries (two on a T-bar). */
+function occupancyOf(t: Tags): number | undefined {
+  const n = parseInt(t['aerialway:occupancy'] ?? '', 10);
+  if (n > 0) return n;
+  if (t.aerialway === 't-bar') return 2;
+  if (['j-bar', 'platter', 'rope_tow'].includes(t.aerialway)) return 1;
+  return undefined;
 }
 
 function routeRelations(elements: OsmElement[]): Map<number, Tags> {
@@ -92,7 +102,15 @@ function collectWays(elements: OsmElement[]): WayInfo[] {
         bothWays: t['piste:oneway'] === 'no',
       });
     } else if (t.aerialway && LIFT_TYPES.has(t.aerialway)) {
-      out.push({ way: el, kind: 'lift', name: t.name, ref: t.ref, liftType: t.aerialway, bothWays: false });
+      out.push({
+        way: el,
+        kind: 'lift',
+        name: t.name,
+        ref: t.ref,
+        liftType: t.aerialway,
+        occupancy: occupancyOf(t),
+        bothWays: false,
+      });
     }
   }
   return out;
@@ -187,6 +205,7 @@ export function buildGraph(osm: OverpassJson, opts: BuildOpts = {}): SkiGraph {
       name: w.name,
       difficulty: w.difficulty,
       liftType: w.liftType,
+      occupancy: w.occupancy,
       osmId: `way/${w.way.id}`,
       statusId: w.kind === 'lift' ? normaliseLiftName(w.name ?? '') || undefined : w.ref,
     };

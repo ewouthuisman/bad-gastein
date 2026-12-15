@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ANNA, BRAM, Backend } from './backend.ts';
 import { defaultTripDay } from '../src/lib/time.ts';
+import { parseLiftStatus } from '../supabase/functions/lift-status/parse.ts';
 
 /**
  * Fails when `target` is under the tab bar or under anything else: the tab bar must start below it, and a tap on its
@@ -59,6 +61,16 @@ function setup() {
     ],
     app_config: [{ key: 'crazy88_review', value: 'manual' }],
     house_info: [{ section: 'algemeen', title: 'Algemeen', markdown: 'Sleutel ligt bij de buren.', sort: 1 }],
+    // A day of gastein.com's lift and piste status, as the lift-status function stores it.
+    lift_status: parseLiftStatus(readFileSync('tests/fixtures/gastein-piste-map.html', 'utf8')).map((i) => ({
+      id: `${i.kind}:${i.id}`,
+      name: i.name,
+      kind: i.kind,
+      is_open: i.isOpen,
+      area: i.area,
+      position: i.position,
+      updated_at: new Date().toISOString(),
+    })),
   });
   backend.soipieReply = (message) =>
     /bier/i.test(message)
@@ -148,6 +160,24 @@ test('log in → map → vote → Soipie', async ({ page }) => {
     await expectReachable(page, dialog);
     for (const button of await dialog.getByRole('button').all()) await expectReachable(page, button);
     await page.keyboard.press('Escape');
+  });
+
+  await test.step('Berg: lift table', async () => {
+    await page.getByRole('navigation', { name: 'Tabs' }).getByRole('link', { name: /Berg/ }).click();
+    await expect(page.getByRole('heading', { name: 'Berg', exact: true })).toBeVisible();
+    // A lift opens into the descents from its top, piste signs and all; the arrow on a piste leads to its route.
+    const lift = page.getByRole('button', { name: 'Stubnerkogelbahn II', exact: true });
+    await expectReachable(page, lift);
+    await lift.click();
+    const descent = page.getByRole('table', { name: /^Afdaling naar/ }).first();
+    await expect(descent.getByRole('img', { name: /^Piste B19/ }).first()).toBeVisible();
+    const go = descent.getByRole('button', { name: /^Route naar piste/ }).first();
+    await expectReachable(page, go);
+    await go.click();
+    const chooser = page.getByRole('dialog', { name: /^Piste B19/ });
+    await expect(chooser).toBeVisible();
+    await expectReachable(page, chooser.getByRole('button', { name: /Berg/ }));
+    await chooser.getByRole('button', { name: 'Sluiten' }).click();
   });
 
   await test.step('Soipie', async () => {

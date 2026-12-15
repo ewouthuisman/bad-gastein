@@ -1,65 +1,48 @@
-import { render, screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { LiftStatus } from '../../src/features/berg/LiftStatus';
+import { LiftStatus, formatLength, type LiftStatusRow } from '../../src/features/berg/LiftStatus';
+import { decodeSkiGraph } from '../../src/features/nav/graphCodec';
 
+const graph = decodeSkiGraph(JSON.parse(readFileSync('public/data/ski-graph.json', 'utf8')));
 const now = new Date('2027-03-02T09:30:00Z');
 const at = '2027-03-02T09:15:00Z';
+const SAS = 'Schlossalm · Angertal · Stubnerkogel';
+
+const row = (id: string, name: string, is_open: boolean, area: string, position: number): LiftStatusRow => ({
+  id,
+  name,
+  kind: id.startsWith('lift:') ? 'lift' : 'piste',
+  is_open,
+  updated_at: at,
+  area,
+  position,
+});
+
+const items = [
+  row('lift:graukogel i', 'Graukogelbahn I', false, 'Graukogel', 20),
+  row('lift:stubnerkogel i', 'Stubnerkogelbahn I', true, SAS, 2),
+  row('lift:schlossalm i', 'Schlossalmbahn I', false, SAS, 0),
+  row('lift:hohe scharte', 'Hohe Scharte Bahn', true, SAS, 6),
+  row('piste:H5', 'H5 Hohe Scharte Süd', true, SAS, 40),
+  row('piste:H3', 'H3 Hamburger', false, SAS, 41),
+];
 
 describe('LiftStatus', () => {
-  const items = [
-    {
-      id: 'lift:graukogel i',
-      name: 'Graukogelbahn I',
-      kind: 'lift' as const,
-      is_open: false,
-      updated_at: at,
-      area: 'Graukogel',
-      position: 20,
-    },
-    {
-      id: 'lift:stubnerkogel i',
-      name: 'Stubnerkogelbahn I',
-      kind: 'lift' as const,
-      is_open: true,
-      updated_at: at,
-      area: 'Schlossalm · Angertal · Stubnerkogel',
-      position: 2,
-    },
-    {
-      id: 'lift:schlossalm i',
-      name: 'Schlossalmbahn I',
-      kind: 'lift' as const,
-      is_open: false,
-      updated_at: at,
-      area: 'Schlossalm · Angertal · Stubnerkogel',
-      position: 0,
-    },
-    {
-      id: 'piste:H3',
-      name: 'H3 Hamburger',
-      kind: 'piste' as const,
-      is_open: true,
-      updated_at: at,
-      area: 'Schlossalm · Angertal · Stubnerkogel',
-      position: 40,
-    },
-  ];
-
-  it('groups lifts per area in the site order and colours them', () => {
-    render(<LiftStatus now={now} items={items} />);
+  it('shows a row per lift, per area in the site order, with a green or red edge for its status', () => {
+    render(<LiftStatus now={now} items={items} graph={graph} />);
     const areas = screen.getAllByRole('region');
-    expect(areas.map((a) => a.getAttribute('aria-label'))).toEqual([
-      'Schlossalm · Angertal · Stubnerkogel',
-      'Graukogel',
-    ]);
+    expect(areas.map((a) => a.getAttribute('aria-label')).slice(0, 2)).toEqual([SAS, 'Graukogel']);
     const sas = within(areas[0]);
-    expect(sas.getByText(/1\/2 liften open/)).toBeInTheDocument();
-    const chips = sas.getAllByRole('listitem');
-    expect(chips[0]).toHaveTextContent('Schlossalmbahn I');
-    expect(chips[0]).toHaveClass('closed');
-    expect(chips[1]).toHaveClass('open');
-    expect(screen.queryByText(/dicht/i)).toBeNull();
+    const rows = sas.getAllByRole('row').slice(1);
+    // The site's order first; the lifts it does not list come after.
+    expect(rows[0]).toHaveTextContent('Schlossalmbahn I');
+    expect(rows[0]).toHaveClass('is-closed');
+    expect(rows[1]).toHaveTextContent('Stubnerkogelbahn I');
+    expect(rows[1]).toHaveClass('is-open');
+    // Seats, valley and top station.
+    expect(rows[1]).toHaveTextContent(/Stubnerkogelbahn I\s*8\s*1089\s*1790/);
     expect(screen.getByText(/15 min geleden/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Officiële status' })).toHaveAttribute(
       'href',
@@ -67,26 +50,81 @@ describe('LiftStatus', () => {
     );
   });
 
+  it('opens a lift into its descents: piste signs, lengths, heights and where each piste leads', async () => {
+    render(<LiftStatus now={now} items={items} graph={graph} />);
+    await userEvent.click(screen.getByRole('button', { name: /Hohe Scharte Bahn/ }));
+    expect(screen.getByRole('button', { name: /Hohe Scharte Bahn/ })).toHaveAttribute('aria-expanded', 'true');
+    const descents = screen.getAllByRole('table', { name: /^Afdaling naar/ });
+    expect(descents.length).toBeGreaterThan(1);
+    const first = within(descents[0]);
+    // H5 first, framed red (intermediate), with its open dot; then where it leads: the next piste's sign.
+    const h5 = first.getAllByRole('img', { name: /^Piste H5, rood, open/ })[0];
+    expect(h5).toHaveClass('piste-sign', 'red');
+    expect(first.getByText('Totaal')).toBeInTheDocument();
+    // H3 is closed today: that descent is marked, and the longest open one is shorter.
+    expect(descents[0]).toHaveClass('is-closed');
+  });
+
+  it('shows the longest descent that is open now', () => {
+    const { rerender } = render(<LiftStatus now={now} items={items} graph={graph} />);
+    const cell = () =>
+      screen
+        .getByRole('button', { name: /Hohe Scharte Bahn/ })
+        .closest('tr')!
+        .querySelector('.lt-best .km')!.textContent;
+    const withH3Closed = cell();
+    rerender(
+      <LiftStatus
+        now={now}
+        items={items.map((i) => (i.id === 'piste:H3' ? { ...i, is_open: true } : i))}
+        graph={graph}
+      />,
+    );
+    expect(cell()).not.toBe(withH3Closed);
+    expect(parseFloat(cell()!.replace(',', '.'))).toBeGreaterThan(8);
+  });
+
+  it('routes to a lift with the arrow, or by holding its row', async () => {
+    vi.useFakeTimers();
+    const onRoute = vi.fn();
+    render(<LiftStatus now={now} items={items} graph={graph} onRoute={onRoute} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Route naar Stubnerkogelbahn I' }));
+    expect(onRoute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'lift', title: 'Stubnerkogelbahn I' }),
+      true,
+    );
+    const tr = screen.getByRole('button', { name: 'Schlossalmbahn I' }).closest('tr')!;
+    fireEvent.pointerDown(tr, { button: 0, clientX: 10, clientY: 10 });
+    act(() => vi.advanceTimersByTime(600));
+    expect(onRoute).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Schlossalmbahn I' }), false);
+    // The click at the end of the hold does not also open the row.
+    fireEvent.pointerUp(tr);
+    fireEvent.click(tr);
+    expect(screen.getByRole('button', { name: 'Schlossalmbahn I' })).toHaveAttribute('aria-expanded', 'false');
+    vi.useRealTimers();
+  });
+
   it('says the status is unknown without data', () => {
     render(<LiftStatus now={now} items={[]} />);
     expect(screen.getByText('Liftstatus onbekend — bekijk de officiële status.')).toBeInTheDocument();
   });
 
-  it('warns when the data is older than an hour', () => {
+  it('warns when the data is older than an hour, and drops the colours then', () => {
     render(
       <LiftStatus
         now={now}
-        items={[{ id: 'lift:a', name: 'A', kind: 'lift', is_open: true, updated_at: '2027-03-01T15:00:00Z' }]}
+        graph={graph}
+        items={[
+          { ...row('lift:stubnerkogel i', 'Stubnerkogelbahn I', true, SAS, 2), updated_at: '2027-03-01T15:00:00Z' },
+        ]}
       />,
     );
     expect(screen.getByText(/verouderd/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stubnerkogelbahn I' }).closest('tr')).not.toHaveClass('is-open');
   });
 
-  it('lets you tap lifts and pistes that are on the map', async () => {
-    const onSelect = vi.fn();
-    render(<LiftStatus now={now} items={items} canSelect={(r) => r.id !== 'lift:graukogel i'} onSelect={onSelect} />);
-    expect(screen.queryByRole('button', { name: /Graukogelbahn I/ })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /Stubnerkogelbahn I/ }));
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'lift:stubnerkogel i' }));
+  it('writes lengths the Dutch way', () => {
+    expect(formatLength(8466)).toBe('8,5 km');
+    expect(formatLength(434)).toBe('430 m');
   });
 });

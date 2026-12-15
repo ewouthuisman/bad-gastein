@@ -22,6 +22,8 @@ export interface GEdge {
   name?: string;
   difficulty?: Difficulty;
   liftType?: string;
+  /** People per chair or cabin (OSM aerialway:occupancy; 1 on a platter or rope tow, 2 on a T-bar). */
+  occupancy?: number;
   lengthM: number;
   geometry: [number, number][]; // [lat, lng]
   osmId?: string;
