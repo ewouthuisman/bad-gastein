@@ -27,7 +27,19 @@ function ago(iso: string, now: Date): string {
   return min < 60 ? `${min} min geleden` : `${Math.floor(min / 60)} u ${min % 60} min geleden`;
 }
 
-export async function buildContext(db: SupabaseClient, now: Date, opts: { weather?: string; staticPlaces?: StaticPlace[] } = {}): Promise<string> {
+/** The Soipen-meter as it stands right now: computed from the drinks and bar visits at the moment of the question. */
+export async function soipenLive(db: SupabaseClient, now: Date): Promise<string> {
+  const snap = computeSnapshot(await loadSoipenRows(db, now), now);
+  return [`Groep: ${snap.group}% (${snap.mode.label})`, ...snap.people.map((p) => `- ${p.name}: ${p.score}%, ${p.drinksToday} drankjes vandaag${p.lastBar ? `, laatst in ${p.lastBar}` : ''}`)].join('\n');
+}
+
+/** Live facts that go with the question itself, so they outweigh anything older Soipie said in the conversation. */
+export function liveNote(now: Date, soipen: string): string {
+  const { h, m } = viennaTime(now);
+  return `[Live stand om ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}. Dit gaat vóór alles wat eerder in dit gesprek staat; oudere scores zijn verouderd.]\n# Soipen-meter (live)\n${soipen}`;
+}
+
+export async function buildContext(db: SupabaseClient, now: Date, opts: { weather?: string; staticPlaces?: StaticPlace[]; soipen?: string } = {}): Promise<string> {
   const [{ data: profiles }, { data: polls }, { data: options }, { data: votes }, { data: house }, { data: places }, { data: lifts }, { data: locations }, bus] =
     await Promise.all([
       db.from('profiles').select('id, display_name'),
@@ -73,8 +85,7 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
     ? `Laatst bijgewerkt ${liftUpdated ? ago(liftUpdated, now) : 'onbekend'}. Dicht: ${closed.map((l: Row) => l.name).join(', ') || 'niets'}.`
     : 'Liftstatus onbekend.';
 
-  const snap = computeSnapshot(await loadSoipenRows(db, now), now);
-  const soipenText = [`Groep: ${snap.group}% (${snap.mode.label})`, ...snap.people.map((p) => `- ${p.name}: ${p.score}%, ${p.drinksToday} drankjes vandaag${p.lastBar ? `, laatst in ${p.lastBar}` : ''}`)].join('\n');
+  const soipenText = opts.soipen ?? (await soipenLive(db, now));
 
   const locText = (locations ?? [])
     .map((l: Row) => `- ${name.get(l.user_id) ?? '?'}: ${l.lat.toFixed(4)}, ${l.lng.toFixed(4)} (${ago(l.updated_at, now)})`)

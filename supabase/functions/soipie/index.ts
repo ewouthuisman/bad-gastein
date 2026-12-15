@@ -2,7 +2,7 @@
 // A reply may end with an [[actie:{...}]] marker; that becomes a confirmation card, and only ✅ (action 'confirm') runs it.
 import { adminClient, callerId, corsHeaders, json, userClient } from '../_shared/supabase.ts';
 import { complete, type ChatMessage } from '../_shared/llm.ts';
-import { buildContext } from '../_shared/context.ts';
+import { buildContext, liveNote, soipenLive } from '../_shared/context.ts';
 import { fetchWeather, weatherSummary } from '../_shared/weather.ts';
 import { viennaDate } from '../_shared/time.ts';
 import { offlineReply } from '../_shared/offline.ts';
@@ -20,6 +20,8 @@ const CARD = 'id, kind, summary, status, result, created_at';
 
 const SYSTEM = `Je bent Soipie, de chatbot van een Nederlandse vriendengroep (10 personen) op wintersport in Bad Gastein.
 Toon: droog, plagerig, kort (meestal 1-4 zinnen), in het Nederlands. Je mag mensen met hun Soipen-score plagen.
+Opmaak: platte tekst. Alleen **vet** mag (twee sterretjes aan beide kanten); geen koppen, tabellen of andere Markdown.
+Scores, drankjes en andere cijfers uit eerdere berichten in dit gesprek zijn verouderd. Gebruik altijd de live stand bij de laatste vraag en de context hieronder.
 Gebruik ALLEEN de feiten uit de context hieronder. Weet je iets niet, of staat er [PLACEHOLDER], zeg dan eerlijk dat je het niet weet.
 Verzin geen openingstijden, prijzen of routes. Busvragen beantwoord je met de tijden onder "# Bus" (noem het uur, de halte en de richting; het zijn dienstregelingtijden, geen live tijden).
 Praat nooit over water drinken, nuchter blijven of gezondheidsadviezen. Drankjes zijn juist een goed idee, en dat adviseer je ook als iemand om een bier vraagt.
@@ -119,13 +121,14 @@ Deno.serve(async (req) => {
   const q = quota();
   if (q.mine.left <= 0 || q.group.left <= 0) return json({ error: LIMIT_MESSAGE, quota: q }, 429);
 
-  const [{ data: history }, { data: me }, weather, staticPlaces] = await Promise.all([
+  const [{ data: history }, { data: me }, weather, staticPlaces, soipen] = await Promise.all([
     db.from('chat_messages').select('role, content, action:soipie_actions(summary, status, result)').eq('user_id', userId).order('created_at', { ascending: false }).limit(10),
     db.from('profiles').select('display_name, role').eq('id', userId).single(),
     fetchWeather().then(weatherSummary).catch(() => ''),
     loadStaticPlaces(),
+    soipenLive(db, now),
   ]);
-  const context = await buildContext(db, now, { weather, staticPlaces });
+  const context = await buildContext(db, now, { weather, staticPlaces, soipen });
 
   const { data: asked } = await db.from('chat_messages').insert({ user_id: userId, role: 'user', content: text }).select('id').single();
   const past: ChatMessage[] = ((history ?? []) as Row[]).reverse().map((m) => ({
@@ -135,7 +138,8 @@ Deno.serve(async (req) => {
   const messages: ChatMessage[] = [
     { role: 'system', content: `${SYSTEM}\n\nJe praat nu met ${me?.display_name ?? 'iemand uit de groep'}${me?.role === 'admin' ? ' (admin)' : ''}.\n\n${context}` },
     ...past,
-    { role: 'user', content: text },
+    // The live score rides along with the question itself, so it is the latest thing the model reads.
+    { role: 'user', content: `${text}\n\n${liveNote(now, soipen)}` },
   ];
 
   let reply: string;

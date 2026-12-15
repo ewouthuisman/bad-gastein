@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { supabase } from '../../lib/supabase';
 import { navHref, parseNav } from './navLink';
+import { richText } from './richText';
 
 export interface SoipieAction {
   id: string;
@@ -116,7 +117,7 @@ export function ChatPanel() {
           const { text, nav } = parseNav(m.content);
           return (
             <div key={m.id} className={`bubble ${m.role}`}>
-              {text}
+              {m.role === 'assistant' ? richText(text) : text}
               {m.action && <ActionCard action={m.action} onAnswer={(ok) => void answer(m.action!, ok)} />}
               {nav && (
                 <p style={{ margin: '8px 0 0' }}>
