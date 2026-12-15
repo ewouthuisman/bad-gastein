@@ -63,9 +63,11 @@ const HOFGASTEIN_PENALTY_S = 45 * 60;
 /** Expected gap when no later bus tells us the frequency. */
 const DEFAULT_GAP_MIN = 30;
 
-export const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+export const hhmm = (min: number) =>
+  `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
-const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
@@ -133,14 +135,38 @@ export function withBus(graph: SkiGraph, bus: BusData, now: Date): SkiGraph {
   for (const s of bus.stops) {
     nodes.push({ id: stopNode(s.id), lat: s.lat, lng: s.lng, ele: s.ele, label: `Halte ${s.name}`, stop: true });
     const here: [number, number] = [s.lat, s.lng];
-    edges.push({ id: `off:${s.id}`, from: offNode(s.id), to: stopNode(s.id), kind: 'bus', busRole: 'alight', name: s.name, seconds: 0, lengthM: 0, geometry: [here, here] });
+    edges.push({
+      id: `off:${s.id}`,
+      from: offNode(s.id),
+      to: stopNode(s.id),
+      kind: 'bus',
+      busRole: 'alight',
+      name: s.name,
+      seconds: 0,
+      lengthM: 0,
+      geometry: [here, here],
+    });
     for (const n of exits) {
       const d = haversineM(s, n);
       if (d > STOP_WALK_M) continue;
       linked.add(s.id);
       const lengthM = d * DETOUR;
-      edges.push({ id: `W:${n.id}:${s.id}`, from: n.id, to: stopNode(s.id), kind: 'link', lengthM, geometry: [[n.lat, n.lng], here] });
-      edges.push({ id: `W:${s.id}:${n.id}`, from: offNode(s.id), to: n.id, kind: 'link', lengthM, geometry: [here, [n.lat, n.lng]] });
+      edges.push({
+        id: `W:${n.id}:${s.id}`,
+        from: n.id,
+        to: stopNode(s.id),
+        kind: 'link',
+        lengthM,
+        geometry: [[n.lat, n.lng], here],
+      });
+      edges.push({
+        id: `W:${s.id}:${n.id}`,
+        from: offNode(s.id),
+        to: n.id,
+        kind: 'link',
+        lengthM,
+        geometry: [here, [n.lat, n.lng]],
+      });
     }
   }
 
@@ -157,20 +183,49 @@ export function withBus(graph: SkiGraph, bus: BusData, now: Date): SkiGraph {
         const upcoming = both.filter((t) => t.t[i] >= nowMin).sort((a, b) => a.t[i] - b.t[i]);
         if (!upcoming.length) continue;
         // Trips with the same minute count once.
-        const next = upcoming.filter((t, k) => k === 0 || t.t[i] !== upcoming[k - 1].t[i]).map((t) => ({ min: t.t[i], line: t.line }));
+        const next = upcoming
+          .filter((t, k) => k === 0 || t.t[i] !== upcoming[k - 1].t[i])
+          .map((t) => ({ min: t.t[i], line: t.line }));
         const to = at(j);
         const rideMin = Math.max(1, median(both.map((t) => (t.a?.[j] ?? t.t[j]) - t.t[i])));
         // Drawn past the stops the first of these buses calls at on the way.
-        const via = Object.keys(upcoming[0].t).map(Number).filter((k) => k >= i && k <= j).sort((a, b) => a - b);
+        const via = Object.keys(upcoming[0].t)
+          .map(Number)
+          .filter((k) => k >= i && k <= j)
+          .sort((a, b) => a - b);
         const geometry = via.map((k): [number, number] => [at(k).lat, at(k).lng]);
-        const lengthM = geometry.slice(1).reduce((m, p, k) => m + haversineM({ lat: geometry[k][0], lng: geometry[k][1] }, { lat: p[0], lng: p[1] }), 0);
+        const lengthM = geometry
+          .slice(1)
+          .reduce(
+            (m, p, k) => m + haversineM({ lat: geometry[k][0], lng: geometry[k][1] }, { lat: p[0], lng: p[1] }),
+            0,
+          );
         const pair = `${dir.id}:${from.id}>${to.id}`;
         const lines = [...new Set(next.slice(0, 4).map((d) => d.line))].sort().join('/');
         edges.push({
-          kind: 'bus', id: `board:${pair}`, from: stopNode(from.id), to: `B:${pair}`, busRole: 'board', name: from.name, ref: lines,
-          seconds: expectedWaitMin(next, nowMin) * 60, departures: next.slice(0, 3).map((d) => d.min), lengthM: 0, geometry: [point, point],
+          kind: 'bus',
+          id: `board:${pair}`,
+          from: stopNode(from.id),
+          to: `B:${pair}`,
+          busRole: 'board',
+          name: from.name,
+          ref: lines,
+          seconds: expectedWaitMin(next, nowMin) * 60,
+          departures: next.slice(0, 3).map((d) => d.min),
+          lengthM: 0,
+          geometry: [point, point],
         });
-        edges.push({ kind: 'bus', id: `ride:${pair}`, from: `B:${pair}`, to: `A:${dir.id}:${to.id}`, busRole: 'ride', name: to.name, seconds: rideMin * 60, lengthM, geometry });
+        edges.push({
+          kind: 'bus',
+          id: `ride:${pair}`,
+          from: `B:${pair}`,
+          to: `A:${dir.id}:${to.id}`,
+          busRole: 'ride',
+          name: to.name,
+          seconds: rideMin * 60,
+          lengthM,
+          geometry,
+        });
       }
     }
     // Walking or a local bus to the Stubnerkogelbahn always beats the long ride to Bad Hofgastein.
@@ -178,8 +233,16 @@ export function withBus(graph: SkiGraph, bus: BusData, now: Date): SkiGraph {
       const s = stopById.get(id)!;
       const here: [number, number] = [s.lat, s.lng];
       edges.push({
-        kind: 'bus', id: `alight:${dir.id}:${id}`, from: `A:${dir.id}:${id}`, to: offNode(id), busRole: 'alight', name: s.name, seconds: ALIGHT_S, lengthM: 0,
-        geometry: [here, here], ...(s.name.startsWith('Bad Hofgastein') && { penaltyS: HOFGASTEIN_PENALTY_S }),
+        kind: 'bus',
+        id: `alight:${dir.id}:${id}`,
+        from: `A:${dir.id}:${id}`,
+        to: offNode(id),
+        busRole: 'alight',
+        name: s.name,
+        seconds: ALIGHT_S,
+        lengthM: 0,
+        geometry: [here, here],
+        ...(s.name.startsWith('Bad Hofgastein') && { penaltyS: HOFGASTEIN_PENALTY_S }),
       });
     }
   }

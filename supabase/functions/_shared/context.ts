@@ -20,6 +20,7 @@ const POLL_TITLE: Record<string, string> = {
   dinner_place: 'Avondeten',
 };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped database rows
 type Row = Record<string, any>;
 
 function ago(iso: string, now: Date): string {
@@ -30,7 +31,13 @@ function ago(iso: string, now: Date): string {
 /** The Soipen-meter as it stands right now: computed from the drinks and bar visits at the moment of the question. */
 export async function soipenLive(db: SupabaseClient, now: Date): Promise<string> {
   const snap = computeSnapshot(await loadSoipenRows(db, now), now);
-  return [`Groep: ${snap.group}% (${snap.mode.label})`, ...snap.people.map((p) => `- ${p.name}: ${p.score}%, ${p.drinksToday} drankjes vandaag${p.lastBar ? `, laatst in ${p.lastBar}` : ''}`)].join('\n');
+  return [
+    `Groep: ${snap.group}% (${snap.mode.label})`,
+    ...snap.people.map(
+      (p) =>
+        `- ${p.name}: ${p.score}%, ${p.drinksToday} drankjes vandaag${p.lastBar ? `, laatst in ${p.lastBar}` : ''}`,
+    ),
+  ].join('\n');
 }
 
 /** Live facts that go with the question itself, so they outweigh anything older Soipie said in the conversation. */
@@ -39,19 +46,32 @@ export function liveNote(now: Date, soipen: string): string {
   return `[Live stand om ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}. Dit gaat vóór alles wat eerder in dit gesprek staat; oudere scores zijn verouderd.]\n# Soipen-meter (live)\n${soipen}`;
 }
 
-export async function buildContext(db: SupabaseClient, now: Date, opts: { weather?: string; staticPlaces?: StaticPlace[]; soipen?: string } = {}): Promise<string> {
-  const [{ data: profiles }, { data: polls }, { data: options }, { data: votes }, { data: house }, { data: places }, { data: lifts }, { data: locations }, bus] =
-    await Promise.all([
-      db.from('profiles').select('id, display_name'),
-      db.from('polls').select('id, day, kind, decided_option_id').order('day'),
-      db.from('poll_options').select('id, poll_id, label, place_id, value'),
-      db.from('votes').select('poll_id, user_id, option_id'),
-      db.from('house_info').select('section, title, markdown, sort').order('sort'),
-      db.from('places').select('id, name, kind, menu_text, menu_url, lat, lng, osm_id'),
-      db.from('lift_status').select('id, name, kind, is_open, updated_at, area, position'),
-      db.from('locations').select('user_id, lat, lng, updated_at'),
-      loadBus(),
-    ]);
+export async function buildContext(
+  db: SupabaseClient,
+  now: Date,
+  opts: { weather?: string; staticPlaces?: StaticPlace[]; soipen?: string } = {},
+): Promise<string> {
+  const [
+    { data: profiles },
+    { data: polls },
+    { data: options },
+    { data: votes },
+    { data: house },
+    { data: places },
+    { data: lifts },
+    { data: locations },
+    bus,
+  ] = await Promise.all([
+    db.from('profiles').select('id, display_name'),
+    db.from('polls').select('id, day, kind, decided_option_id').order('day'),
+    db.from('poll_options').select('id, poll_id, label, place_id, value'),
+    db.from('votes').select('poll_id, user_id, option_id'),
+    db.from('house_info').select('section, title, markdown, sort').order('sort'),
+    db.from('places').select('id, name, kind, menu_text, menu_url, lat, lng, osm_id'),
+    db.from('lift_status').select('id, name, kind, is_open, updated_at, area, position'),
+    db.from('locations').select('user_id, lat, lng, updated_at'),
+    loadBus(),
+  ]);
   const name = new Map((profiles ?? []).map((p: Row) => [p.id, p.display_name]));
   const { h, m } = viennaTime(now);
   const today = viennaDate(now);
@@ -70,7 +90,9 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
       }
       const tally = opts
         .map((o: Row) => {
-          const who = (votes ?? []).filter((v: Row) => v.option_id === o.id).map((v: Row) => name.get(v.user_id) ?? '?');
+          const who = (votes ?? [])
+            .filter((v: Row) => v.option_id === o.id)
+            .map((v: Row) => name.get(v.user_id) ?? '?');
           return `${o.label} (${who.length}${who.length ? `: ${who.join(', ')}` : ''})`;
         })
         .join('; ');
@@ -80,7 +102,10 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
 
   const houseText = (house ?? []).map((s: Row) => `### ${s.title}\n${s.markdown}`).join('\n\n');
   const closed = (lifts ?? []).filter((l: Row) => !l.is_open);
-  const liftUpdated = (lifts ?? []).map((l: Row) => l.updated_at).sort().pop();
+  const liftUpdated = (lifts ?? [])
+    .map((l: Row) => l.updated_at)
+    .sort()
+    .pop();
   const liftText = lifts?.length
     ? `Laatst bijgewerkt ${liftUpdated ? ago(liftUpdated, now) : 'onbekend'}. Dicht: ${closed.map((l: Row) => l.name).join(', ') || 'niets'}.`
     : 'Liftstatus onbekend.';
@@ -88,7 +113,10 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
   const soipenText = opts.soipen ?? (await soipenLive(db, now));
 
   const locText = (locations ?? [])
-    .map((l: Row) => `- ${name.get(l.user_id) ?? '?'}: ${l.lat.toFixed(4)}, ${l.lng.toFixed(4)} (${ago(l.updated_at, now)})`)
+    .map(
+      (l: Row) =>
+        `- ${name.get(l.user_id) ?? '?'}: ${l.lat.toFixed(4)}, ${l.lng.toFixed(4)} (${ago(l.updated_at, now)})`,
+    )
     .join('\n');
 
   // Database places carry menus; map places (OpenStreetMap + Google) carry cuisine, mountain and score.
@@ -101,7 +129,12 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
   const placesText = (menuChars: number) =>
     [
       ...dbPlaces.map((p: Row) => {
-        const menu = p.menu_text && menuChars > 0 ? `\n  Menu: ${String(p.menu_text).slice(0, menuChars)}` : p.menu_url ? ` (menu: ${p.menu_url})` : '';
+        const menu =
+          p.menu_text && menuChars > 0
+            ? `\n  Menu: ${String(p.menu_text).slice(0, menuChars)}`
+            : p.menu_url
+              ? ` (menu: ${p.menu_url})`
+              : '';
         return `- ${p.name} [${facts(byOsm.get(p.osm_id), p.kind)}]${menu}`;
       }),
       ...mapOnly.map((p) => `- ${p.name} [${facts(p, p.kind)}]`),
@@ -109,7 +142,9 @@ export async function buildContext(db: SupabaseClient, now: Date, opts: { weathe
 
   const assemble = (menuChars: number) =>
     [
-      `# Nu\n${today}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} in Bad Gastein. Reis: zo 28 feb – za 6 mrt 2027, 10 personen, Panorama Spa Lodges (Das Schiller), Kötschachtaler Straße 5.\nDagen: ${tripDays().map((d) => `${d.label} = ${d.date}`).join(', ')}.`,
+      `# Nu\n${today}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} in Bad Gastein. Reis: zo 28 feb – za 6 mrt 2027, 10 personen, Panorama Spa Lodges (Das Schiller), Kötschachtaler Straße 5.\nDagen: ${tripDays()
+        .map((d) => `${d.label} = ${d.date}`)
+        .join(', ')}.`,
       `# Planning\n${planning.join('\n') || 'Nog niets gepland.'}`,
       `# Huis\n${houseText}`,
       `# Liften\n${liftText}`,

@@ -1,16 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alertFor, checkClientErrors, checkHttp, checkJobs, checkLifts, checkPush, checkReminders, checkSettings, checkSoipie,
-  EXPECTED_JOBS, type JobInfo, type Snapshot,
+  alertFor,
+  checkClientErrors,
+  checkHttp,
+  checkJobs,
+  checkLifts,
+  checkPush,
+  checkReminders,
+  checkSettings,
+  checkSoipie,
+  EXPECTED_JOBS,
+  type JobInfo,
+  type Snapshot,
 } from '../../supabase/functions/_shared/health';
 
 const now = new Date('2027-03-01T10:00:00Z');
 const URL_ = 'https://abc.supabase.co';
 const snap = (over: Partial<Snapshot> = {}): Snapshot => ({
-  functions_url: `${URL_}/functions/v1`, hook_secret: 's3cret', jobs: [], http: [], ...over,
+  functions_url: `${URL_}/functions/v1`,
+  hook_secret: 's3cret',
+  jobs: [],
+  http: [],
+  ...over,
 });
 const job = (name: string, over: Partial<JobInfo> = {}): JobInfo => ({
-  name, active: true, last_status: 'succeeded', last_run: '2027-03-01T09:50:00Z', failed_24h: 0, ...over,
+  name,
+  active: true,
+  last_status: 'succeeded',
+  last_run: '2027-03-01T09:50:00Z',
+  failed_24h: 0,
+  ...over,
 });
 
 describe('healthcheck verdicts', () => {
@@ -23,13 +42,27 @@ describe('healthcheck verdicts', () => {
 
   it('catches a hook secret that differs from the function secret, and a wrong functions url', () => {
     expect(checkSettings(snap(), URL_, 'other').level).toBe('fail');
-    expect(checkSettings(snap({ functions_url: 'https://old.supabase.co/functions/v1' }), URL_, null).level).toBe('fail');
+    expect(checkSettings(snap({ functions_url: 'https://old.supabase.co/functions/v1' }), URL_, null).level).toBe(
+      'fail',
+    );
     expect(checkSettings(snap(), URL_, 's3cret').level).toBe('ok');
   });
 
   it('checks every cron job: present, active, recent, not failing', () => {
-    expect(checkJobs(EXPECTED_JOBS.map((n) => job(n)), now).level).toBe('ok');
-    const bad = checkJobs([job('vote-reminder', { active: false }), job('lift-status', { failed_24h: 3, last_status: 'failed' }), job('soipen-comment', { last_run: '2027-02-28T10:00:00Z' })], now);
+    expect(
+      checkJobs(
+        EXPECTED_JOBS.map((n) => job(n)),
+        now,
+      ).level,
+    ).toBe('ok');
+    const bad = checkJobs(
+      [
+        job('vote-reminder', { active: false }),
+        job('lift-status', { failed_24h: 3, last_status: 'failed' }),
+        job('soipen-comment', { last_run: '2027-02-28T10:00:00Z' }),
+      ],
+      now,
+    );
     expect(bad.level).toBe('fail');
     expect(bad.detail).toContain('vote-reminder staat uit');
     expect(bad.detail).toContain('lift-status faalde 3×');
@@ -38,7 +71,12 @@ describe('healthcheck verdicts', () => {
   });
 
   it('treats refused function calls as broken, timeouts as normal', () => {
-    expect(checkHttp([{ status: '200', count: 50 }, { status: 'timeout', count: 4 }]).level).toBe('ok');
+    expect(
+      checkHttp([
+        { status: '200', count: 50 },
+        { status: 'timeout', count: 4 },
+      ]).level,
+    ).toBe('ok');
     expect(checkHttp([{ status: '403', count: 2 }]).level).toBe('fail');
     expect(checkHttp([{ status: '404', count: 1 }]).level).toBe('fail');
     expect(checkHttp([{ status: '502', count: 5 }]).level).toBe('warn');
@@ -67,7 +105,10 @@ describe('healthcheck verdicts', () => {
 
   it('alerts the admins only when something is off', () => {
     expect(alertFor([{ name: 'A', level: 'ok', detail: '' }])).toBeNull();
-    const a = alertFor([{ name: 'Liftstatus', level: 'fail', detail: 'oud' }, { name: 'App-fouten', level: 'warn', detail: '2' }])!;
+    const a = alertFor([
+      { name: 'Liftstatus', level: 'fail', detail: 'oud' },
+      { name: 'App-fouten', level: 'warn', detail: '2' },
+    ])!;
     expect(a.title).toBe('🚨 Healthcheck: 1 probleem');
     expect(a.body).toBe('❌ Liftstatus: oud\n⚠️ App-fouten: 2');
   });

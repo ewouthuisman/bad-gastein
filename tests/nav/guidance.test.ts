@@ -4,13 +4,37 @@ import { buildGuide } from '../../src/features/nav/plan';
 import type { GEdge } from '../../src/features/nav/types';
 
 // About 1110 m per 0.01° of latitude.
-const edge = (id: string, geometry: [number, number][], kind: GEdge['kind'] = 'piste'): GEdge => ({ id, from: id, to: id, kind, lengthM: 0, geometry });
+const edge = (id: string, geometry: [number, number][], kind: GEdge['kind'] = 'piste'): GEdge => ({
+  id,
+  from: id,
+  to: id,
+  kind,
+  lengthM: 0,
+  geometry,
+});
 
 describe('guidance', () => {
   const drawn = [
-    edge('S:start', [[47.1, 13.1], [47.101, 13.1]], 'link'),
-    edge('lift', [[47.101, 13.1], [47.111, 13.1]], 'lift'),
-    edge('piste', [[47.111, 13.1], [47.111, 13.11]]),
+    edge(
+      'S:start',
+      [
+        [47.1, 13.1],
+        [47.101, 13.1],
+      ],
+      'link',
+    ),
+    edge(
+      'lift',
+      [
+        [47.101, 13.1],
+        [47.111, 13.1],
+      ],
+      'lift',
+    ),
+    edge('piste', [
+      [47.111, 13.1],
+      [47.111, 13.11],
+    ]),
   ];
   const guide = buildGuide(
     drawn,

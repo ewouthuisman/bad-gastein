@@ -1,10 +1,13 @@
 name: CI
 
 # Runs on every pull request, and before every production deploy (deploy.yml and deploy-supabase.yml call it).
-# - app: unit tests and a production build
+# The jobs below are required checks on main (a ruleset in Settings → Rules): a pull request cannot merge while one fails.
+# - lint: ESLint and Prettier
+# - app: type-check, unit tests (Vitest) and a production build
+# - e2e: Playwright in a phone viewport, iPhone (WebKit) and Android (Chromium), against a production build
 # - database: all migrations on a fresh local Supabase, then the pgTAP/RLS tests. A migration that does not apply
 #   cleanly fails here instead of halfway through `supabase db push` on the live project.
-# - edge functions: type-check every function with Deno
+# - functions: type-check every edge function with Deno, and the Deno tests in supabase/functions/_tests
 on:
   pull_request:
   workflow_call:
@@ -15,6 +18,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Prettier
+        run: npm run format:check
+
   app:
     runs-on: ubuntu-latest
     steps:
@@ -24,8 +41,31 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx vitest run
+      - name: Type-check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npx vitest run
       - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: End-to-end tests
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
 
   database:
     runs-on: ubuntu-latest
@@ -41,6 +81,9 @@ jobs:
 
   functions:
     runs-on: ubuntu-latest
+    env:
+      # The functions import with npm: specifiers; the app's package.json is not theirs.
+      DENO_NO_PACKAGE_JSON: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
@@ -49,3 +92,6 @@ jobs:
       - name: Type-check edge functions
         working-directory: supabase/functions
         run: deno check --node-modules-dir=auto */index.ts
+      - name: Edge function tests
+        working-directory: supabase/functions
+        run: deno test --allow-env --allow-read _tests/

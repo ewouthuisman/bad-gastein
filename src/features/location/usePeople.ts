@@ -20,7 +20,10 @@ export function usePeople(): MapPerson[] {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const { data } = await supabase.from('profiles').select('id, display_name, color, locations(lat, lng, updated_at)').order('display_name');
+      const { data } = await supabase
+        .from('profiles')
+        .select('id, display_name, color, locations(lat, lng, updated_at)')
+        .order('display_name');
       if (cancelled || !data) return;
       setPeople(
         (data as unknown as Row[]).map((r) => ({

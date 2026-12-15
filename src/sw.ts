@@ -13,7 +13,10 @@ precacheAndRoute(self.__WB_MANIFEST);
 // Map tiles, fonts and sprites: keep what people have looked at, so the map works without signal on the mountain.
 registerRoute(
   ({ url }) => url.hostname === 'tiles.openfreemap.org' && !url.pathname.startsWith('/styles/'),
-  new CacheFirst({ cacheName: 'map-tiles', plugins: [new ExpirationPlugin({ maxEntries: 4000, maxAgeSeconds: 60 * 60 * 24 * 60 })] }),
+  new CacheFirst({
+    cacheName: 'map-tiles',
+    plugins: [new ExpirationPlugin({ maxEntries: 4000, maxAgeSeconds: 60 * 60 * 24 * 60 })],
+  }),
 );
 registerRoute(
   ({ url }) => url.hostname === 'tiles.openfreemap.org' && url.pathname.startsWith('/styles/'),

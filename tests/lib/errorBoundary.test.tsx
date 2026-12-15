@@ -25,7 +25,11 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('ErrorBoundary', () => {
   it('shows a recovery screen instead of a white page, and reports the crash', async () => {
-    render(<ErrorBoundary name="berg"><Bomb /></ErrorBoundary>);
+    render(
+      <ErrorBoundary name="berg">
+        <Bomb />
+      </ErrorBoundary>,
+    );
     expect(screen.getByRole('alert')).toHaveTextContent('Er ging iets mis');
     expect(screen.getByRole('button', { name: 'Opnieuw laden' })).toBeInTheDocument();
     await vi.waitFor(() => expect(insert).toHaveBeenCalledTimes(1));
@@ -34,14 +38,22 @@ describe('ErrorBoundary', () => {
   });
 
   it('can try again without reloading', async () => {
-    render(<ErrorBoundary name="huis"><Bomb /></ErrorBoundary>);
+    render(
+      <ErrorBoundary name="huis">
+        <Bomb />
+      </ErrorBoundary>,
+    );
     explode = false;
     await userEvent.click(screen.getByRole('button', { name: 'Opnieuw proberen' }));
     expect(screen.getByText('werkt weer')).toBeInTheDocument();
   });
 
   it('renders nothing in silent mode', () => {
-    const { container } = render(<ErrorBoundary name="bar-dwell" silent><Bomb /></ErrorBoundary>);
+    const { container } = render(
+      <ErrorBoundary name="bar-dwell" silent>
+        <Bomb />
+      </ErrorBoundary>,
+    );
     expect(container).toBeEmptyDOMElement();
   });
 });

@@ -6,7 +6,11 @@ const options = [
   { id: 'o2', label: 'Aeroplanstadl' },
   { id: 'o3', label: 'Bergstadl' },
 ];
-const names = new Map([['u1', 'Sanne'], ['u2', 'Anna'], ['u3', 'Bram']]);
+const names = new Map([
+  ['u1', 'Sanne'],
+  ['u2', 'Anna'],
+  ['u3', 'Bram'],
+]);
 
 describe('tally', () => {
   it('counts votes per option, most first, ties by label', () => {

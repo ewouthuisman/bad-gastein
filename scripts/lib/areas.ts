@@ -18,14 +18,18 @@ export function assignAreas(graph: SkiGraph): void {
     const seen = new Set(seeds.map((n) => n.id));
     const stack = [...seen];
     while (stack.length) {
-      for (const next of adj.get(stack.pop()!) ?? []) if (!seen.has(next)) (seen.add(next), stack.push(next));
+      for (const next of adj.get(stack.pop()!) ?? [])
+        if (!seen.has(next)) {
+          seen.add(next);
+          stack.push(next);
+        }
     }
     for (const id of seen) byId.get(id)!.area = area.key;
   }
 }
 
 /** Mountain lodges OSM maps as town restaurants (no piste node within reach) but that belong to a ski area. */
-const AREA_OVERRIDES: Record<string, AreaKey> = { 'Windischgrätzhöhe': 'graukogel' };
+const AREA_OVERRIDES: Record<string, AreaKey> = { Windischgrätzhöhe: 'graukogel' };
 
 /** Keep the house, places on the piste network of the four areas, and anything within walking distance of the house. */
 export function filterPlaces(places: Place[], graph: SkiGraph): Place[] {
@@ -64,7 +68,11 @@ export function linkValleyEnds(graph: SkiGraph, maxM = VALLEY_WALK_M): number {
     const home = new Set([anchor.id]);
     const stack = [anchor.id];
     while (stack.length) {
-      for (const prev of rev.get(stack.pop()!) ?? []) if (!home.has(prev)) (home.add(prev), stack.push(prev));
+      for (const prev of rev.get(stack.pop()!) ?? [])
+        if (!home.has(prev)) {
+          home.add(prev);
+          stack.push(prev);
+        }
     }
     const stations = graph.edges
       .filter((e) => e.kind === 'lift' && home.has(e.from) && byId.get(e.from)?.area === area.key)
@@ -75,8 +83,21 @@ export function linkValleyEnds(graph: SkiGraph, maxM = VALLEY_WALK_M): number {
     for (const end of ends) {
       const best = stations.map((s) => ({ s, d: haversineM(end, s) })).sort((a, b) => a.d - b.d)[0];
       if (!best || best.d > maxM) continue;
-      for (const [a, b] of [[end, best.s], [best.s, end]]) {
-        graph.edges.push({ id: `V:${a.id}:${b.id}`, from: a.id, to: b.id, kind: 'link', lengthM: best.d, geometry: [[a.lat, a.lng], [b.lat, b.lng]] });
+      for (const [a, b] of [
+        [end, best.s],
+        [best.s, end],
+      ]) {
+        graph.edges.push({
+          id: `V:${a.id}:${b.id}`,
+          from: a.id,
+          to: b.id,
+          kind: 'link',
+          lengthM: best.d,
+          geometry: [
+            [a.lat, a.lng],
+            [b.lat, b.lng],
+          ],
+        });
       }
       added++;
     }

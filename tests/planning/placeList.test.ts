@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { cuisineOf, formatWalk, groupByCuisine, walkFromHouse } from '../../src/features/planning/placeList';
 import type { AppPlace } from '../../src/features/map/places';
 
-const place = (name: string, extra: Partial<AppPlace> = {}): AppPlace => ({ id: name, name, kind: 'dinner', lat: 47.116, lng: 13.139, nodeId: null, ...extra });
+const place = (name: string, extra: Partial<AppPlace> = {}): AppPlace => ({
+  id: name,
+  name,
+  kind: 'dinner',
+  lat: 47.116,
+  lng: 13.139,
+  nodeId: null,
+  ...extra,
+});
 const house = place('Huis', { kind: 'house', lat: 47.1159, lng: 13.1389 });
 
 describe('cuisineOf', () => {
@@ -13,11 +21,13 @@ describe('cuisineOf', () => {
   });
 
   it('falls back on Google, then the name, then the slopes', () => {
-    expect(cuisineOf(place('X', { google: { placeId: 'g', primaryType: 'italian_restaurant', tags: [], fetchedAt: '' } }))).toBe('Italiaans & pizza');
+    expect(
+      cuisineOf(place('X', { google: { placeId: 'g', primaryType: 'italian_restaurant', tags: [], fetchedAt: '' } })),
+    ).toBe('Italiaans & pizza');
     expect(cuisineOf(place('Gatz Tapas & Steaks'))).toBe('Steak & grill');
     expect(cuisineOf(place('Graukogel Alm'))).toBe('Oostenrijks');
     expect(cuisineOf(place('Gipfelrestaurant', { kind: 'restaurant', nodeId: 'n' }))).toBe('Oostenrijks');
-    expect(cuisineOf(place('Ginger n\' Gin'))).toBe('Overig');
+    expect(cuisineOf(place("Ginger n' Gin"))).toBe('Overig');
   });
 });
 

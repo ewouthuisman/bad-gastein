@@ -13,7 +13,12 @@ function ConfigField({ k, label, hint }: { k: string; label: string; hint: strin
   const [value, setValue] = useState('');
   const [state, setState] = useState<string | null>(null);
   useEffect(() => {
-    void supabase.from('app_config').select('value').eq('key', k).maybeSingle().then(({ data }) => setValue((data?.value as string) ?? ''));
+    void supabase
+      .from('app_config')
+      .select('value')
+      .eq('key', k)
+      .maybeSingle()
+      .then(({ data }) => setValue((data?.value as string) ?? ''));
   }, [k]);
   async function save() {
     const { error } = await supabase.from('app_config').update({ value: value.trim() }).eq('key', k);
@@ -21,10 +26,15 @@ function ConfigField({ k, label, hint }: { k: string; label: string; hint: strin
   }
   return (
     <div className="field">
-      <label className="field">{label}<input value={value} onChange={(e) => setValue(e.target.value)} /></label>
+      <label className="field">
+        {label}
+        <input value={value} onChange={(e) => setValue(e.target.value)} />
+      </label>
       <p className="muted">{hint}</p>
       <div className="row">
-        <button type="button" className="btn small primary" onClick={() => void save()}>Opslaan</button>
+        <button type="button" className="btn small primary" onClick={() => void save()}>
+          Opslaan
+        </button>
         {state && <span className="muted">{state}</span>}
       </div>
     </div>
@@ -60,11 +70,21 @@ export function AdminPage() {
   return (
     <section className="page">
       <h1>Beheer</h1>
-      <p><Link to="/kaart">← Terug</Link></p>
+      <p>
+        <Link to="/kaart">← Terug</Link>
+      </p>
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Instellingen</h2>
-        <ConfigField k="group_code" label="Groepscode" hint="Nodig om een account te maken. Deel hem alleen met de groep." />
-        <ConfigField k="piste_map_url" label="Link naar officiële pistekaart (PDF)" hint="Plak hier de PDF-link zodra Skigastein de winterkaart publiceert." />
+        <ConfigField
+          k="group_code"
+          label="Groepscode"
+          hint="Nodig om een account te maken. Deel hem alleen met de groep."
+        />
+        <ConfigField
+          k="piste_map_url"
+          label="Link naar officiële pistekaart (PDF)"
+          hint="Plak hier de PDF-link zodra Skigastein de winterkaart publiceert."
+        />
       </div>
       <Health />
       <LlmLog />

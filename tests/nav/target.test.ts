@@ -3,7 +3,16 @@ import { targetForEdge, targetForStatus, targetHref } from '../../src/features/n
 import type { GEdge, SkiGraph } from '../../src/features/nav/types';
 
 const e = (id: string, from: string, to: string, extra: Partial<GEdge>): GEdge => ({
-  id, from, to, kind: 'piste', lengthM: 100, geometry: [[47.1, 13.1], [47.09, 13.1]], ...extra,
+  id,
+  from,
+  to,
+  kind: 'piste',
+  lengthM: 100,
+  geometry: [
+    [47.1, 13.1],
+    [47.09, 13.1],
+  ],
+  ...extra,
 });
 
 const graph: SkiGraph = {

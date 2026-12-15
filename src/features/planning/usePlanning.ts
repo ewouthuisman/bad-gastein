@@ -12,7 +12,11 @@ export interface PlanningData {
   names: Map<string, string>;
 }
 
-const PLACE_KIND: Record<string, PlaceKind> = { lunch_place: 'restaurant', apres_place: 'apres', dinner_place: 'dinner' };
+const PLACE_KIND: Record<string, PlaceKind> = {
+  lunch_place: 'restaurant',
+  apres_place: 'apres',
+  dinner_place: 'dinner',
+};
 
 export function usePlanning(day: string) {
   const [data, setData] = useState<PlanningData>({ polls: [], options: [], votes: [], names: new Map() });
@@ -23,8 +27,15 @@ export function usePlanning(day: string) {
     const ids = (polls ?? []).map((p) => p.id);
     const none = ['00000000-0000-0000-0000-000000000000'];
     const [{ data: options }, { data: votes }, { data: profiles }] = await Promise.all([
-      supabase.from('poll_options').select('id, poll_id, label, value, place_id, created_by').in('poll_id', ids.length ? ids : none).order('created_at'),
-      supabase.from('votes').select('poll_id, user_id, option_id').in('poll_id', ids.length ? ids : none),
+      supabase
+        .from('poll_options')
+        .select('id, poll_id, label, value, place_id, created_by')
+        .in('poll_id', ids.length ? ids : none)
+        .order('created_at'),
+      supabase
+        .from('votes')
+        .select('poll_id, user_id, option_id')
+        .in('poll_id', ids.length ? ids : none),
       supabase.from('profiles').select('id, display_name'),
     ]);
     setData({
@@ -56,8 +67,16 @@ export function usePlanning(day: string) {
   };
 
   const vote = (userId: string, pollId: string, optionId: string) =>
-    run(supabase.from('votes').upsert({ poll_id: pollId, user_id: userId, option_id: optionId, updated_at: new Date().toISOString() }, { onConflict: 'poll_id,user_id' }));
-  const decide = (pollId: string, optionId: string) => run(supabase.rpc('decide_poll', { p_poll: pollId, p_option: optionId }));
+    run(
+      supabase
+        .from('votes')
+        .upsert(
+          { poll_id: pollId, user_id: userId, option_id: optionId, updated_at: new Date().toISOString() },
+          { onConflict: 'poll_id,user_id' },
+        ),
+    );
+  const decide = (pollId: string, optionId: string) =>
+    run(supabase.rpc('decide_poll', { p_poll: pollId, p_option: optionId }));
   const removeOption = (optionId: string) => run(supabase.from('poll_options').delete().eq('id', optionId));
   const addPoll = async (day: string, kind: string) => {
     const { data: created } = await supabase.from('polls').insert({ day, kind }).select('id').single();
@@ -73,7 +92,9 @@ export function usePlanning(day: string) {
     let placeId: string | undefined;
     let label: string;
     if ('text' in p) {
-      await run(supabase.from('poll_options').insert({ poll_id: poll.id, label: p.text, value: p.text, created_by: userId }));
+      await run(
+        supabase.from('poll_options').insert({ poll_id: poll.id, label: p.text, value: p.text, created_by: userId }),
+      );
       return;
     }
     if ('place' in p) {
@@ -86,7 +107,15 @@ export function usePlanning(day: string) {
       if (!placeId) {
         const { data: created } = await supabase
           .from('places')
-          .insert({ name: p.place.name, kind: p.place.kind, lat: p.place.lat, lng: p.place.lng, osm_id: p.place.osmId ?? null, website: p.place.website ?? null, created_by: userId })
+          .insert({
+            name: p.place.name,
+            kind: p.place.kind,
+            lat: p.place.lat,
+            lng: p.place.lng,
+            osm_id: p.place.osmId ?? null,
+            website: p.place.website ?? null,
+            created_by: userId,
+          })
           .select('id')
           .single();
         placeId = created?.id;
@@ -100,7 +129,9 @@ export function usePlanning(day: string) {
         .single();
       placeId = created?.id;
     }
-    await run(supabase.from('poll_options').insert({ poll_id: poll.id, label, place_id: placeId ?? null, created_by: userId }));
+    await run(
+      supabase.from('poll_options').insert({ poll_id: poll.id, label, place_id: placeId ?? null, created_by: userId }),
+    );
   }
 
   return { ...data, error, addPoll, vote, decide, undecide, reset, propose, removeOption };

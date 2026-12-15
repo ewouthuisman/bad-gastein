@@ -47,17 +47,26 @@ export function pisteGeoJson(g: SkiGraph): { pistes: FC; lifts: FC } {
     const k = e.id.replace(/r$/, '');
     if (seen.has(k)) continue;
     seen.add(k);
-    if (e.kind === 'piste') pistes.push(line(e.geometry, { id: k, color: PISTE_COLOR[e.difficulty ?? 'intermediate'], ref: e.ref ?? '' }));
+    if (e.kind === 'piste')
+      pistes.push(line(e.geometry, { id: k, color: PISTE_COLOR[e.difficulty ?? 'intermediate'], ref: e.ref ?? '' }));
     else if (e.kind === 'lift') lifts.push(line(e.geometry, { id: k, name: e.name ?? '' }));
   }
-  return { pistes: { type: 'FeatureCollection', features: pistes }, lifts: { type: 'FeatureCollection', features: lifts } };
+  return {
+    pistes: { type: 'FeatureCollection', features: pistes },
+    lifts: { type: 'FeatureCollection', features: lifts },
+  };
 }
 
 export function placesGeoJson(places: AppPlace[], filters: Set<MapFilter>): FC {
   return {
     type: 'FeatureCollection',
     features: places
-      .filter((p) => p.kind === 'house' || p.kind === 'other' || (p.kind === 'dinner' ? filters.has('restaurant') : filters.has(p.kind as MapFilter)))
+      .filter(
+        (p) =>
+          p.kind === 'house' ||
+          p.kind === 'other' ||
+          (p.kind === 'dinner' ? filters.has('restaurant') : filters.has(p.kind as MapFilter)),
+      )
       .map((p) => ({
         type: 'Feature',
         properties: { id: p.id, name: p.name, color: PLACE_COLOR[p.kind] },
@@ -67,7 +76,12 @@ export function placesGeoJson(places: AppPlace[], filters: Set<MapFilter>): FC {
 }
 
 export const initials = (name: string) =>
-  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
 
 export function peopleGeoJson(people: MapPerson[], now: Date): FC {
   return {
@@ -76,11 +90,13 @@ export function peopleGeoJson(people: MapPerson[], now: Date): FC {
       if (p.lat == null || p.lng == null || !p.updatedAt) return [];
       const f = locationFreshness(p.updatedAt, now);
       if (f === 'hidden') return [];
-      return [{
-        type: 'Feature' as const,
-        properties: { id: p.id, initials: initials(p.name), color: p.color, opacity: f === 'stale' ? 0.4 : 1 },
-        geometry: { type: 'Point' as const, coordinates: [p.lng, p.lat] },
-      }];
+      return [
+        {
+          type: 'Feature' as const,
+          properties: { id: p.id, initials: initials(p.name), color: p.color, opacity: f === 'stale' ? 0.4 : 1 },
+          geometry: { type: 'Point' as const, coordinates: [p.lng, p.lat] },
+        },
+      ];
     }),
   };
 }

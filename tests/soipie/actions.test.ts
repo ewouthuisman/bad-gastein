@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { historyNote, isExpired, mergePlaces, parseAction, parseDay, resolveAction, type World } from '../../supabase/functions/_shared/actions.ts';
+import {
+  historyNote,
+  isExpired,
+  mergePlaces,
+  parseAction,
+  parseDay,
+  resolveAction,
+  type World,
+} from '../../supabase/functions/_shared/actions.ts';
 import { viennaToUtc } from '../../supabase/functions/_shared/time.ts';
 
 // Wed 3 Mar 2027, 15:00 in Bad Gastein.
@@ -49,7 +57,9 @@ const resolve = (raw: Record<string, unknown>, over?: Partial<World>) => resolve
 
 describe('parseAction', () => {
   it('splits the marker off the reply', () => {
-    const r = parseAction('Fondue? Drie opties.\n[[actie:{"type":"stemming","dag":"morgen","soort":"dinner_place","opties":["A","B"]}]]');
+    const r = parseAction(
+      'Fondue? Drie opties.\n[[actie:{"type":"stemming","dag":"morgen","soort":"dinner_place","opties":["A","B"]}]]',
+    );
     expect(r.text).toBe('Fondue? Drie opties.');
     expect(r.raw).toEqual({ type: 'stemming', dag: 'morgen', soort: 'dinner_place', opties: ['A', 'B'] });
   });
@@ -73,10 +83,17 @@ describe('parseDay', () => {
 
 describe('poll', () => {
   it('puts places on tomorrow’s dinner poll: map places that are not in the database yet come along', () => {
-    const r = resolve({ type: 'stemming', dag: 'morgen', soort: 'dinner_place', opties: ['Schweizerhaus', 'Gasthaus Bärenhof', 'Thuis koken'] });
+    const r = resolve({
+      type: 'stemming',
+      dag: 'morgen',
+      soort: 'dinner_place',
+      opties: ['Schweizerhaus', 'Gasthaus Bärenhof', 'Thuis koken'],
+    });
     expect(r.ok).toBe(true);
     if (!r.ok || r.proposal.kind !== 'poll') return;
-    expect(r.proposal.summary).toBe("Stemming 'Avondeten do 4 mrt' klaarzetten met 2 nieuwe opties: Schweizerhaus en Gasthaus Bärenhof? Iedereen krijgt een melding.");
+    expect(r.proposal.summary).toBe(
+      "Stemming 'Avondeten do 4 mrt' klaarzetten met 2 nieuwe opties: Schweizerhaus en Gasthaus Bärenhof? Iedereen krijgt een melding.",
+    );
     expect(r.proposal.payload.pollId).toBe('p-dinner-do');
     expect(r.proposal.payload.add).toEqual([
       { label: 'Schweizerhaus', place: expect.objectContaining({ osmId: 'node/4' }) },
@@ -87,21 +104,37 @@ describe('poll', () => {
 
   it('uses the database row of a place that has one', () => {
     const r = resolve({ type: 'stemming', dag: 'do', soort: 'avondeten', opties: ['wengeralm'] });
-    expect(r.ok && r.proposal.kind === 'poll' && r.proposal.payload.add).toEqual([{ label: 'Wengeralm', placeId: 'pl-weng' }]);
+    expect(r.ok && r.proposal.kind === 'poll' && r.proposal.payload.add).toEqual([
+      { label: 'Wengeralm', placeId: 'pl-weng' },
+    ]);
   });
 
   it('refuses places it does not know, ambiguous names, decided polls and days outside the trip', () => {
-    expect(resolve({ type: 'stemming', dag: 'morgen', soort: 'dinner_place', opties: ['Fondue Palast'] })).toEqual({ ok: false, error: expect.stringContaining('ken ik niet als plek') });
-    expect(resolve({ type: 'stemming', dag: 'morgen', soort: 'dinner_place', opties: ['Salzburger'] })).toEqual({ ok: false, error: expect.stringContaining('kan van alles zijn') });
-    expect(resolve({ type: 'stemming', dag: 'vandaag', soort: 'lunch', opties: ['Hamko Hütte'] })).toEqual({ ok: false, error: expect.stringContaining('al besloten') });
-    expect(resolve({ type: 'stemming', dag: '2027-03-09', soort: 'lunch', opties: [] })).toEqual({ ok: false, error: expect.stringContaining('dagen van de reis') });
+    expect(resolve({ type: 'stemming', dag: 'morgen', soort: 'dinner_place', opties: ['Fondue Palast'] })).toEqual({
+      ok: false,
+      error: expect.stringContaining('ken ik niet als plek'),
+    });
+    expect(resolve({ type: 'stemming', dag: 'morgen', soort: 'dinner_place', opties: ['Salzburger'] })).toEqual({
+      ok: false,
+      error: expect.stringContaining('kan van alles zijn'),
+    });
+    expect(resolve({ type: 'stemming', dag: 'vandaag', soort: 'lunch', opties: ['Hamko Hütte'] })).toEqual({
+      ok: false,
+      error: expect.stringContaining('al besloten'),
+    });
+    expect(resolve({ type: 'stemming', dag: '2027-03-09', soort: 'lunch', opties: [] })).toEqual({
+      ok: false,
+      error: expect.stringContaining('dagen van de reis'),
+    });
   });
 
   it('lets only admins create a missing poll', () => {
     const raw = { type: 'stemming', dag: '2027-02-28', soort: 'dinner_place', opties: ['Schweizerhaus'] };
     expect(resolve(raw)).toEqual({ ok: false, error: expect.stringContaining('alleen een admin') });
     const r = resolve(raw, { isAdmin: true });
-    expect(r.ok && r.proposal.summary).toBe("Stemming 'Avondeten zo 28 feb' aanmaken met 1 nieuwe optie: Schweizerhaus? Iedereen krijgt een melding.");
+    expect(r.ok && r.proposal.summary).toBe(
+      "Stemming 'Avondeten zo 28 feb' aanmaken met 1 nieuwe optie: Schweizerhaus? Iedereen krijgt een melding.",
+    );
     expect(r.ok && r.proposal.kind === 'poll' && r.proposal.payload.pollId).toBeNull();
   });
 
@@ -114,7 +147,9 @@ describe('poll', () => {
 describe('vote', () => {
   it('changes an existing vote and says from what', () => {
     const r = resolve({ type: 'stem', dag: 'morgen', soort: 'lunch_place', optie: 'Wengeralm' });
-    expect(r.ok && r.proposal.summary).toBe("Je stem bij 'Lunch do 4 mrt' wijzigen van 'Hamko Hütte' naar 'Wengeralm'?");
+    expect(r.ok && r.proposal.summary).toBe(
+      "Je stem bij 'Lunch do 4 mrt' wijzigen van 'Hamko Hütte' naar 'Wengeralm'?",
+    );
     expect(r.ok && r.proposal.payload).toMatchObject({ pollId: 'p-lunch-do', optionId: 'o-weng' });
   });
 
@@ -124,9 +159,18 @@ describe('vote', () => {
   });
 
   it('refuses unknown options, decided polls and a vote that is already there', () => {
-    expect(resolve({ type: 'stem', dag: 'morgen', soort: 'lunch', optie: 'Pizza' })).toEqual({ ok: false, error: expect.stringContaining('Opties: Wengeralm en Hamko Hütte') });
-    expect(resolve({ type: 'stem', dag: 'vandaag', soort: 'lunch', optie: 'Wengeralm' })).toEqual({ ok: false, error: expect.stringContaining('al besloten') });
-    expect(resolve({ type: 'stem', dag: 'morgen', soort: 'lunch', optie: 'Hamko' })).toEqual({ ok: false, error: expect.stringContaining('je stemt al') });
+    expect(resolve({ type: 'stem', dag: 'morgen', soort: 'lunch', optie: 'Pizza' })).toEqual({
+      ok: false,
+      error: expect.stringContaining('Opties: Wengeralm en Hamko Hütte'),
+    });
+    expect(resolve({ type: 'stem', dag: 'vandaag', soort: 'lunch', optie: 'Wengeralm' })).toEqual({
+      ok: false,
+      error: expect.stringContaining('al besloten'),
+    });
+    expect(resolve({ type: 'stem', dag: 'morgen', soort: 'lunch', optie: 'Hamko' })).toEqual({
+      ok: false,
+      error: expect.stringContaining('je stemt al'),
+    });
   });
 });
 
@@ -134,7 +178,11 @@ describe('reminder', () => {
   it('sets one for yourself in Bad Gastein time', () => {
     const r = resolve({ type: 'herinnering', dag: 'vandaag', tijd: '16:00', tekst: 'Naar de spa', voor: 'ik' });
     expect(r.ok && r.proposal.summary).toBe("Herinnering voor jou, vandaag 16:00: 'Naar de spa'?");
-    expect(r.ok && r.proposal.payload).toEqual({ dueAt: '2027-03-03T15:00:00.000Z', text: 'Naar de spa', recipients: ['u1'] });
+    expect(r.ok && r.proposal.payload).toEqual({
+      dueAt: '2027-03-03T15:00:00.000Z',
+      text: 'Naar de spa',
+      recipients: ['u1'],
+    });
   });
 
   it('a time already past without a day means tomorrow', () => {
@@ -147,36 +195,70 @@ describe('reminder', () => {
     expect(all.ok && all.proposal.payload).toMatchObject({ recipients: null });
     const some = resolve({ type: 'herinnering', dag: 'vandaag', tijd: '19:00', tekst: 'Eten!', voor: ['Bram', 'ik'] });
     expect(some.ok && some.proposal.summary).toBe("Herinnering voor Bram en jou, vandaag 19:00: 'Eten!'?");
-    expect(resolve({ type: 'herinnering', dag: 'vandaag', tijd: '19:00', tekst: 'x', voor: 'Kees' })).toEqual({ ok: false, error: expect.stringContaining('ken ik niet') });
+    expect(resolve({ type: 'herinnering', dag: 'vandaag', tijd: '19:00', tekst: 'x', voor: 'Kees' })).toEqual({
+      ok: false,
+      error: expect.stringContaining('ken ik niet'),
+    });
   });
 
   it('refuses the past and the far future', () => {
-    expect(resolve({ type: 'herinnering', dag: 'vandaag', tijd: '10:00', tekst: 'x' })).toEqual({ ok: false, error: '10:00 is al geweest.' });
-    expect(resolve({ type: 'herinnering', dag: '2027-03-20', tijd: '10:00', tekst: 'x' })).toEqual({ ok: false, error: expect.stringContaining('7 dagen') });
+    expect(resolve({ type: 'herinnering', dag: 'vandaag', tijd: '10:00', tekst: 'x' })).toEqual({
+      ok: false,
+      error: '10:00 is al geweest.',
+    });
+    expect(resolve({ type: 'herinnering', dag: '2027-03-20', tijd: '10:00', tekst: 'x' })).toEqual({
+      ok: false,
+      error: expect.stringContaining('7 dagen'),
+    });
   });
 });
 
 describe('ping, drink and place', () => {
   it('pings someone else by first name', () => {
-    expect(resolve({ type: 'ping', wie: 'bram' })).toEqual({ ok: true, proposal: { kind: 'ping', summary: "Bram een 'Waar ben je?' sturen?", payload: { targetId: 'u2', name: 'Bram' } } });
+    expect(resolve({ type: 'ping', wie: 'bram' })).toEqual({
+      ok: true,
+      proposal: { kind: 'ping', summary: "Bram een 'Waar ben je?' sturen?", payload: { targetId: 'u2', name: 'Bram' } },
+    });
     expect(resolve({ type: 'ping', wie: 'B' })).toEqual({ ok: false, error: expect.stringContaining('Bram en Bas') });
     expect(resolve({ type: 'ping', wie: 'Anna' })).toEqual({ ok: false, error: expect.stringContaining('jezelf') });
   });
 
   it('logs your own drinks only, a few at a time', () => {
-    expect(resolve({ type: 'drankje', soort: 'beer_05', aantal: 2 })).toEqual({ ok: true, proposal: { kind: 'drink', summary: '2× Bier 0,5 loggen voor jou?', payload: { drink: 'beer_05', count: 2 } } });
-    expect(resolve({ type: 'drankje', soort: 'Glühwein' })).toMatchObject({ ok: true, proposal: { payload: { drink: 'gluhwein', count: 1 } } });
-    expect(resolve({ type: 'drankje', soort: 'shot', voor: 'Bram' })).toEqual({ ok: false, error: expect.stringContaining('eigen drankjes') });
-    expect(resolve({ type: 'drankje', soort: 'shot', aantal: 12 })).toEqual({ ok: false, error: expect.stringContaining('hooguit') });
+    expect(resolve({ type: 'drankje', soort: 'beer_05', aantal: 2 })).toEqual({
+      ok: true,
+      proposal: { kind: 'drink', summary: '2× Bier 0,5 loggen voor jou?', payload: { drink: 'beer_05', count: 2 } },
+    });
+    expect(resolve({ type: 'drankje', soort: 'Glühwein' })).toMatchObject({
+      ok: true,
+      proposal: { payload: { drink: 'gluhwein', count: 1 } },
+    });
+    expect(resolve({ type: 'drankje', soort: 'shot', voor: 'Bram' })).toEqual({
+      ok: false,
+      error: expect.stringContaining('eigen drankjes'),
+    });
+    expect(resolve({ type: 'drankje', soort: 'shot', aantal: 12 })).toEqual({
+      ok: false,
+      error: expect.stringContaining('hooguit'),
+    });
   });
 
   it('adds a new place, not one that is already on the map', () => {
     expect(resolve({ type: 'plek', naam: 'Fondue-Stube', soort: 'dinner', website: 'https://fondue.at' })).toEqual({
       ok: true,
-      proposal: { kind: 'place', summary: "Plek 'Fondue-Stube' (avondeten) toevoegen?", payload: { name: 'Fondue-Stube', placeKind: 'dinner', website: 'https://fondue.at' } },
+      proposal: {
+        kind: 'place',
+        summary: "Plek 'Fondue-Stube' (avondeten) toevoegen?",
+        payload: { name: 'Fondue-Stube', placeKind: 'dinner', website: 'https://fondue.at' },
+      },
     });
-    expect(resolve({ type: 'plek', naam: 'Schweizerhaus' })).toEqual({ ok: false, error: expect.stringContaining('staat al') });
-    expect(resolve({ type: 'plek', naam: 'X', website: 'javascript:alert(1)' })).toMatchObject({ ok: true, proposal: { payload: { website: null } } });
+    expect(resolve({ type: 'plek', naam: 'Schweizerhaus' })).toEqual({
+      ok: false,
+      error: expect.stringContaining('staat al'),
+    });
+    expect(resolve({ type: 'plek', naam: 'X', website: 'javascript:alert(1)' })).toMatchObject({
+      ok: true,
+      proposal: { payload: { website: null } },
+    });
   });
 
   it('refuses action types it does not have', () => {
@@ -193,6 +275,8 @@ describe('helpers', () => {
   it('expires cards after half an hour and notes their status for the model', () => {
     expect(isExpired('2027-03-03T13:20:00Z', now)).toBe(true);
     expect(isExpired('2027-03-03T13:50:00Z', now)).toBe(false);
-    expect(historyNote({ summary: 'Stemmen op X?', status: 'done', result: 'Gestemd.' })).toBe('(App: voorstel "Stemmen op X?" — uitgevoerd: Gestemd.)');
+    expect(historyNote({ summary: 'Stemmen op X?', status: 'done', result: 'Gestemd.' })).toBe(
+      '(App: voorstel "Stemmen op X?" — uitgevoerd: Gestemd.)',
+    );
   });
 });

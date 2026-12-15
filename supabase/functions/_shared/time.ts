@@ -19,12 +19,18 @@ const DAYS: TripDay[] = [
 export const tripDays = (): TripDay[] => DAYS.map((d) => ({ ...d }));
 
 const dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
-const timeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const timeFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: TZ,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
 
 /** Calendar date (YYYY-MM-DD) in Bad Gastein. */
 export const viennaDate = (now: Date): string => dateFmt.format(now);
 
-const addDays = (date: string, n: number): string => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const addDays = (date: string, n: number): string =>
+  new Date(Date.parse(`${date}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * True from `before` days ahead of the first trip day until `after` days past the last one (Vienna dates).
@@ -33,7 +39,9 @@ const addDays = (date: string, n: number): string => new Date(Date.parse(`${date
  */
 export function inTrip(now: Date, opts: { before?: number; after?: number; dayStartsAtH?: number } = {}): boolean {
   const today = viennaDate(new Date(now.getTime() - (opts.dayStartsAtH ?? 0) * 3_600_000));
-  return today >= addDays(DAYS[0].date, -(opts.before ?? 0)) && today <= addDays(DAYS[DAYS.length - 1].date, opts.after ?? 0);
+  return (
+    today >= addDays(DAYS[0].date, -(opts.before ?? 0)) && today <= addDays(DAYS[DAYS.length - 1].date, opts.after ?? 0)
+  );
 }
 
 export function viennaTime(now: Date): { h: number; m: number } {

@@ -1,17 +1,24 @@
 // Height above sea level from the public AWS terrain tiles (Terrarium PNGs, Mapzen/Tilezen; free, no key).
 import { inflateSync } from 'node:zlib';
 
-const TILE_URL = (z: number, x: number, y: number) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+const TILE_URL = (z: number, x: number, y: number) =>
+  `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 /** Zoom 13: one pixel is about 13 m here, plenty for walking times. */
 const ZOOM = 13;
 
-interface Image { width: number; height: number; rgb: Uint8Array }
+interface Image {
+  width: number;
+  height: number;
+  rgb: Uint8Array;
+}
 
 /** Just enough PNG: 8-bit RGB or RGBA, not interlaced, which is what the tiles are. */
 export function decodePng(buf: Buffer): Image {
   if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error('not a PNG');
   let pos = 8;
-  let width = 0, height = 0, channels = 3;
+  let width = 0,
+    height = 0,
+    channels = 3;
   const idat: Buffer[] = [];
   while (pos < buf.length) {
     const len = buf.readUInt32BE(pos);
@@ -45,7 +52,9 @@ export function decodePng(buf: Buffer): Image {
       else if (filter === 3) v += (a + b) >> 1;
       else if (filter === 4) {
         const p = a + b - c;
-        const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        const pa = Math.abs(p - a),
+          pb = Math.abs(p - b),
+          pc = Math.abs(p - c);
         v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
       }
       cur[i] = v & 0xff;
@@ -61,10 +70,13 @@ const tiles = new Map<string, Promise<Image>>();
 function tile(x: number, y: number): Promise<Image> {
   const key = `${x}/${y}`;
   if (!tiles.has(key)) {
-    tiles.set(key, fetch(TILE_URL(ZOOM, x, y)).then(async (r) => {
-      if (!r.ok) throw new Error(`terrain tile ${key}: ${r.status}`);
-      return decodePng(Buffer.from(await r.arrayBuffer()));
-    }));
+    tiles.set(
+      key,
+      fetch(TILE_URL(ZOOM, x, y)).then(async (r) => {
+        if (!r.ok) throw new Error(`terrain tile ${key}: ${r.status}`);
+        return decodePng(Buffer.from(await r.arrayBuffer()));
+      }),
+    );
   }
   return tiles.get(key)!;
 }
@@ -80,8 +92,10 @@ export async function elevation(lat: number, lng: number): Promise<number> {
     const i = ((py % 256) * 256 + (px % 256)) * 3;
     return img.rgb[i] * 256 + img.rgb[i + 1] + img.rgb[i + 2] / 256 - 32768;
   };
-  const x0 = Math.floor(fx - 0.5), y0 = Math.floor(fy - 0.5);
-  const tx = fx - 0.5 - x0, ty = fy - 0.5 - y0;
+  const x0 = Math.floor(fx - 0.5),
+    y0 = Math.floor(fy - 0.5);
+  const tx = fx - 0.5 - x0,
+    ty = fy - 0.5 - y0;
   const [a, b, c, d] = await Promise.all([at(x0, y0), at(x0 + 1, y0), at(x0, y0 + 1), at(x0 + 1, y0 + 1)]);
   return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
 }

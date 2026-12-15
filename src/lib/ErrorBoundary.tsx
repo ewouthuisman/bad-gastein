@@ -35,12 +35,16 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="card" role="alert">
           <h2>Er ging iets mis</h2>
           <p>
-            {this.props.whole ? 'De app liep vast.' : 'Dit scherm liep vast; de andere tabs werken gewoon.'} De fout is doorgegeven aan de
-            beheerder.
+            {this.props.whole ? 'De app liep vast.' : 'Dit scherm liep vast; de andere tabs werken gewoon.'} De fout is
+            doorgegeven aan de beheerder.
           </p>
           <div className="row">
-            <button type="button" className="btn primary" onClick={() => window.location.reload()}>Opnieuw laden</button>
-            <button type="button" className="btn" onClick={() => this.setState({ error: null })}>Opnieuw proberen</button>
+            <button type="button" className="btn primary" onClick={() => window.location.reload()}>
+              Opnieuw laden
+            </button>
+            <button type="button" className="btn" onClick={() => this.setState({ error: null })}>
+              Opnieuw proberen
+            </button>
           </div>
           <p className="muted small-print">{this.state.error.message}</p>
         </div>

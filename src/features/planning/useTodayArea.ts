@@ -10,9 +10,18 @@ export function useDecidedArea(day?: string): AreaKey | null {
   const date = day ?? viennaDate(new Date());
 
   const load = useCallback(async () => {
-    const { data: poll } = await supabase.from('polls').select('decided_option_id').eq('day', date).eq('kind', 'ski_area').maybeSingle();
+    const { data: poll } = await supabase
+      .from('polls')
+      .select('decided_option_id')
+      .eq('day', date)
+      .eq('kind', 'ski_area')
+      .maybeSingle();
     if (!poll?.decided_option_id) return setArea(null);
-    const { data: option } = await supabase.from('poll_options').select('value').eq('id', poll.decided_option_id).maybeSingle();
+    const { data: option } = await supabase
+      .from('poll_options')
+      .select('value')
+      .eq('id', poll.decided_option_id)
+      .maybeSingle();
     setArea(isAreaKey(option?.value) ? option.value : null);
   }, [date]);
 

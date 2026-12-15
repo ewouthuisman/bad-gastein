@@ -43,7 +43,9 @@ export function DrinkButtons() {
       <div className="drink-grid">
         {DRINKS.map((d) => (
           <button key={d.kind} type="button" className="btn drink-btn" onClick={() => void log(d.kind, d.label)}>
-            <span className="drink-icon" aria-hidden="true">{d.icon}</span>
+            <span className="drink-icon" aria-hidden="true">
+              {d.icon}
+            </span>
             {d.label}
           </button>
         ))}
@@ -51,7 +53,9 @@ export function DrinkButtons() {
       {last && (
         <div className="toast row">
           <span>{last.label} gelogd. Proost!</span>
-          <button type="button" className="btn small" onClick={() => void undo()}>Ongedaan maken</button>
+          <button type="button" className="btn small" onClick={() => void undo()}>
+            Ongedaan maken
+          </button>
         </div>
       )}
       {error && <p className="error">{error}</p>}

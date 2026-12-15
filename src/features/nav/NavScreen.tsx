@@ -95,7 +95,7 @@ export function NavScreen({ plan: initial, replan, position, graph, places, peop
 
   // Speak each new step, and the arrival.
   const spoken = useRef<string | null>(null);
-  const say = g.arrived ? 'Je bent er.' : g.current?.text ?? null;
+  const say = g.arrived ? 'Je bent er.' : (g.current?.text ?? null);
   useEffect(() => {
     if (!say || spoken.current === say) return;
     spoken.current = say;
@@ -110,10 +110,13 @@ export function NavScreen({ plan: initial, replan, position, graph, places, peop
     let done = false;
     const acquire = () => {
       if (document.visibilityState !== 'visible' || !nav.wakeLock) return;
-      nav.wakeLock.request('screen').then((l) => {
-        if (done) void l.release();
-        else lock = l;
-      }).catch(() => undefined);
+      nav.wakeLock
+        .request('screen')
+        .then((l) => {
+          if (done) void l.release();
+          else lock = l;
+        })
+        .catch(() => undefined);
     };
     acquire();
     document.addEventListener('visibilitychange', acquire);
@@ -146,25 +149,40 @@ export function NavScreen({ plan: initial, replan, position, graph, places, peop
   return createPortal(
     <div className="navscreen" role="dialog" aria-label="Navigatie">
       <div className="navscreen-map">
-        <MapView graph={graph} places={places} people={people} route={plan.drawn} me={me} follow={follow && !!me} onFollowBreak={() => setFollow(false)} bare />
+        <MapView
+          graph={graph}
+          places={places}
+          people={people}
+          route={plan.drawn}
+          me={me}
+          follow={follow && !!me}
+          onFollowBreak={() => setFollow(false)}
+          bare
+        />
       </div>
 
       <div className="nav-top">
         {g.arrived ? (
           <div className="nav-banner arrived">
-            <span className="nav-icon" aria-hidden="true">🏁</span>
+            <span className="nav-icon" aria-hidden="true">
+              🏁
+            </span>
             <div className="nav-text">
               <div className="nav-dist">Je bent er!</div>
             </div>
           </div>
         ) : (
           <div className="nav-banner" aria-live="polite">
-            <span className="nav-icon" aria-hidden="true">{STEP_ICON[g.current?.kind ?? 'walk']}</span>
+            <span className="nav-icon" aria-hidden="true">
+              {STEP_ICON[g.current?.kind ?? 'walk']}
+            </span>
             <div className="nav-text">
               {g.current ? (
                 <>
                   <div className="nav-instr">{g.current.text}</div>
-                  <div className="nav-dist">{g.next ? `Over ${distanceLabel(g.toNextM)}` : `Nog ${distanceLabel(g.toNextM)}`}</div>
+                  <div className="nav-dist">
+                    {g.next ? `Over ${distanceLabel(g.toNextM)}` : `Nog ${distanceLabel(g.toNextM)}`}
+                  </div>
                 </>
               ) : (
                 <div className="nav-instr">Je bent er al, op een paar stappen na.</div>
@@ -199,8 +217,15 @@ export function NavScreen({ plan: initial, replan, position, graph, places, peop
           </ol>
         )}
         <div className="nav-bottom-row">
-          <button type="button" className="nav-round stop" aria-label="Navigatie stoppen" onClick={onClose}>✕</button>
-          <button type="button" className="nav-summary" onClick={() => setShowSteps((v) => !v)} aria-expanded={showSteps}>
+          <button type="button" className="nav-round stop" aria-label="Navigatie stoppen" onClick={onClose}>
+            ✕
+          </button>
+          <button
+            type="button"
+            className="nav-summary"
+            onClick={() => setShowSteps((v) => !v)}
+            aria-expanded={showSteps}
+          >
             <span className="nav-min">{g.arrived ? 'Aangekomen' : `${minutesLeft} min`}</span>
             <span className="muted">
               {kmLeft.toFixed(1).replace('.', ',')} km · aankomst {hhmmOf(eta)}

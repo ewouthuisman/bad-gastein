@@ -13,8 +13,14 @@ describe('Soipie bus context', () => {
 
   it('loads the timetable once, and keeps the last good copy when GitHub fails', async () => {
     let calls = 0;
-    const ok = (async () => { calls++; return new Response(JSON.stringify(BUS)); }) as typeof fetch;
-    const down = (async () => { calls++; return new Response('', { status: 503 }); }) as typeof fetch;
+    const ok = (async () => {
+      calls++;
+      return new Response(JSON.stringify(BUS));
+    }) as typeof fetch;
+    const down = (async () => {
+      calls++;
+      return new Response('', { status: 503 });
+    }) as typeof fetch;
     expect(await loadBus(ok, 0)).toEqual(BUS);
     expect(await loadBus(ok, 1000)).toEqual(BUS);
     expect(calls).toBe(1);
@@ -47,7 +53,10 @@ describe('navigation marker', () => {
   });
 
   it('resolves names to endpoints', () => {
-    const places = [{ id: 'h', name: 'Schillerhof', kind: 'house' as const }, { id: 'w', name: 'Wengeralm', kind: 'restaurant' as const }];
+    const places = [
+      { id: 'h', name: 'Schillerhof', kind: 'house' as const },
+      { id: 'w', name: 'Wengeralm', kind: 'restaurant' as const },
+    ];
     expect(endpointByName('Huis', places)).toBe('h');
     expect(endpointByName('wengeralm', places)).toBe('w');
     expect(endpointByName('Graukogel', places)).toBe('area:graukogel');

@@ -19,7 +19,20 @@ describe('safeUrl', () => {
 
 describe('PlaceDetails', () => {
   it('never renders a javascript: link', () => {
-    render(<PlaceDetails place={{ id: 'x', name: 'Evil', kind: 'dinner', lat: 0, lng: 0, nodeId: null, website: 'javascript:alert(1)', menuUrl: 'javascript:alert(2)' }} />);
+    render(
+      <PlaceDetails
+        place={{
+          id: 'x',
+          name: 'Evil',
+          kind: 'dinner',
+          lat: 0,
+          lng: 0,
+          nodeId: null,
+          website: 'javascript:alert(1)',
+          menuUrl: 'javascript:alert(2)',
+        }}
+      />,
+    );
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });

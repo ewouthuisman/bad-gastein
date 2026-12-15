@@ -7,7 +7,15 @@ import { addDays, tripDays, viennaDate, viennaToUtc, weekday } from './time.ts';
 export const ACTION_KINDS = ['poll', 'vote', 'reminder', 'ping', 'drink', 'place'] as const;
 export type ActionKind = (typeof ACTION_KINDS)[number];
 
-export const POLL_KINDS = ['ski_area', 'ski_time', 'lunch_place', 'lunch_time', 'apres_place', 'apres_or_spa', 'dinner_place'] as const;
+export const POLL_KINDS = [
+  'ski_area',
+  'ski_time',
+  'lunch_place',
+  'lunch_time',
+  'apres_place',
+  'apres_or_spa',
+  'dinner_place',
+] as const;
 export type PollKind = (typeof POLL_KINDS)[number];
 
 export const POLL_LABEL: Record<PollKind, string> = {
@@ -21,7 +29,11 @@ export const POLL_LABEL: Record<PollKind, string> = {
 };
 
 /** Polls whose options are places, and the kind a new place gets. */
-const PLACE_POLL: Partial<Record<PollKind, string>> = { lunch_place: 'restaurant', apres_place: 'apres', dinner_place: 'dinner' };
+const PLACE_POLL: Partial<Record<PollKind, string>> = {
+  lunch_place: 'restaurant',
+  apres_place: 'apres',
+  dinner_place: 'dinner',
+};
 const TIME_POLL = new Set<PollKind>(['lunch_time', 'ski_time']);
 
 export const DRINKS: Record<string, string> = {
@@ -33,7 +45,12 @@ export const DRINKS: Record<string, string> = {
   gluhwein: 'Glühwein',
 };
 
-const PLACE_KINDS: Record<string, string> = { restaurant: 'restaurant', apres: 'après', dinner: 'avondeten', other: 'overig' };
+const PLACE_KINDS: Record<string, string> = {
+  restaurant: 'restaurant',
+  apres: 'après',
+  dinner: 'avondeten',
+  other: 'overig',
+};
 
 export const MAX_POLL_OPTIONS = 5;
 export const MAX_DRINKS = 5;
@@ -55,7 +72,11 @@ Dagen: "YYYY-MM-DD", "vandaag", "morgen" of een weekdag ("do"). Soorten stemming
 - Stemmen of je stem wijzigen: {"type":"stem","dag":"morgen","soort":"lunch_place","optie":"Wengeralm"}
 - Herinnering: {"type":"herinnering","dag":"vandaag","tijd":"16:00","tekst":"Naar de spa","voor":"ik"} — "voor" is "ik", "iedereen" of een lijst namen.
 - "Waar ben je?" sturen: {"type":"ping","wie":"Bram"}
-- Drankje loggen (alleen voor de vrager zelf): {"type":"drankje","soort":"beer_05","aantal":1} — soorten: ${Object.entries(DRINKS).map(([k, v]) => `${k} (${v})`).join(', ')}.
+- Drankje loggen (alleen voor de vrager zelf): {"type":"drankje","soort":"beer_05","aantal":1} — soorten: ${Object.entries(
+  DRINKS,
+)
+  .map(([k, v]) => `${k} (${v})`)
+  .join(', ')}.
 - Plek toevoegen: {"type":"plek","naam":"Naam","soort":"restaurant|apres|dinner|other","website":"https://..."} (website mag weg).`;
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -67,7 +88,10 @@ const MARK = /\[\[actie:\s*(\{[\s\S]*?\})\s*\]\]/i;
 export function parseAction(reply: string): { text: string; raw?: Record<string, unknown>; invalid?: boolean } {
   const m = MARK.exec(reply);
   if (!m) return { text: reply };
-  const text = reply.replace(new RegExp(MARK, 'gi'), '').replace(/\n{3,}/g, '\n\n').trim();
+  const text = reply
+    .replace(new RegExp(MARK, 'gi'), '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
   try {
     const raw = JSON.parse(m[1]);
     if (raw && typeof raw === 'object' && !Array.isArray(raw)) return { text, raw };
@@ -111,7 +135,18 @@ export interface NewOption {
 }
 
 export type Proposal =
-  | { kind: 'poll'; summary: string; payload: { pollId: string | null; day: string; pollKind: PollKind; title: string; add: NewOption[]; labels: string[] } }
+  | {
+      kind: 'poll';
+      summary: string;
+      payload: {
+        pollId: string | null;
+        day: string;
+        pollKind: PollKind;
+        title: string;
+        add: NewOption[];
+        labels: string[];
+      };
+    }
   | { kind: 'vote'; summary: string; payload: { pollId: string; optionId: string; label: string; title: string } }
   | { kind: 'reminder'; summary: string; payload: { dueAt: string; text: string; recipients: string[] | null } }
   | { kind: 'ping'; summary: string; payload: { targetId: string; name: string } }
@@ -151,10 +186,24 @@ export function matchName<T>(query: string, items: T[], nameOf: (t: T) => string
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
 const fail = (error: string): Resolved => ({ ok: false, error });
-const list = (names: string[]) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} en ${names[names.length - 1]}`);
+const list = (names: string[]) =>
+  names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} en ${names[names.length - 1]}`;
 
 const WEEKDAYS: Record<string, number> = {
-  zo: 0, zondag: 0, ma: 1, maandag: 1, di: 2, dinsdag: 2, wo: 3, woensdag: 3, do: 4, donderdag: 4, vr: 5, vrijdag: 5, za: 6, zaterdag: 6,
+  zo: 0,
+  zondag: 0,
+  ma: 1,
+  maandag: 1,
+  di: 2,
+  dinsdag: 2,
+  wo: 3,
+  woensdag: 3,
+  do: 4,
+  donderdag: 4,
+  vr: 5,
+  vrijdag: 5,
+  za: 6,
+  zaterdag: 6,
 };
 
 /** "morgen", "do", "donderdag 4 maart" or "2027-03-04" as a date. Weekdays mean the trip day (or the next one from today). */
@@ -169,7 +218,9 @@ export function parseDay(v: unknown, now: Date): string | null {
   if (n === 'overmorgen') return addDays(today, 2);
   const wd = WEEKDAYS[n.split(' ')[0]];
   if (wd === undefined) return null;
-  const trip = tripDays().map((d) => d.date).filter((d) => weekday(d) === wd);
+  const trip = tripDays()
+    .map((d) => d.date)
+    .filter((d) => weekday(d) === wd);
   const upcoming = trip.find((d) => d >= today) ?? trip[0];
   if (upcoming) return upcoming;
   for (let i = 0; i < 7; i++) if (weekday(addDays(today, i)) === wd) return addDays(today, i);
@@ -177,9 +228,20 @@ export function parseDay(v: unknown, now: Date): string | null {
 }
 
 const ALIASES: Record<string, PollKind> = {
-  skiberg: 'ski_area', berg: 'ski_area', skitijd: 'ski_time', lunch: 'lunch_place', lunchplek: 'lunch_place', lunchtijd: 'lunch_time',
-  apres: 'apres_place', apres_ski: 'apres_place', apresski: 'apres_place', apres_of_spa: 'apres_or_spa', avondeten: 'dinner_place',
-  diner: 'dinner_place', eten: 'dinner_place', dinner: 'dinner_place',
+  skiberg: 'ski_area',
+  berg: 'ski_area',
+  skitijd: 'ski_time',
+  lunch: 'lunch_place',
+  lunchplek: 'lunch_place',
+  lunchtijd: 'lunch_time',
+  apres: 'apres_place',
+  apres_ski: 'apres_place',
+  apresski: 'apres_place',
+  apres_of_spa: 'apres_or_spa',
+  avondeten: 'dinner_place',
+  diner: 'dinner_place',
+  eten: 'dinner_place',
+  dinner: 'dinner_place',
 };
 
 export function parsePollKind(v: unknown): PollKind | null {
@@ -213,14 +275,19 @@ function resolvePoll(raw: Record<string, unknown>, w: World): Resolved {
   const kind = parsePollKind(raw.soort ?? raw.kind);
   if (!kind) return fail('welke stemming? (lunch, après, avondeten, …)');
   const day = parseDay(raw.dag ?? raw.day, w.now);
-  if (!day || !tripDays().some((d) => d.date === day)) return fail(`stemmingen zijn er alleen voor de dagen van de reis (${tripDays()[0].label} – ${tripDays().at(-1)!.label}).`);
+  if (!day || !tripDays().some((d) => d.date === day))
+    return fail(
+      `stemmingen zijn er alleen voor de dagen van de reis (${tripDays()[0].label} – ${tripDays().at(-1)!.label}).`,
+    );
   const title = pollTitle(kind, day);
   const poll = w.polls.find((p) => p.day === day && p.kind === kind);
   if (poll?.decided_option_id) return fail(`'${title}' is al besloten.`);
   if (!poll && !w.isAdmin) return fail(`er is geen stemming '${title}', en alleen een admin kan die aanmaken.`);
   const existing = poll ? w.options.filter((o) => o.poll_id === poll.id) : [];
 
-  const wanted = (Array.isArray(raw.opties ?? raw.options) ? ((raw.opties ?? raw.options) as unknown[]) : []).map(str).filter(Boolean);
+  const wanted = (Array.isArray(raw.opties ?? raw.options) ? ((raw.opties ?? raw.options) as unknown[]) : [])
+    .map(str)
+    .filter(Boolean);
   if (wanted.length > MAX_POLL_OPTIONS) return fail(`hooguit ${MAX_POLL_OPTIONS} opties tegelijk.`);
   const add: NewOption[] = [];
   const labels: string[] = [];
@@ -234,8 +301,10 @@ function resolvePoll(raw: Record<string, unknown>, w: World): Resolved {
     if (placeKind) {
       const p = matchName(want, w.places, (x) => x.name);
       if ('many' in p) return fail(`'${want}' kan van alles zijn: ${list(p.many.slice(0, 4).map((x) => x.name))}.`);
-      if ('none' in p) return fail(`'${want}' ken ik niet als plek. Voeg hem eerst toe, of kies een plek van de kaart.`);
-      if (add.some((a) => a.label === p.one.name) || existing.some((o) => o.place_id && o.place_id === p.one.dbId)) continue;
+      if ('none' in p)
+        return fail(`'${want}' ken ik niet als plek. Voeg hem eerst toe, of kies een plek van de kaart.`);
+      if (add.some((a) => a.label === p.one.name) || existing.some((o) => o.place_id && o.place_id === p.one.dbId))
+        continue;
       add.push(p.one.dbId ? { label: p.one.name, placeId: p.one.dbId } : { label: p.one.name, place: p.one });
       labels.push(p.one.name);
     } else if (TIME_POLL.has(kind) && hhmm(want)) {
@@ -250,10 +319,16 @@ function resolvePoll(raw: Record<string, unknown>, w: World): Resolved {
   if (!wanted.length && poll) labels.push(...existing.map((o) => o.label));
 
   const verb = poll ? (add.length ? 'klaarzetten' : 'opnieuw onder de aandacht brengen') : 'aanmaken';
-  const opts = add.length ? ` met ${add.length === 1 ? '1 nieuwe optie' : `${add.length} ${poll ? 'nieuwe ' : ''}opties`}: ${list(add.map((a) => a.label))}` : '';
+  const opts = add.length
+    ? ` met ${add.length === 1 ? '1 nieuwe optie' : `${add.length} ${poll ? 'nieuwe ' : ''}opties`}: ${list(add.map((a) => a.label))}`
+    : '';
   return {
     ok: true,
-    proposal: { kind: 'poll', summary: `Stemming '${title}' ${verb}${opts}? Iedereen krijgt een melding.`, payload: { pollId: poll?.id ?? null, day, pollKind: kind, title, add, labels } },
+    proposal: {
+      kind: 'poll',
+      summary: `Stemming '${title}' ${verb}${opts}? Iedereen krijgt een melding.`,
+      payload: { pollId: poll?.id ?? null, day, pollKind: kind, title, add, labels },
+    },
   };
 }
 
@@ -269,16 +344,31 @@ function resolveVote(raw: Record<string, unknown>, w: World): Resolved {
   const options = w.options.filter((o) => o.poll_id === poll.id);
   const want = str(raw.optie ?? raw.option);
   const byLabel = matchName(want, options, optionName);
-  const hit = 'one' in byLabel ? byLabel : matchName(want, options.filter((o) => o.value), (o) => o.value!);
+  const hit =
+    'one' in byLabel
+      ? byLabel
+      : matchName(
+          want,
+          options.filter((o) => o.value),
+          (o) => o.value!,
+        );
   if ('many' in hit) return fail(`'${want}' past op meer opties: ${list(hit.many.map((o) => o.label))}.`);
-  if ('none' in hit) return fail(`'${want}' staat niet in '${title}'. Opties: ${list(options.map((o) => o.label)) || 'nog geen'}.`);
+  if ('none' in hit)
+    return fail(`'${want}' staat niet in '${title}'. Opties: ${list(options.map((o) => o.label)) || 'nog geen'}.`);
   const mine = w.votes.find((v) => v.poll_id === poll.id && v.user_id === w.userId);
   if (mine?.option_id === hit.one.id) return fail(`je stemt al op '${hit.one.label}' bij '${title}'.`);
   const before = mine && options.find((o) => o.id === mine.option_id);
   const summary = before
     ? `Je stem bij '${title}' wijzigen van '${before.label}' naar '${hit.one.label}'?`
     : `Stemmen op '${hit.one.label}' bij '${title}'?`;
-  return { ok: true, proposal: { kind: 'vote', summary, payload: { pollId: poll.id, optionId: hit.one.id, label: hit.one.label, title } } };
+  return {
+    ok: true,
+    proposal: {
+      kind: 'vote',
+      summary,
+      payload: { pollId: poll.id, optionId: hit.one.id, label: hit.one.label, title },
+    },
+  };
 }
 
 function resolveReminder(raw: Record<string, unknown>, w: World): Resolved {
@@ -296,7 +386,8 @@ function resolveReminder(raw: Record<string, unknown>, w: World): Resolved {
     due = viennaToUtc(day, time);
   }
   if (due.getTime() <= w.now.getTime()) return fail(`${time} is al geweest.`);
-  if (due.getTime() - w.now.getTime() > MAX_REMINDER_DAYS * 86_400_000) return fail(`hooguit ${MAX_REMINDER_DAYS} dagen vooruit.`);
+  if (due.getTime() - w.now.getTime() > MAX_REMINDER_DAYS * 86_400_000)
+    return fail(`hooguit ${MAX_REMINDER_DAYS} dagen vooruit.`);
 
   const voor = raw.voor ?? raw.to ?? 'ik';
   const names = (Array.isArray(voor) ? voor : [voor]).map(str).filter(Boolean);
@@ -322,10 +413,15 @@ function resolveReminder(raw: Record<string, unknown>, w: World): Resolved {
     who = list([...new Set(people)]);
   }
   const today = viennaDate(w.now);
-  const when = day === today ? `vandaag ${time}` : day === addDays(today, 1) ? `morgen ${time}` : `${dayLabel(day)} ${time}`;
+  const when =
+    day === today ? `vandaag ${time}` : day === addDays(today, 1) ? `morgen ${time}` : `${dayLabel(day)} ${time}`;
   return {
     ok: true,
-    proposal: { kind: 'reminder', summary: `Herinnering voor ${who}, ${when}: '${text}'?`, payload: { dueAt: due.toISOString(), text, recipients } },
+    proposal: {
+      kind: 'reminder',
+      summary: `Herinnering voor ${who}, ${when}: '${text}'?`,
+      payload: { dueAt: due.toISOString(), text, recipients },
+    },
   };
 }
 
@@ -336,7 +432,14 @@ function resolvePing(raw: Record<string, unknown>, w: World): Resolved {
   if ('many' in p) return fail(`welke ${name}? ${list(p.many.map((x) => x.display_name))}.`);
   if ('none' in p) return fail(`'${name}' ken ik niet in de groep.`);
   if (p.one.id === w.userId) return fail('jezelf pingen heeft weinig zin.');
-  return { ok: true, proposal: { kind: 'ping', summary: `${p.one.display_name} een 'Waar ben je?' sturen?`, payload: { targetId: p.one.id, name: p.one.display_name } } };
+  return {
+    ok: true,
+    proposal: {
+      kind: 'ping',
+      summary: `${p.one.display_name} een 'Waar ben je?' sturen?`,
+      payload: { targetId: p.one.id, name: p.one.display_name },
+    },
+  };
 }
 
 function resolveDrink(raw: Record<string, unknown>, w: World): Resolved {
@@ -351,27 +454,47 @@ function resolveDrink(raw: Record<string, unknown>, w: World): Resolved {
   const count = Math.round(Number(raw.aantal ?? raw.count ?? 1));
   if (!Number.isFinite(count) || count < 1) return fail('hoeveel?');
   if (count > MAX_DRINKS) return fail(`hooguit ${MAX_DRINKS} tegelijk. Rustig aan met loggen, niet met drinken.`);
-  return { ok: true, proposal: { kind: 'drink', summary: `${count}× ${DRINKS[drink]} loggen voor jou?`, payload: { drink, count } } };
+  return {
+    ok: true,
+    proposal: { kind: 'drink', summary: `${count}× ${DRINKS[drink]} loggen voor jou?`, payload: { drink, count } },
+  };
 }
 
 function resolvePlace(raw: Record<string, unknown>, w: World): Resolved {
   const name = str(raw.naam ?? raw.name).slice(0, 80);
   if (!name) return fail('hoe heet de plek?');
-  const kind = norm(str(raw.soort ?? raw.kind)).replace(/ /g, '_').replace(/^apres_ski$/, 'apres').replace(/^avondeten$/, 'dinner') || 'restaurant';
+  const kind =
+    norm(str(raw.soort ?? raw.kind))
+      .replace(/ /g, '_')
+      .replace(/^apres_ski$/, 'apres')
+      .replace(/^avondeten$/, 'dinner') || 'restaurant';
   if (!PLACE_KINDS[kind]) return fail('wat voor plek? (restaurant, après, avondeten of overig)');
   if (w.places.some((p) => norm(p.name) === norm(name))) return fail(`'${name}' staat al op de kaart.`);
   const site = str(raw.website ?? raw.url);
   const website = /^https?:\/\/[^\s]+$/i.test(site) ? site : null;
-  return { ok: true, proposal: { kind: 'place', summary: `Plek '${name}' (${PLACE_KINDS[kind]}) toevoegen?`, payload: { name, placeKind: kind, website } } };
+  return {
+    ok: true,
+    proposal: {
+      kind: 'place',
+      summary: `Plek '${name}' (${PLACE_KINDS[kind]}) toevoegen?`,
+      payload: { name, placeKind: kind, website },
+    },
+  };
 }
 
 const TYPES: Record<string, (raw: Record<string, unknown>, w: World) => Resolved> = {
-  stemming: resolvePoll, poll: resolvePoll,
-  stem: resolveVote, vote: resolveVote,
-  herinnering: resolveReminder, reminder: resolveReminder,
-  ping: resolvePing, waar_ben_je: resolvePing,
-  drankje: resolveDrink, drink: resolveDrink,
-  plek: resolvePlace, place: resolvePlace,
+  stemming: resolvePoll,
+  poll: resolvePoll,
+  stem: resolveVote,
+  vote: resolveVote,
+  herinnering: resolveReminder,
+  reminder: resolveReminder,
+  ping: resolvePing,
+  waar_ben_je: resolvePing,
+  drankje: resolveDrink,
+  drink: resolveDrink,
+  plek: resolvePlace,
+  place: resolvePlace,
 };
 
 /** Checks a proposed action against the app's data. Never throws: a bad proposal becomes a Dutch error. */
@@ -391,12 +514,28 @@ export const isExpired = (createdAt: string, now: Date) => now.getTime() - Date.
 
 /** Database places first (they carry ids), then map places nobody has used yet. */
 export function mergePlaces(
-  db: { id: string; name: string; kind: string; osm_id?: string | null; lat?: number | null; lng?: number | null; website?: string | null }[],
+  db: {
+    id: string;
+    name: string;
+    kind: string;
+    osm_id?: string | null;
+    lat?: number | null;
+    lng?: number | null;
+    website?: string | null;
+  }[],
   map: { name: string; kind: string; osmId?: string; lat: number; lng: number; website?: string }[],
 ): PlaceRef[] {
   const rows: PlaceRef[] = db
     .filter((p) => p.kind !== 'house')
-    .map((p) => ({ name: p.name, kind: p.kind, dbId: p.id, osmId: p.osm_id ?? undefined, lat: p.lat ?? undefined, lng: p.lng ?? undefined, website: p.website ?? undefined }));
+    .map((p) => ({
+      name: p.name,
+      kind: p.kind,
+      dbId: p.id,
+      osmId: p.osm_id ?? undefined,
+      lat: p.lat ?? undefined,
+      lng: p.lng ?? undefined,
+      website: p.website ?? undefined,
+    }));
   const osm = new Set(rows.map((r) => r.osmId).filter(Boolean));
   const names = new Set(rows.map((r) => norm(r.name)));
   for (const p of map) {
@@ -409,7 +548,13 @@ export function mergePlaces(
 
 /** Short status for the model's history, so it knows what happened to what it proposed. */
 export function historyNote(a: { summary: string; status: string; result?: string | null }): string {
-  const status: Record<string, string> = { pending: 'wacht op bevestiging', running: 'bezig', done: 'uitgevoerd', cancelled: 'geannuleerd', failed: 'mislukt', expired: 'verlopen' };
+  const status: Record<string, string> = {
+    pending: 'wacht op bevestiging',
+    running: 'bezig',
+    done: 'uitgevoerd',
+    cancelled: 'geannuleerd',
+    failed: 'mislukt',
+    expired: 'verlopen',
+  };
   return `(App: voorstel "${a.summary}" — ${status[a.status] ?? a.status}${a.result ? `: ${a.result}` : ''})`;
 }
-

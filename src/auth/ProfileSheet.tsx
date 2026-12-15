@@ -7,7 +7,18 @@ import { NotificationsCard } from '../features/push/InstallGuide';
 import { screenReport } from '../lib/screenFit';
 import { ShareLocationCard } from '../features/location/ShareLocationCard';
 
-export const PALETTE = ['#ff6b6b', '#4dabf7', '#51cf66', '#fcc419', '#cc5de8', '#ff922b', '#20c997', '#f06595', '#94d82d', '#845ef7'];
+export const PALETTE = [
+  '#ff6b6b',
+  '#4dabf7',
+  '#51cf66',
+  '#fcc419',
+  '#cc5de8',
+  '#ff922b',
+  '#20c997',
+  '#f06595',
+  '#94d82d',
+  '#845ef7',
+];
 
 export { DIFFICULTY_LABELS };
 
@@ -35,34 +46,70 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
   return (
     <div className="card" role="dialog" aria-label="Profiel">
       <h2>Profiel</h2>
-      <label className="field">Naam<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <label className="field">
+        Naam
+        <input value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
       <div className="field">
         Kleur
         <div className="row">
           {PALETTE.map((c) => (
-            <button key={c} type="button" aria-label={`Kleur ${c}`} onClick={() => setColor(c)}
-              style={{ width: 32, height: 32, borderRadius: 16, background: c, border: c === color ? '3px solid white' : '0' }} />
+            <button
+              key={c}
+              type="button"
+              aria-label={`Kleur ${c}`}
+              onClick={() => setColor(c)}
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                background: c,
+                border: c === color ? '3px solid white' : '0',
+              }}
+            />
           ))}
         </div>
       </div>
       <label className="field">
         Max. pisteniveau
         <select value={difficulty} onChange={(e) => setDifficulty(e.target.value as Profile['max_difficulty'])}>
-          {Object.entries(DIFFICULTY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {Object.entries(DIFFICULTY_LABELS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
         </select>
       </label>
       {error && <p className="error">{error}</p>}
       <div className="row actions">
-        <button className="btn primary" type="button" onClick={save}>Opslaan</button>
-        <button className="btn" type="button" onClick={onClose}>Sluiten</button>
+        <button className="btn primary" type="button" onClick={save}>
+          Opslaan
+        </button>
+        <button className="btn" type="button" onClick={onClose}>
+          Sluiten
+        </button>
       </div>
-      <div className="profile-section"><ShareLocationCard /></div>
-      <div className="profile-section"><NotificationsCard /></div>
+      <div className="profile-section">
+        <ShareLocationCard />
+      </div>
+      <div className="profile-section">
+        <NotificationsCard />
+      </div>
       <div className="row actions profile-section">
-        {isAdmin && <Link className="btn" to="/admin" onClick={onClose}>Beheer</Link>}
-        <button className="btn" type="button" onClick={() => supabase.auth.signOut()}>Uitloggen</button>
+        {isAdmin && (
+          <Link className="btn" to="/admin" onClick={onClose}>
+            Beheer
+          </Link>
+        )}
+        <button className="btn" type="button" onClick={() => supabase.auth.signOut()}>
+          Uitloggen
+        </button>
       </div>
-      <p className="muted small-print">Versie {__BUILD__}<br />{screenReport()}</p>
+      <p className="muted small-print">
+        Versie {__BUILD__}
+        <br />
+        {screenReport()}
+      </p>
     </div>
   );
 }

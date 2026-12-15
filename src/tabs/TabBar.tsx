@@ -13,7 +13,9 @@ export function TabBar() {
     <nav className="tabbar" aria-label="Tabs">
       {TABS.map((t) => (
         <NavLink key={t.path} to={t.path} className={({ isActive }) => (isActive ? 'tab active' : 'tab')}>
-          <span className="tab-icon" aria-hidden="true">{t.icon}</span>
+          <span className="tab-icon" aria-hidden="true">
+            {t.icon}
+          </span>
           <span className="tab-label">{t.label}</span>
         </NavLink>
       ))}

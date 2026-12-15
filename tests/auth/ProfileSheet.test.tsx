@@ -8,8 +8,23 @@ const eq = vi.fn();
 const signOut = vi.fn();
 vi.mock('../../src/lib/supabase', () => ({
   supabase: {
-    from: () => ({ update: (v: unknown) => { update(v); return { eq: (...a: unknown[]) => { eq(...a); return Promise.resolve({ error: null }); } }; } }),
-    auth: { signOut: () => { signOut(); return Promise.resolve({}); } },
+    from: () => ({
+      update: (v: unknown) => {
+        update(v);
+        return {
+          eq: (...a: unknown[]) => {
+            eq(...a);
+            return Promise.resolve({ error: null });
+          },
+        };
+      },
+    }),
+    auth: {
+      signOut: () => {
+        signOut();
+        return Promise.resolve({});
+      },
+    },
   },
 }));
 
@@ -19,11 +34,19 @@ import { AuthContext, type AuthState } from '../../src/auth/AuthProvider';
 const base: AuthState = {
   session: { user: { id: 'u1' } } as AuthState['session'],
   profile: { id: 'u1', display_name: 'Anna', color: '#ff6b6b', role: 'member', max_difficulty: 'intermediate' },
-  isAdmin: false, loading: false, refreshProfile: async () => {},
+  isAdmin: false,
+  loading: false,
+  refreshProfile: async () => {},
 };
 
 function renderSheet(auth = base) {
-  return render(<AuthContext.Provider value={auth}><MemoryRouter><ProfileSheet onClose={() => {}} /></MemoryRouter></AuthContext.Provider>);
+  return render(
+    <AuthContext.Provider value={auth}>
+      <MemoryRouter>
+        <ProfileSheet onClose={() => {}} />
+      </MemoryRouter>
+    </AuthContext.Provider>,
+  );
 }
 
 describe('ProfileSheet', () => {

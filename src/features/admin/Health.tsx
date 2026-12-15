@@ -24,7 +24,14 @@ interface ErrorRow {
 }
 
 const ICON: Record<Level, string> = { ok: '✅', warn: '⚠️', fail: '❌' };
-const time = (iso: string) => new Date(iso).toLocaleString('nl-NL', { timeZone: 'Europe/Vienna', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const time = (iso: string) =>
+  new Date(iso).toLocaleString('nl-NL', {
+    timeZone: 'Europe/Vienna',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 
 /** Admin-only: the last healthcheck (lift status, push, reminders, Soipie) and crashes reported by phones. */
 export function Health() {
@@ -34,7 +41,11 @@ export function Health() {
   const [runError, setRunError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('health_checks').select('created_at, ok, results').order('created_at', { ascending: false }).limit(1);
+    const { data } = await supabase
+      .from('health_checks')
+      .select('created_at, ok, results')
+      .order('created_at', { ascending: false })
+      .limit(1);
     setLast(((data as HealthRow[] | null) ?? [])[0] ?? null);
     const errs = await supabase
       .from('client_errors')
@@ -79,7 +90,9 @@ export function Health() {
         <button type="button" className="btn small primary" disabled={running} onClick={() => void runNow()}>
           {running ? 'Bezig…' : 'Nu controleren'}
         </button>
-        <button type="button" className="btn small" onClick={() => void load()}>Ververs</button>
+        <button type="button" className="btn small" onClick={() => void load()}>
+          Ververs
+        </button>
         {runError && <span className="muted">{runError}</span>}
       </div>
 

@@ -67,7 +67,11 @@ export function usePlaces(): AppPlace[] {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const [osm, ratings, { data }] = await Promise.all([loadPlaces(), loadRatings(), supabase.from('places').select('*')]);
+      const [osm, ratings, { data }] = await Promise.all([
+        loadPlaces(),
+        loadRatings(),
+        supabase.from('places').select('*'),
+      ]);
       // Keep the last copy so menus and added places still show without signal on the mountain.
       let db = data as DbPlace[] | null;
       try {
@@ -79,7 +83,9 @@ export function usePlaces(): AppPlace[] {
       if (!cancelled) setPlaces(mergePlaces(osm, db ?? [], ratings));
     }
     void load();
-    const ch = uniqueChannel('places').on('postgres_changes', { event: '*', schema: 'public', table: 'places' }, () => void load()).subscribe();
+    const ch = uniqueChannel('places')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'places' }, () => void load())
+      .subscribe();
     return () => {
       cancelled = true;
       void supabase.removeChannel(ch);

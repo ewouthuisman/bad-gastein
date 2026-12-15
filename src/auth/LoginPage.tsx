@@ -26,12 +26,28 @@ export function LoginPage() {
     <section className="page">
       <h1>Inloggen</h1>
       <form onSubmit={submit}>
-        <label className="field">E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
-        <label className="field">Wachtwoord<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></label>
+        <label className="field">
+          E-mail
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        </label>
+        <label className="field">
+          Wachtwoord
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            autoComplete="current-password"
+          />
+        </label>
         {error && <p className="error">{error}</p>}
-        <button className="btn primary" type="submit" disabled={pending}>Inloggen</button>
+        <button className="btn primary" type="submit" disabled={pending}>
+          Inloggen
+        </button>
       </form>
-      <p className="muted">Nog geen account? <Link to="/registreer">Account maken</Link></p>
+      <p className="muted">
+        Nog geen account? <Link to="/registreer">Account maken</Link>
+      </p>
     </section>
   );
 }

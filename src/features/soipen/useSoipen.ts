@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { useOnResume } from '../../lib/useOnResume';
 import { supabase, uniqueChannel } from '../../lib/supabase';
 import { inTrip, viennaDate } from '../../lib/time';
-import { computeSnapshot, type SoipenRows, type SoipenSnapshot } from '../../../supabase/functions/_shared/soipenCompute.ts';
+import {
+  computeSnapshot,
+  type SoipenRows,
+  type SoipenSnapshot,
+} from '../../../supabase/functions/_shared/soipenCompute.ts';
 
 export interface SoipenState {
   snapshot: SoipenSnapshot | null;
@@ -20,8 +24,14 @@ async function loadRows(now: Date): Promise<SoipenRows> {
   const ids = (polls ?? []).map((p) => p.id);
   const none = ['00000000-0000-0000-0000-000000000000'];
   const [{ data: votes }, { data: options }] = await Promise.all([
-    supabase.from('votes').select('poll_id, option_id').in('poll_id', ids.length ? ids : none),
-    supabase.from('poll_options').select('id, value').in('poll_id', ids.length ? ids : none),
+    supabase
+      .from('votes')
+      .select('poll_id, option_id')
+      .in('poll_id', ids.length ? ids : none),
+    supabase
+      .from('poll_options')
+      .select('id, value')
+      .in('poll_id', ids.length ? ids : none),
   ]);
   return {
     profiles: profiles ?? [],
@@ -38,7 +48,10 @@ export function useSoipen(): SoipenState {
 
   const load = useCallback(async () => {
     const now = new Date();
-    const [rows, { data: comments }] = await Promise.all([loadRows(now), supabase.from('soipen_comments').select('scope, text, score')]);
+    const [rows, { data: comments }] = await Promise.all([
+      loadRows(now),
+      supabase.from('soipen_comments').select('scope, text, score'),
+    ]);
     setState({
       snapshot: computeSnapshot(rows, now),
       comments: new Map((comments ?? []).map((c) => [c.scope, { text: c.text, score: c.score }])),

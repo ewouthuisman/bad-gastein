@@ -68,6 +68,8 @@ describe('soipenMode', () => {
 
 describe('shared score module', () => {
   it('is identical for the app and the edge functions', () => {
-    expect(readFileSync('supabase/functions/_shared/score.ts', 'utf8')).toBe(readFileSync('src/features/soipen/score.ts', 'utf8'));
+    expect(readFileSync('supabase/functions/_shared/score.ts', 'utf8')).toBe(
+      readFileSync('src/features/soipen/score.ts', 'utf8'),
+    );
   });
 });

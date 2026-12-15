@@ -34,7 +34,10 @@ export function HuisTab() {
   }, [load]);
 
   async function save(section: string, markdown: string) {
-    const { error: err } = await supabase.from('house_info').update({ markdown, updated_at: new Date().toISOString() }).eq('section', section);
+    const { error: err } = await supabase
+      .from('house_info')
+      .update({ markdown, updated_at: new Date().toISOString() })
+      .eq('section', section);
     setError(err ? 'Opslaan mislukt' : null);
     await load();
   }

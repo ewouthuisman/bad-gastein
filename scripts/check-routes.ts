@@ -21,11 +21,27 @@ const fallbackGraph = () => (fallback ??= fallbackGraphOf(graph, graph, { useBus
 
 const plan = (from: Place, to: Place): Plan =>
   planRoute({
-    from: from.id, to: to.id, graph, fallbackGraph, useBus: false, hasBus: true, places: places as AppPlace[], people: [], position: null,
-    closedStatusIds: new Set(), notes: new Map(), maxDifficulty: 'intermediate', streets,
+    from: from.id,
+    to: to.id,
+    graph,
+    fallbackGraph,
+    useBus: false,
+    hasBus: true,
+    places: places as AppPlace[],
+    people: [],
+    position: null,
+    closedStatusIds: new Set(),
+    notes: new Map(),
+    maxDifficulty: 'intermediate',
+    streets,
   });
 
-const lines: string[] = ['# Route-check', '', `Graaf ${base.version}: ${base.nodes.length} knopen, ${base.edges.length} verbindingen.`, ''];
+const lines: string[] = [
+  '# Route-check',
+  '',
+  `Graaf ${base.version}: ${base.nodes.length} knopen, ${base.edges.length} verbindingen.`,
+  '',
+];
 
 const house = places.find((p) => p.kind === 'house');
 if (house) {

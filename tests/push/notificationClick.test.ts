@@ -12,7 +12,10 @@ describe('focusOrOpen', () => {
   });
 
   it('still focuses when navigate fails (uncontrolled window)', async () => {
-    const w = { navigate: vi.fn().mockRejectedValue(new TypeError('not controlled')), focus: vi.fn().mockResolvedValue('w') };
+    const w = {
+      navigate: vi.fn().mockRejectedValue(new TypeError('not controlled')),
+      focus: vi.fn().mockResolvedValue('w'),
+    };
     const openWindow = vi.fn();
     await focusOrOpen([w], 'https://app/#/kaart', openWindow);
     expect(w.focus).toHaveBeenCalled();

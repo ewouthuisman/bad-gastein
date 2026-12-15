@@ -3,10 +3,20 @@ import { initials, peopleGeoJson } from '../../src/features/map/layers';
 
 const now = new Date('2027-03-02T12:00:00Z');
 const at = (h: number) => new Date(now.getTime() - h * 3_600_000);
-const person = (id: string, updatedAt: Date | null) => ({ id, name: 'Anna de Vries', color: '#f00', lat: 47.1, lng: 13.1, updatedAt });
+const person = (id: string, updatedAt: Date | null) => ({
+  id,
+  name: 'Anna de Vries',
+  color: '#f00',
+  lat: 47.1,
+  lng: 13.1,
+  updatedAt,
+});
 
 describe('peopleGeoJson', () => {
-  const fc = peopleGeoJson([person('fresh', at(0.5)), person('stale', at(3)), person('gone', at(13)), person('never', null)], now);
+  const fc = peopleGeoJson(
+    [person('fresh', at(0.5)), person('stale', at(3)), person('gone', at(13)), person('never', null)],
+    now,
+  );
   const props = (id: string) => fc.features.find((f) => f.properties?.id === id)?.properties;
 
   it('shows fresh people fully opaque', () => expect(props('fresh')?.opacity).toBe(1));

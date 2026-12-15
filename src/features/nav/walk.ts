@@ -60,7 +60,17 @@ export function withWalks(graph: SkiGraph): SkiGraph {
       if (a.id === b.id || a.area === b.area) continue;
       const d = haversineM(a, b);
       if (d > AREA_WALK_M) continue;
-      edges.push({ id: `A:${a.id}:${b.id}`, from: a.id, to: b.id, kind: 'link', lengthM: d * DETOUR, geometry: [[a.lat, a.lng], [b.lat, b.lng]] });
+      edges.push({
+        id: `A:${a.id}:${b.id}`,
+        from: a.id,
+        to: b.id,
+        kind: 'link',
+        lengthM: d * DETOUR,
+        geometry: [
+          [a.lat, a.lng],
+          [b.lat, b.lng],
+        ],
+      });
     }
   }
   return edges.length ? { ...graph, edges: [...graph.edges, ...edges] } : graph;

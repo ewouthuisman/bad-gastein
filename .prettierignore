@@ -1,0 +1,15 @@
+dist
+dev-dist
+node_modules
+package-lock.json
+public
+data
+docs
+supabase/.temp
+supabase/migrations
+supabase/seed.sql
+supabase/tests
+tests/fixtures
+playwright-report
+test-results
+*.md

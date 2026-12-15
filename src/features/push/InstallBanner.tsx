@@ -33,7 +33,9 @@ export function InstallBanner({ onClose }: { onClose?: () => void }) {
       <div className="card" role="dialog" aria-label="Installeren">
         <InstallGuide />
         <p className="muted">Geïnstalleerd werkt alles beter: meldingen, volledig scherm en offline kaarten.</p>
-        <button type="button" className="btn" onClick={close}>Later</button>
+        <button type="button" className="btn" onClick={close}>
+          Later
+        </button>
       </div>
     </Overlay>
   );

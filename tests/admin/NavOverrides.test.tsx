@@ -5,7 +5,16 @@ import { NavOverrides } from '../../src/features/admin/NavOverrides';
 import type { GEdge, SkiGraph } from '../../src/features/nav/types';
 
 const e = (id: string, from: string, to: string, extra: Partial<GEdge>): GEdge => ({
-  id, from, to, kind: 'piste', lengthM: 300, geometry: [[47.1, 13.1], [47.09, 13.1]], ...extra,
+  id,
+  from,
+  to,
+  kind: 'piste',
+  lengthM: 300,
+  geometry: [
+    [47.1, 13.1],
+    [47.09, 13.1],
+  ],
+  ...extra,
 });
 const graph: SkiGraph = {
   version: 't',
@@ -45,7 +54,9 @@ describe('NavOverrides', () => {
     const hit = screen.getByRole('group', { name: /Piste 5/ });
     await userEvent.selectOptions(within(hit).getByLabelText('Kleur'), 'advanced');
     await userEvent.click(within(hit).getByRole('button', { name: 'Kleur opslaan' }));
-    expect(onInsert).toHaveBeenCalledWith([{ op: 'set_attr', payload: { edgeId: '300:0', attrs: { difficulty: 'advanced' } } }]);
+    expect(onInsert).toHaveBeenCalledWith([
+      { op: 'set_attr', payload: { edgeId: '300:0', attrs: { difficulty: 'advanced' } } },
+    ]);
   });
 
   it('adds a note to a piste', async () => {

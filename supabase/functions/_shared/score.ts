@@ -3,7 +3,14 @@
 
 export type DrinkKind = 'beer_03' | 'beer_05' | 'jager' | 'wine' | 'shot' | 'gluhwein';
 
-export const DRINK_POINTS: Record<DrinkKind, number> = { beer_03: 6, beer_05: 10, jager: 8, wine: 7, shot: 8, gluhwein: 7 };
+export const DRINK_POINTS: Record<DrinkKind, number> = {
+  beer_03: 6,
+  beer_05: 10,
+  jager: 8,
+  wine: 7,
+  shot: 8,
+  gluhwein: 7,
+};
 
 const HALF_LIFE_H = 6;
 const SATURATION = 40;
@@ -29,7 +36,10 @@ export function personalScore(input: SoipenInput, now: Date): number {
   return Math.round(100 * (1 - Math.exp(-raw / SATURATION)));
 }
 
-export function groupScore(personal: number[], votes: { apresShare: number | null; earlyShare: number | null }): number {
+export function groupScore(
+  personal: number[],
+  votes: { apresShare: number | null; earlyShare: number | null },
+): number {
   if (!personal.length) return 0;
   const mean = personal.reduce((a, b) => a + b, 0) / personal.length;
   const apres = votes.apresShare == null ? 0 : (votes.apresShare - 0.5) * 20;

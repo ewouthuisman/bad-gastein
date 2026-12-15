@@ -1,13 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { chooseFlashModel, cooldownsFromLog, geminiBody, orderModels, provenModels, rankFlashModels } from '../../supabase/functions/_shared/models.ts';
+import {
+  chooseFlashModel,
+  cooldownsFromLog,
+  geminiBody,
+  orderModels,
+  provenModels,
+  rankFlashModels,
+} from '../../supabase/functions/_shared/models.ts';
 import { offlineReply } from '../../supabase/functions/_shared/offline.ts';
 
 describe('chooseFlashModel', () => {
   it('picks the newest stable Flash model', () => {
-    expect(chooseFlashModel(['gemini-2.0-flash', 'gemini-3.0-flash', 'gemini-3.0-pro', 'gemini-2.5-flash-lite'])).toBe('gemini-3.0-flash');
+    expect(chooseFlashModel(['gemini-2.0-flash', 'gemini-3.0-flash', 'gemini-3.0-pro', 'gemini-2.5-flash-lite'])).toBe(
+      'gemini-3.0-flash',
+    );
   });
   it('skips lite, image, audio and preview variants', () => {
-    expect(chooseFlashModel(['gemini-3.1-flash-lite', 'gemini-3.1-flash-image', 'gemini-3.1-flash-preview-09', 'gemini-3.0-flash-001'])).toBe('gemini-3.0-flash-001');
+    expect(
+      chooseFlashModel([
+        'gemini-3.1-flash-lite',
+        'gemini-3.1-flash-image',
+        'gemini-3.1-flash-preview-09',
+        'gemini-3.0-flash-001',
+      ]),
+    ).toBe('gemini-3.0-flash-001');
   });
   it('falls back to the flash alias when nothing matches', () => {
     expect(chooseFlashModel(['gemini-3.0-pro'])).toBe('gemini-flash-latest');
@@ -16,15 +32,48 @@ describe('chooseFlashModel', () => {
 
 describe('rankFlashModels', () => {
   it('ranks newest stable first, lite after, and always ends with the aliases', () => {
-    const r = rankFlashModels(['gemini-2.5-flash-lite', 'gemini-3.0-flash', 'gemini-2.5-flash', 'gemini-3.0-pro', 'gemini-3.0-flash-image']);
-    expect(r).toEqual(['gemini-3.0-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest']);
+    const r = rankFlashModels([
+      'gemini-2.5-flash-lite',
+      'gemini-3.0-flash',
+      'gemini-2.5-flash',
+      'gemini-3.0-pro',
+      'gemini-3.0-flash-image',
+    ]);
+    expect(r).toEqual([
+      'gemini-3.0-flash',
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
+      'gemini-flash-latest',
+      'gemini-flash-lite-latest',
+    ]);
   });
   it('adds instruction-tuned Gemma models last, newest and biggest first', () => {
-    const r = rankFlashModels(['gemma-3-4b-it', 'gemini-3.5-flash', 'gemma-3-27b-it', 'gemma-3n-e4b-it', 'gemma-4-31b-it', 'gemma-3-27b']);
-    expect(r).toEqual(['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemma-4-31b-it', 'gemma-3-27b-it', 'gemma-3-4b-it']);
+    const r = rankFlashModels([
+      'gemma-3-4b-it',
+      'gemini-3.5-flash',
+      'gemma-3-27b-it',
+      'gemma-3n-e4b-it',
+      'gemma-4-31b-it',
+      'gemma-3-27b',
+    ]);
+    expect(r).toEqual([
+      'gemini-3.5-flash',
+      'gemini-flash-latest',
+      'gemini-flash-lite-latest',
+      'gemma-4-31b-it',
+      'gemma-3-27b-it',
+      'gemma-3-4b-it',
+    ]);
   });
   it('keeps every model, not just the first four', () => {
-    const names = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemma-3-27b-it'];
+    const names = [
+      'gemini-3.8-flash',
+      'gemini-3.7-flash',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash',
+      'gemini-3.5-flash-lite',
+      'gemma-3-27b-it',
+    ];
     expect(rankFlashModels(names)).toEqual(expect.arrayContaining(names));
   });
 });
@@ -46,7 +95,13 @@ describe('orderModels', () => {
 });
 
 describe('model health from the log', () => {
-  const row = (model: string, ok: boolean, status: number | null, at: number, source = 'soipie') => ({ model, source, ok, status, at });
+  const row = (model: string, ok: boolean, status: number | null, at: number, source = 'soipie') => ({
+    model,
+    source,
+    ok,
+    status,
+    at,
+  });
   it('cools a model longer for quota than for overload or a timeout', () => {
     const c = cooldownsFromLog([row('a', false, 429, 0), row('b', false, 503, 0), row('c', false, null, 0)]);
     expect(c.get('a')).toBe(10 * 60_000);
@@ -58,7 +113,12 @@ describe('model health from the log', () => {
     expect(cooldownsFromLog([row('a', true, 200, 1), row('a', false, 503, 5)]).get('a')).toBe(5 + 3 * 60_000);
   });
   it('lists models that answered for this source, most recent first', () => {
-    const rows = [row('a', true, 200, 1), row('b', true, 200, 3), row('c', true, 200, 4, 'soipen-comment'), row('d', false, 503, 5)];
+    const rows = [
+      row('a', true, 200, 1),
+      row('b', true, 200, 3),
+      row('c', true, 200, 4, 'soipen-comment'),
+      row('d', false, 503, 5),
+    ];
     expect(provenModels(rows, 'soipie', 0)).toEqual(['b', 'a']);
     expect(provenModels(rows, 'soipie', 2)).toEqual(['b']);
   });
@@ -89,18 +149,24 @@ describe('geminiBody', () => {
 describe('offlineReply', () => {
   it('always answers, and adds the weather when asked about it', () => {
     expect(offlineReply('Waar lunchen we?', 'Dal: -2°C')).toMatch(/quotum|AI/);
-    expect(offlineReply('Gaat het sneeuwen?', 'Dal: -2°C, sneeuw\nTop: -9°C\nMorgen')).toContain('Dal: -2°C, sneeuw · Top: -9°C');
+    expect(offlineReply('Gaat het sneeuwen?', 'Dal: -2°C, sneeuw\nTop: -9°C\nMorgen')).toContain(
+      'Dal: -2°C, sneeuw · Top: -9°C',
+    );
   });
 });
 
 describe('orderModels for background jobs', () => {
   it("'gemma' never touches a Flash model", () => {
-    expect(orderModels(['gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemma-3-27b-it'], 'gemma', new Map())).toEqual(['gemma-3-27b-it']);
+    expect(orderModels(['gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemma-3-27b-it'], 'gemma', new Map())).toEqual(
+      ['gemma-3-27b-it'],
+    );
   });
   it("'gemma' falls back to known Gemma ids when the key lists none", () => {
     expect(orderModels(['gemini-3.5-flash'], 'gemma', new Map())).toEqual(['gemma-3-27b-it', 'gemma-3-12b-it']);
   });
   it("'gemma' ignores a Flash model that recently answered for the same source", () => {
-    expect(orderModels(['gemini-3.5-flash', 'gemma-3-27b-it'], 'gemma', new Map(), 0, ['gemini-3.5-flash'])).toEqual(['gemma-3-27b-it']);
+    expect(orderModels(['gemini-3.5-flash', 'gemma-3-27b-it'], 'gemma', new Map(), 0, ['gemini-3.5-flash'])).toEqual([
+      'gemma-3-27b-it',
+    ]);
   });
 });

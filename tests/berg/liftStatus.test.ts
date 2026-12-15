@@ -32,7 +32,10 @@ describe('parseLiftStatus (gastein.com piste map)', () => {
     expect(pistes.find((p) => p.id === 'H3')).toMatchObject({ name: 'H3 Hamburger', isOpen: true });
     expect(pistes.find((p) => p.id === 'S1')).toMatchObject({ area: 'Sportgastein', isOpen: false });
     expect(pistes.find((p) => p.id === 'SAS-4')).toMatchObject({ name: '4 Skiroute Katstall' });
-    expect(pistes.find((p) => p.id === '4')).toMatchObject({ name: '4 Finstergrube', area: 'Dorfgastein · Großarltal' });
+    expect(pistes.find((p) => p.id === '4')).toMatchObject({
+      name: '4 Finstergrube',
+      area: 'Dorfgastein · Großarltal',
+    });
   });
 
   it('keeps the site order', () => {

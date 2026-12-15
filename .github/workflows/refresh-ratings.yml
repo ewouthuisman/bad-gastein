@@ -2,7 +2,9 @@ name: Refresh Google ratings
 
 # Google only allows caching Places data for 30 days, so refresh every 21 days.
 # Runs daily and only does work when the oldest entry in place-ratings.json is 21+ days old.
-# Needs the repo secret GOOGLE_PLACES_API_KEY (Places API (New) enabled).
+# Needs the repo secret GOOGLE_PLACES_API_KEY (Places API (New) enabled), and RATINGS_DEPLOY_KEY: the private half of a
+# deploy key with write access. main only takes commits that passed CI (ruleset "main: CI verplicht"); deploy keys are
+# on its bypass list, so this workflow pushes with that key. A push with a deploy key also starts deploy.yml by itself.
 on:
   schedule:
     - cron: '17 5 * * *'
@@ -14,8 +16,7 @@ on:
         default: false
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 concurrency:
   group: refresh-ratings
@@ -28,6 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          ssh-key: ${{ secrets.RATINGS_DEPLOY_KEY }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -59,13 +61,16 @@ jobs:
       - name: Commit and deploy
         if: steps.due.outputs.due == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.RATINGS_DEPLOY_KEY != '' }}
         run: |
           if git diff --quiet -- public/data/place-ratings.json; then echo "No changes"; exit 0; fi
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::error::Repo secret RATINGS_DEPLOY_KEY ontbreekt: main neemt alleen commits aan die CI haalden, behalve via een deploy key (zie README)."
+            exit 1
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/data/place-ratings.json
           git commit -m "data: refresh Google Places ratings"
+          # Over SSH with the deploy key: allowed past the ruleset, and (unlike GITHUB_TOKEN) it starts deploy.yml.
           git push origin HEAD:main
-          # Pushes made with GITHUB_TOKEN do not trigger other workflows, so start the deploy explicitly.
-          gh workflow run deploy.yml --ref main

@@ -11,6 +11,7 @@ const OPENERS = [
 /** A short, honest reply built without an LLM. Adds the weather when the question is about it. */
 export function offlineReply(question: string, weather: string, seed = Date.now()): string {
   const opener = OPENERS[Math.floor(seed / 60_000) % OPENERS.length];
-  if (weather && WEATHER.test(question)) return `${opener} Wat ik wel weet over het weer: ${weather.split('\n').slice(0, 2).join(' · ')}`;
+  if (weather && WEATHER.test(question))
+    return `${opener} Wat ik wel weet over het weer: ${weather.split('\n').slice(0, 2).join(' · ')}`;
   return `${opener} Kijk in de Planning-, Huis- of Berg-tab, of vraag het me zo nog eens (je berichtenteller gaat er niet van omlaag).`;
 }

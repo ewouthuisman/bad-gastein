@@ -7,7 +7,11 @@ interface AppWindow {
  * Brings the app to the front on the notification's page. navigate() rejects for windows the
  * service worker doesn't control yet, so every step falls back to the next one.
  */
-export async function focusOrOpen(windows: AppWindow[], url: string, openWindow: (url: string) => Promise<unknown>): Promise<void> {
+export async function focusOrOpen(
+  windows: AppWindow[],
+  url: string,
+  openWindow: (url: string) => Promise<unknown>,
+): Promise<void> {
   const w = windows[0];
   if (w) {
     try {

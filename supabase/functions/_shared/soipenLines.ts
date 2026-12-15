@@ -69,7 +69,9 @@ export function planLines(
     const mode = soipenMode(t.score).key;
     const now = current.get(t.scope)?.text;
     const render = (l: PoolLine) => (t.kind === 'person' ? fillName(l.text, t.name ?? '') : l.text);
-    const free = pool.filter((l) => l.kind === t.kind && !taken.has(l.id) && render(l) !== now && soipenMode(l.pct).key === mode);
+    const free = pool.filter(
+      (l) => l.kind === t.kind && !taken.has(l.id) && render(l) !== now && soipenMode(l.pct).key === mode,
+    );
     const nearest = Math.min(...free.map((l) => Math.abs(l.pct - t.score)));
     const options = free.filter((l) => Math.abs(l.pct - t.score) === nearest);
     if (!options.length) return { scope: t.scope, text: fallback(t), score: t.score, lineId: null };
@@ -99,7 +101,10 @@ const MODE_TEXT = {
 } as const;
 
 /** The prompt for one batch of percentages. It holds no names: the lines must fit anyone at that percentage. */
-export function prewarmPrompt(needs: { pct: number; group: number; person: number }[]): { system: string; user: string } {
+export function prewarmPrompt(needs: { pct: number; group: number; person: number }[]): {
+  system: string;
+  user: string;
+} {
   return {
     system:
       'Je bent Soipie, de droge, plagerige commentator van een Nederlandse wintersportgroep in Bad Gastein. ' +
@@ -110,7 +115,12 @@ export function prewarmPrompt(needs: { pct: number; group: number; person: numbe
       `Antwoord ALLEEN met JSON: {"<percentage>": {"group": ["..."], "people": ["... ${NAME} ..."]}}.`,
     user:
       'Schrijf zinnen voor deze percentages:\n' +
-      needs.map((n) => `- "${n.pct}" (${MODE_TEXT[soipenMode(n.pct).key]}): ${n.group} groepszinnen, ${n.person} persoonszinnen`).join('\n'),
+      needs
+        .map(
+          (n) =>
+            `- "${n.pct}" (${MODE_TEXT[soipenMode(n.pct).key]}): ${n.group} groepszinnen, ${n.person} persoonszinnen`,
+        )
+        .join('\n'),
   };
 }
 
@@ -129,7 +139,10 @@ export function parsePrewarm(text: string, pcts: number[]): { pct: number; kind:
   for (const pct of pcts) {
     const entry = data?.[String(pct)];
     if (!entry || typeof entry !== 'object') continue;
-    for (const [kind, list] of [['group', entry.group], ['person', entry.people]] as [LineKind, unknown][]) {
+    for (const [kind, list] of [
+      ['group', entry.group],
+      ['person', entry.people],
+    ] as [LineKind, unknown][]) {
       if (!Array.isArray(list)) continue;
       for (const raw of list) {
         const line = clean(raw);

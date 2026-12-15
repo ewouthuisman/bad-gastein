@@ -4,7 +4,11 @@ import { mergePlaces } from '../../src/features/map/places';
 import type { Place } from '../../src/features/nav/types';
 
 const osm = { name: 'Bergstadl', lat: 47.1097, lng: 13.1105 };
-const hit = (id: string, name: string, dLat: number): GooglePlace => ({ id, displayName: { text: name }, location: { latitude: osm.lat + dLat, longitude: osm.lng } });
+const hit = (id: string, name: string, dLat: number): GooglePlace => ({
+  id,
+  displayName: { text: name },
+  location: { latitude: osm.lat + dLat, longitude: osm.lng },
+});
 
 describe('pickMatch', () => {
   it('prefers a named hit within 200 m', () => {
@@ -30,14 +34,23 @@ describe('namesOverlap', () => {
 
 describe('toGoogleInfo', () => {
   it('maps rating, price and tags', () => {
-    const info = toGoogleInfo({ id: 'x', rating: 4.5, userRatingCount: 312, priceLevel: 'PRICE_LEVEL_MODERATE', outdoorSeating: true, liveMusic: false });
+    const info = toGoogleInfo({
+      id: 'x',
+      rating: 4.5,
+      userRatingCount: 312,
+      priceLevel: 'PRICE_LEVEL_MODERATE',
+      outdoorSeating: true,
+      liveMusic: false,
+    });
     expect(info).toMatchObject({ placeId: 'x', rating: 4.5, ratingCount: 312, priceLevel: 2, tags: ['Terras'] });
   });
 });
 
 describe('mergePlaces with ratings', () => {
   it('attaches Google info by place id', () => {
-    const places: Place[] = [{ id: 'osm:node/1', name: 'A', kind: 'restaurant', lat: 1, lng: 1, nodeId: null, osmId: 'node/1' }];
+    const places: Place[] = [
+      { id: 'osm:node/1', name: 'A', kind: 'restaurant', lat: 1, lng: 1, nodeId: null, osmId: 'node/1' },
+    ];
     const google = { placeId: 'x', rating: 4.2, tags: [], fetchedAt: '2027-02-01T00:00:00Z' };
     expect(mergePlaces(places, [], { 'osm:node/1': google })[0].google).toEqual(google);
     expect(mergePlaces(places, [])[0].google).toBeUndefined();

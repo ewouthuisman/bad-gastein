@@ -50,7 +50,8 @@ export function KaartTab() {
     const name = params.get(key);
     return name ? endpointByName(name, places) : undefined;
   };
-  const to = params.get('to') ?? named('naar') ?? (params.get('toPerson') ? `person:${params.get('toPerson')}` : undefined);
+  const to =
+    params.get('to') ?? named('naar') ?? (params.get('toPerson') ? `person:${params.get('toPerson')}` : undefined);
   const from = named('van');
   const navOpen = !!(to || from);
   const onRoute = useCallback((edges: GEdge[]) => setRoute(edges), []);
@@ -95,8 +96,17 @@ export function KaartTab() {
         people={people}
         filters={filters}
         route={navOpen ? route : undefined}
-        onSelectPlace={(id) => { setPersonId(null); setTarget(null); setPlaceId(id); }}
-        onSelectPerson={(id) => { setPlaceId(null); setTarget(null); setPingState(null); setPersonId(id); }}
+        onSelectPlace={(id) => {
+          setPersonId(null);
+          setTarget(null);
+          setPlaceId(id);
+        }}
+        onSelectPerson={(id) => {
+          setPlaceId(null);
+          setTarget(null);
+          setPingState(null);
+          setPersonId(id);
+        }}
         onSelectEdge={(id) => {
           const t = graph && targetForEdge(graph, id);
           if (!t) return;
@@ -108,15 +118,32 @@ export function KaartTab() {
       <div className="map-top">
         <div className="row">
           {FILTERS.map((f) => (
-            <button key={f.key} type="button" className={`chip ${filters.has(f.key) ? 'on' : ''}`} onClick={() => toggle(f.key)}>{f.label}</button>
+            <button
+              key={f.key}
+              type="button"
+              className={`chip ${filters.has(f.key) ? 'on' : ''}`}
+              onClick={() => toggle(f.key)}
+            >
+              {f.label}
+            </button>
           ))}
         </div>
         <div className="row people-row">
           {others.map((p) => {
             const fresh = p.updatedAt ? locationFreshness(p.updatedAt, now) : 'hidden';
             return (
-              <button key={p.id} type="button" className="chip person-chip" style={{ borderColor: p.color, opacity: fresh === 'fresh' ? 1 : 0.55 }}
-                onClick={() => { setPlaceId(null); setTarget(null); setPingState(null); setPersonId(p.id); }}>
+              <button
+                key={p.id}
+                type="button"
+                className="chip person-chip"
+                style={{ borderColor: p.color, opacity: fresh === 'fresh' ? 1 : 0.55 }}
+                onClick={() => {
+                  setPlaceId(null);
+                  setTarget(null);
+                  setPingState(null);
+                  setPersonId(p.id);
+                }}
+              >
                 {p.name}
               </button>
             );
@@ -126,15 +153,23 @@ export function KaartTab() {
 
       {person && (
         <div className="sheet" role="dialog" aria-label={person.name}>
-          <button type="button" className="sheet-close" aria-label="Sluiten" onClick={() => setPersonId(null)}>×</button>
-          <h2 style={{ marginTop: 0 }}><span className="dot" style={{ background: person.color }} /> {person.name}</h2>
+          <button type="button" className="sheet-close" aria-label="Sluiten" onClick={() => setPersonId(null)}>
+            ×
+          </button>
+          <h2 style={{ marginTop: 0 }}>
+            <span className="dot" style={{ background: person.color }} /> {person.name}
+          </h2>
           <p className="muted">
             {person.updatedAt ? `Laatst gezien ${formatAgo(person.updatedAt, now)}` : 'Nog geen locatie gedeeld'}
           </p>
           <div className="row">
-            <button type="button" className="btn primary" onClick={() => void ping(person.id)}>Waar ben je?</button>
+            <button type="button" className="btn primary" onClick={() => void ping(person.id)}>
+              Waar ben je?
+            </button>
             {person.lat != null && (
-              <button type="button" className="btn" onClick={() => routeTo(`toPerson=${person.id}`)}>Route naar {person.name}</button>
+              <button type="button" className="btn" onClick={() => routeTo(`toPerson=${person.id}`)}>
+                Route naar {person.name}
+              </button>
             )}
           </div>
           {pingState && <p className="muted">{pingState}</p>}
@@ -143,18 +178,24 @@ export function KaartTab() {
 
       {place && (
         <div className="sheet" role="dialog" aria-label={place.name}>
-          <button type="button" className="sheet-close" aria-label="Sluiten" onClick={() => setPlaceId(null)}>×</button>
+          <button type="button" className="sheet-close" aria-label="Sluiten" onClick={() => setPlaceId(null)}>
+            ×
+          </button>
           <PlaceDetails place={place} />
           {/* Every place: off the pistes the route walks or takes the bus. */}
           <div className="row sheet-actions">
-            <button type="button" className="btn primary" onClick={() => routeTo(`to=${encodeURIComponent(place.id)}`)}>Route hierheen</button>
+            <button type="button" className="btn primary" onClick={() => routeTo(`to=${encodeURIComponent(place.id)}`)}>
+              Route hierheen
+            </button>
           </div>
         </div>
       )}
 
       {target && (
         <div className="sheet" role="dialog" aria-label={target.title}>
-          <button type="button" className="sheet-close" aria-label="Sluiten" onClick={() => setTarget(null)}>×</button>
+          <button type="button" className="sheet-close" aria-label="Sluiten" onClick={() => setTarget(null)}>
+            ×
+          </button>
           <EndChooser target={target} open={status(target)} onPick={(end) => pickEnd(target, end)} />
         </div>
       )}

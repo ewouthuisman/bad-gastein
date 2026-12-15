@@ -6,7 +6,16 @@ import { buildContext, liveNote, soipenLive } from '../_shared/context.ts';
 import { fetchWeather, weatherSummary } from '../_shared/weather.ts';
 import { viennaDate } from '../_shared/time.ts';
 import { offlineReply } from '../_shared/offline.ts';
-import { ACTION_PROMPT, historyNote, isExpired, mergePlaces, parseAction, resolveAction, type Proposal, type World } from '../_shared/actions.ts';
+import {
+  ACTION_PROMPT,
+  historyNote,
+  isExpired,
+  mergePlaces,
+  parseAction,
+  resolveAction,
+  type Proposal,
+  type World,
+} from '../_shared/actions.ts';
 import { ActionError, runAction } from '../_shared/actionRun.ts';
 import { loadStaticPlaces } from '../_shared/staticPlaces.ts';
 import { sendPush } from '../_shared/push.ts';
@@ -29,42 +38,81 @@ Navigatie: voor een route of "hoe kom ik bij X" geef je een korte reactie en slu
 
 ${ACTION_PROMPT}`;
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped database rows
 type Row = Record<string, any>;
 
 /** What a proposal is checked against: the same tables the app shows. */
-async function loadWorld(db: SupabaseClient, userId: string, isAdmin: boolean, now: Date, staticPlaces: Awaited<ReturnType<typeof loadStaticPlaces>>): Promise<World> {
-  const [{ data: profiles }, { data: polls }, { data: options }, { data: votes }, { data: places }] = await Promise.all([
-    db.from('profiles').select('id, display_name'),
-    db.from('polls').select('id, day, kind, decided_option_id'),
-    db.from('poll_options').select('id, poll_id, label, value, place_id'),
-    db.from('votes').select('poll_id, user_id, option_id'),
-    db.from('places').select('id, name, kind, osm_id, lat, lng, website'),
-  ]);
+async function loadWorld(
+  db: SupabaseClient,
+  userId: string,
+  isAdmin: boolean,
+  now: Date,
+  staticPlaces: Awaited<ReturnType<typeof loadStaticPlaces>>,
+): Promise<World> {
+  const [{ data: profiles }, { data: polls }, { data: options }, { data: votes }, { data: places }] = await Promise.all(
+    [
+      db.from('profiles').select('id, display_name'),
+      db.from('polls').select('id, day, kind, decided_option_id'),
+      db.from('poll_options').select('id, poll_id, label, value, place_id'),
+      db.from('votes').select('poll_id, user_id, option_id'),
+      db.from('places').select('id, name, kind, osm_id, lat, lng, website'),
+    ],
+  );
   return {
-    now, userId, isAdmin,
-    profiles: profiles ?? [], polls: polls ?? [], options: options ?? [], votes: votes ?? [],
+    now,
+    userId,
+    isAdmin,
+    profiles: profiles ?? [],
+    polls: polls ?? [],
+    options: options ?? [],
+    votes: votes ?? [],
     places: mergePlaces(places ?? [], staticPlaces),
   };
 }
 
 /** ✅ or ❌ on a card. No model call, and it does not count against the daily limit. */
-async function answerCard(req: Request, db: SupabaseClient, userId: string, id: string | undefined, confirm: boolean): Promise<Response> {
+async function answerCard(
+  req: Request,
+  db: SupabaseClient,
+  userId: string,
+  id: string | undefined,
+  confirm: boolean,
+): Promise<Response> {
   if (!id) return json({ error: 'missing id' }, 400);
-  const { data: row } = await db.from('soipie_actions').select(`${CARD}, payload`).eq('id', id).eq('user_id', userId).maybeSingle();
+  const { data: row } = await db
+    .from('soipie_actions')
+    .select(`${CARD}, payload`)
+    .eq('id', id)
+    .eq('user_id', userId)
+    .maybeSingle();
   if (!row) return json({ error: 'Die actie ken ik niet.' }, 404);
-  const done = (r: Row) => json({ action: { id: r.id, kind: r.kind, summary: r.summary, status: r.status, result: r.result } });
+  const done = (r: Row) =>
+    json({ action: { id: r.id, kind: r.kind, summary: r.summary, status: r.status, result: r.result } });
   if (row.status !== 'pending') return done(row);
 
   const now = new Date();
   const settle = async (status: string, result: string | null, from = 'pending') => {
-    const { data } = await db.from('soipie_actions').update({ status, result, resolved_at: now.toISOString() }).eq('id', id).eq('status', from).select(CARD).maybeSingle();
+    const { data } = await db
+      .from('soipie_actions')
+      .update({ status, result, resolved_at: now.toISOString() })
+      .eq('id', id)
+      .eq('status', from)
+      .select(CARD)
+      .maybeSingle();
     return data;
   };
-  if (isExpired(row.created_at, now)) return done((await settle('expired', 'Te lang gewacht; vraag het opnieuw.')) ?? row);
+  if (isExpired(row.created_at, now))
+    return done((await settle('expired', 'Te lang gewacht; vraag het opnieuw.')) ?? row);
   if (!confirm) return done((await settle('cancelled', null)) ?? row);
 
   // Claim it, so a double tap never runs it twice.
-  const { data: claimed } = await db.from('soipie_actions').update({ status: 'running' }).eq('id', id).eq('status', 'pending').select('id').maybeSingle();
+  const { data: claimed } = await db
+    .from('soipie_actions')
+    .update({ status: 'running' })
+    .eq('id', id)
+    .eq('status', 'pending')
+    .select('id')
+    .maybeSingle();
   if (!claimed) {
     const { data: current } = await db.from('soipie_actions').select(CARD).eq('id', id).single();
     return done(current ?? row);
@@ -122,21 +170,35 @@ Deno.serve(async (req) => {
   if (q.mine.left <= 0 || q.group.left <= 0) return json({ error: LIMIT_MESSAGE, quota: q }, 429);
 
   const [{ data: history }, { data: me }, weather, staticPlaces, soipen] = await Promise.all([
-    db.from('chat_messages').select('role, content, action:soipie_actions(summary, status, result)').eq('user_id', userId).order('created_at', { ascending: false }).limit(10),
+    db
+      .from('chat_messages')
+      .select('role, content, action:soipie_actions(summary, status, result)')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(10),
     db.from('profiles').select('display_name, role').eq('id', userId).single(),
-    fetchWeather().then(weatherSummary).catch(() => ''),
+    fetchWeather()
+      .then(weatherSummary)
+      .catch(() => ''),
     loadStaticPlaces(),
     soipenLive(db, now),
   ]);
   const context = await buildContext(db, now, { weather, staticPlaces, soipen });
 
-  const { data: asked } = await db.from('chat_messages').insert({ user_id: userId, role: 'user', content: text }).select('id').single();
+  const { data: asked } = await db
+    .from('chat_messages')
+    .insert({ user_id: userId, role: 'user', content: text })
+    .select('id')
+    .single();
   const past: ChatMessage[] = ((history ?? []) as Row[]).reverse().map((m) => ({
     role: m.role,
     content: m.action ? `${m.content}\n${historyNote(m.action)}` : m.content,
   }));
   const messages: ChatMessage[] = [
-    { role: 'system', content: `${SYSTEM}\n\nJe praat nu met ${me?.display_name ?? 'iemand uit de groep'}${me?.role === 'admin' ? ' (admin)' : ''}.\n\n${context}` },
+    {
+      role: 'system',
+      content: `${SYSTEM}\n\nJe praat nu met ${me?.display_name ?? 'iemand uit de groep'}${me?.role === 'admin' ? ' (admin)' : ''}.\n\n${context}`,
+    },
     ...past,
     // The live score rides along with the question itself, so it is the latest thing the model reads.
     { role: 'user', content: `${text}\n\n${liveNote(now, soipen)}` },
@@ -174,5 +236,11 @@ Deno.serve(async (req) => {
     }
   }
   await db.from('chat_messages').insert({ user_id: userId, role: 'assistant', content, action_id: card?.id ?? null });
-  return json({ reply: content, action: card ? { id: card.id, kind: card.kind, summary: card.summary, status: card.status, result: card.result } : null, quota: quota(1) });
+  return json({
+    reply: content,
+    action: card
+      ? { id: card.id, kind: card.kind, summary: card.summary, status: card.status, result: card.result }
+      : null,
+    quota: quota(1),
+  });
 });

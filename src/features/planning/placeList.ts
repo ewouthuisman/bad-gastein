@@ -16,27 +16,57 @@ export type Cuisine = (typeof CUISINES)[number];
 
 // OpenStreetMap cuisine values. "regional" and friends say little, so they only count when nothing else does.
 const OSM: Record<string, Cuisine> = {
-  italian: 'Italiaans & pizza', pizza: 'Italiaans & pizza', italian_pizza: 'Italiaans & pizza',
-  steak_house: 'Steak & grill', grill: 'Steak & grill', barbecue: 'Steak & grill',
-  fish: 'Vis', seafood: 'Vis',
-  spanish: 'Internationaal', lebanese: 'Internationaal', nepali: 'Internationaal', international: 'Internationaal',
-  asian: 'Internationaal', chinese: 'Internationaal', thai: 'Internationaal', indian: 'Internationaal',
-  japanese: 'Internationaal', sushi: 'Internationaal', mexican: 'Internationaal', greek: 'Internationaal', turkish: 'Internationaal',
-  burger: 'Burgers & snacks', kebab: 'Burgers & snacks', sandwich: 'Burgers & snacks', fast_food: 'Burgers & snacks',
-  coffee_shop: 'Café & gebak', cake: 'Café & gebak', ice_cream: 'Café & gebak',
+  italian: 'Italiaans & pizza',
+  pizza: 'Italiaans & pizza',
+  italian_pizza: 'Italiaans & pizza',
+  steak_house: 'Steak & grill',
+  grill: 'Steak & grill',
+  barbecue: 'Steak & grill',
+  fish: 'Vis',
+  seafood: 'Vis',
+  spanish: 'Internationaal',
+  lebanese: 'Internationaal',
+  nepali: 'Internationaal',
+  international: 'Internationaal',
+  asian: 'Internationaal',
+  chinese: 'Internationaal',
+  thai: 'Internationaal',
+  indian: 'Internationaal',
+  japanese: 'Internationaal',
+  sushi: 'Internationaal',
+  mexican: 'Internationaal',
+  greek: 'Internationaal',
+  turkish: 'Internationaal',
+  burger: 'Burgers & snacks',
+  kebab: 'Burgers & snacks',
+  sandwich: 'Burgers & snacks',
+  fast_food: 'Burgers & snacks',
+  coffee_shop: 'Café & gebak',
+  cake: 'Café & gebak',
+  ice_cream: 'Café & gebak',
 };
 const OSM_LOCAL = new Set(['regional', 'austrian', 'alpine_hut', 'fine_dining', 'german']);
 
 // Google primary types (Places API (New)).
 const GOOGLE: Record<string, Cuisine> = {
-  austrian_restaurant: 'Oostenrijks', german_restaurant: 'Oostenrijks',
-  italian_restaurant: 'Italiaans & pizza', pizza_restaurant: 'Italiaans & pizza',
-  steak_house: 'Steak & grill', barbecue_restaurant: 'Steak & grill',
+  austrian_restaurant: 'Oostenrijks',
+  german_restaurant: 'Oostenrijks',
+  italian_restaurant: 'Italiaans & pizza',
+  pizza_restaurant: 'Italiaans & pizza',
+  steak_house: 'Steak & grill',
+  barbecue_restaurant: 'Steak & grill',
   seafood_restaurant: 'Vis',
-  hamburger_restaurant: 'Burgers & snacks', fast_food_restaurant: 'Burgers & snacks', sandwich_shop: 'Burgers & snacks',
-  cafe: 'Café & gebak', coffee_shop: 'Café & gebak', bakery: 'Café & gebak', ice_cream_shop: 'Café & gebak', cafeteria: 'Café & gebak',
+  hamburger_restaurant: 'Burgers & snacks',
+  fast_food_restaurant: 'Burgers & snacks',
+  sandwich_shop: 'Burgers & snacks',
+  cafe: 'Café & gebak',
+  coffee_shop: 'Café & gebak',
+  bakery: 'Café & gebak',
+  ice_cream_shop: 'Café & gebak',
+  cafeteria: 'Café & gebak',
 };
-const GOOGLE_FOREIGN = /^(american|asian|brazilian|chinese|french|greek|indian|indonesian|japanese|korean|lebanese|mediterranean|mexican|middle_eastern|ramen|spanish|sushi|thai|turkish|vietnamese|afghani|african)_restaurant$/;
+const GOOGLE_FOREIGN =
+  /^(american|asian|brazilian|chinese|french|greek|indian|indonesian|japanese|korean|lebanese|mediterranean|mexican|middle_eastern|ramen|spanish|sushi|thai|turkish|vietnamese|afghani|african)_restaurant$/;
 
 const NAME: [RegExp, Cuisine][] = [
   [/pizz/i, 'Italiaans & pizza'],
@@ -48,7 +78,10 @@ const NAME: [RegExp, Cuisine][] = [
 ];
 
 export function cuisineOf(p: AppPlace): Cuisine {
-  const tags = (p.cuisine ?? '').split(';').map((t) => t.trim()).filter(Boolean);
+  const tags = (p.cuisine ?? '')
+    .split(';')
+    .map((t) => t.trim())
+    .filter(Boolean);
   const specific = tags.map((t) => OSM[t]).find(Boolean);
   if (specific) return specific;
   const type = p.google?.primaryType;
@@ -71,7 +104,8 @@ export function walkFromHouse(p: AppPlace, house: AppPlace | undefined): { m: nu
   return { m: Math.round(haversineM(house, p) * DETOUR), approx: true };
 }
 
-const nl = (n: number, digits: number) => n.toLocaleString('nl-NL', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const nl = (n: number, digits: number) =>
+  n.toLocaleString('nl-NL', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 /** "450 m · 6 min", "1,8 km · 25 min" or, beyond an hour's walk, just "14 km". */
 export function formatWalk(w: { m: number; approx: boolean }): string {
@@ -101,6 +135,8 @@ export function groupByCuisine(places: AppPlace[], house: AppPlace | undefined):
   const far = Number.POSITIVE_INFINITY;
   return CUISINES.filter((c) => groups.has(c)).map((cuisine) => ({
     cuisine,
-    places: groups.get(cuisine)!.sort((a, b) => (a.walk?.m ?? far) - (b.walk?.m ?? far) || a.place.name.localeCompare(b.place.name)),
+    places: groups
+      .get(cuisine)!
+      .sort((a, b) => (a.walk?.m ?? far) - (b.walk?.m ?? far) || a.place.name.localeCompare(b.place.name)),
   }));
 }

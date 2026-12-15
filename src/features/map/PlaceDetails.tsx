@@ -25,10 +25,17 @@ export function PlaceDetails({ place }: { place: AppPlace }) {
   return (
     <div>
       <h2 style={{ marginTop: 0 }}>{place.name}</h2>
-      <p className="muted">{KIND_LABEL[place.kind]}{place.nodeId ? '' : place.kind === 'house' ? '' : ' · niet via de piste bereikbaar'}</p>
+      <p className="muted">
+        {KIND_LABEL[place.kind]}
+        {place.nodeId ? '' : place.kind === 'house' ? '' : ' · niet via de piste bereikbaar'}
+      </p>
       {g && (
         <div className="google-info">
-          {g.permanentlyClosed && <p><strong>Volgens Google definitief gesloten</strong></p>}
+          {g.permanentlyClosed && (
+            <p>
+              <strong>Volgens Google definitief gesloten</strong>
+            </p>
+          )}
           {g.rating != null && (
             <p className="google-rating">
               <strong>★ {stars(g.rating)}</strong>
@@ -37,11 +44,23 @@ export function PlaceDetails({ place }: { place: AppPlace }) {
             </p>
           )}
           {g.summary && <p className="muted">{g.summary}</p>}
-          {tags.length > 0 && <p className="row">{tags.map((t) => <span key={t} className="chip">{t}</span>)}</p>}
+          {tags.length > 0 && (
+            <p className="row">
+              {tags.map((t) => (
+                <span key={t} className="chip">
+                  {t}
+                </span>
+              ))}
+            </p>
+          )}
           {g.hours && g.hours.length > 0 && (
             <details>
               <summary>Openingstijden</summary>
-              <ul className="muted">{g.hours.map((h) => <li key={h}>{h}</li>)}</ul>
+              <ul className="muted">
+                {g.hours.map((h) => (
+                  <li key={h}>{h}</li>
+                ))}
+              </ul>
             </details>
           )}
         </div>
@@ -53,10 +72,26 @@ export function PlaceDetails({ place }: { place: AppPlace }) {
         </details>
       )}
       <div className="row place-links">
-        {menuUrl && <a className="btn small" href={menuUrl} target="_blank" rel="noreferrer">Menukaart openen</a>}
-        {mapsUrl && <a className="btn small" href={mapsUrl} target="_blank" rel="noreferrer">Google Maps</a>}
-        {g?.phone && <a className="btn small" href={`tel:${g.phone.replace(/[^+\d]/g, '')}`}>Bel</a>}
-        {website && <a className="btn small" href={website} target="_blank" rel="noreferrer">Website</a>}
+        {menuUrl && (
+          <a className="btn small" href={menuUrl} target="_blank" rel="noreferrer">
+            Menukaart openen
+          </a>
+        )}
+        {mapsUrl && (
+          <a className="btn small" href={mapsUrl} target="_blank" rel="noreferrer">
+            Google Maps
+          </a>
+        )}
+        {g?.phone && (
+          <a className="btn small" href={`tel:${g.phone.replace(/[^+\d]/g, '')}`}>
+            Bel
+          </a>
+        )}
+        {website && (
+          <a className="btn small" href={website} target="_blank" rel="noreferrer">
+            Website
+          </a>
+        )}
         {!menuUrl && !place.menuText && <span className="muted">Nog geen menukaart</span>}
       </div>
     </div>

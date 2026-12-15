@@ -77,7 +77,10 @@ describe('walking uphill', () => {
   it('gives valley walks their climb from the heights, but not the short links on the mountain', () => {
     const g: SkiGraph = {
       version: 't',
-      nodes: [{ id: 'a', lat: 47.1, lng: 13.1, ele: 1000 }, { id: 'b', lat: 47.11, lng: 13.1, ele: 1300 }],
+      nodes: [
+        { id: 'a', lat: 47.1, lng: 13.1, ele: 1000 },
+        { id: 'b', lat: 47.11, lng: 13.1, ele: 1300 },
+      ],
       edges: [
         { id: 'A:a:b', from: 'a', to: 'b', kind: 'link', lengthM: 1000, geometry: [] },
         { id: 'L:a:b', from: 'a', to: 'b', kind: 'link', lengthM: 1000, geometry: [] },
@@ -88,4 +91,3 @@ describe('walking uphill', () => {
     expect(skate.climbM).toBeUndefined();
   });
 });
-

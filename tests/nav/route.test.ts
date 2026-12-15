@@ -4,7 +4,16 @@ import { accessPoints, findRoute, nearestNode } from '../../src/features/nav/rou
 import { applyOverrides } from '../../src/features/nav/overrides';
 
 const e = (id: string, from: string, to: string, extra: Partial<GEdge>): GEdge => ({
-  id, from, to, kind: 'piste', lengthM: 100, geometry: [[0, 0], [0, 0]], ...extra,
+  id,
+  from,
+  to,
+  kind: 'piste',
+  lengthM: 100,
+  geometry: [
+    [0, 0],
+    [0, 0],
+  ],
+  ...extra,
 });
 
 const graph: SkiGraph = {
@@ -43,7 +52,11 @@ describe('findRoute', () => {
   });
 
   it('reports closed when the only path uses a closed lift', () => {
-    expect(findRoute(graph, 'C', 'A', { ...open, closedStatusIds: new Set(['lift 1']) })).toEqual({ ok: false, reason: 'closed', closedLifts: ['Lift 1'] });
+    expect(findRoute(graph, 'C', 'A', { ...open, closedStatusIds: new Set(['lift 1']) })).toEqual({
+      ok: false,
+      reason: 'closed',
+      closedLifts: ['Lift 1'],
+    });
   });
 
   it('estimates minutes with lift speed and boarding time', () => {
@@ -101,19 +114,43 @@ describe('findRoute to several possible end points', () => {
 describe('findRoute from several possible start points', () => {
   it('starts from whichever point beside the spot leads there at this level', () => {
     // The nearest point (D) is a dead end; A, a bit farther, has the red run.
-    const r = findRoute(graph, [{ nodeId: 'D', walkM: 10 }, { nodeId: 'A', walkM: 50 }], 'C', open);
+    const r = findRoute(
+      graph,
+      [
+        { nodeId: 'D', walkM: 10 },
+        { nodeId: 'A', walkM: 50 },
+      ],
+      'C',
+      open,
+    );
     expect(ids(r)).toEqual(['red']);
     expect(r.ok && r.startWalkM).toBe(50);
   });
 
   it('looks farther than ACCESS_M only when the near points give no route', () => {
-    const r = findRoute(graph, [{ nodeId: 'D', walkM: 10 }, { nodeId: 'A', walkM: 200 }], 'C', open);
+    const r = findRoute(
+      graph,
+      [
+        { nodeId: 'D', walkM: 10 },
+        { nodeId: 'A', walkM: 200 },
+      ],
+      'C',
+      open,
+    );
     expect(ids(r)).toEqual(['red']);
     expect(r.ok && r.startWalkM).toBe(200);
   });
 
   it('keeps to the near points when they work, even if a far one is quicker', () => {
-    const r = findRoute(graph, [{ nodeId: 'C', walkM: 100 }, { nodeId: 'A', walkM: 250 }], 'A', open);
+    const r = findRoute(
+      graph,
+      [
+        { nodeId: 'C', walkM: 100 },
+        { nodeId: 'A', walkM: 250 },
+      ],
+      'A',
+      open,
+    );
     expect(ids(r)).toEqual(['lift']);
   });
 

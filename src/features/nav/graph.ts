@@ -30,7 +30,8 @@ export function hikeSeconds(distM: number, upM = 0, downM = 0): number {
 export function edgeSeconds(e: GEdge): number {
   if (e.seconds !== undefined) return e.seconds;
   if (e.kind === 'lift') return e.lengthM / LIFT_MPS + LIFT_BOARDING_S;
-  if (e.kind === 'link') return e.climbM !== undefined ? hikeSeconds(e.lengthM, e.climbM, e.descentM) : e.lengthM / WALK_MPS;
+  if (e.kind === 'link')
+    return e.climbM !== undefined ? hikeSeconds(e.lengthM, e.climbM, e.descentM) : e.lengthM / WALK_MPS;
   return e.lengthM / PISTE_MPS;
 }
 

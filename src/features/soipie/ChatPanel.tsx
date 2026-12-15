@@ -23,7 +23,11 @@ interface Quota {
   group: { used: number; limit: number; left: number };
 }
 
-const SUGGESTIONS = ['Waar lunchen we morgen?', 'Welke liften zijn dicht?', 'Zet een stemming klaar voor avondeten morgen'];
+const SUGGESTIONS = [
+  'Waar lunchen we morgen?',
+  'Welke liften zijn dicht?',
+  'Zet een stemming klaar voor avondeten morgen',
+];
 
 /** Turns a failed function call into the Dutch message the function sent back. */
 async function errorMessage(error: { message: string; context?: unknown }): Promise<string> {
@@ -86,14 +90,25 @@ export function ChatPanel() {
       setError(err ? await errorMessage(err) : 'Soipie zegt niks. Verdacht.');
       return;
     }
-    setMessages((m) => [...m, { id: `reply-${Date.now()}`, role: 'assistant', content: data.reply as string, action: (data.action as SoipieAction) ?? null }]);
+    setMessages((m) => [
+      ...m,
+      {
+        id: `reply-${Date.now()}`,
+        role: 'assistant',
+        content: data.reply as string,
+        action: (data.action as SoipieAction) ?? null,
+      },
+    ]);
   }
 
   /** ✅ or ❌ on a card: the function runs (or drops) the action and sends the card back with its new status. */
   async function answer(action: SoipieAction, confirm: boolean) {
-    const setAction = (a: SoipieAction) => setMessages((all) => all.map((m) => (m.action?.id === a.id ? { ...m, action: a } : m)));
+    const setAction = (a: SoipieAction) =>
+      setMessages((all) => all.map((m) => (m.action?.id === a.id ? { ...m, action: a } : m)));
     setAction({ ...action, status: 'running' });
-    const { data, error: err } = await supabase.functions.invoke('soipie', { body: { action: confirm ? 'confirm' : 'cancel', id: action.id } });
+    const { data, error: err } = await supabase.functions.invoke('soipie', {
+      body: { action: confirm ? 'confirm' : 'cancel', id: action.id },
+    });
     if (err || !data?.action) {
       setAction(action);
       setError(err ? await errorMessage(err) : 'Soipie reageert niet. Probeer het zo nog eens.');
@@ -112,7 +127,11 @@ export function ChatPanel() {
     <div className="card chat">
       <h2 style={{ marginTop: 0 }}>Vraag het Soipie</h2>
       <div className="chat-log">
-        {messages.length === 0 && <p className="muted">Soipie weet alles van de planning, het huis, de liften, het weer en wie er het meest gesoipt is.</p>}
+        {messages.length === 0 && (
+          <p className="muted">
+            Soipie weet alles van de planning, het huis, de liften, het weer en wie er het meest gesoipt is.
+          </p>
+        )}
         {messages.map((m) => {
           const { text, nav } = parseNav(m.content);
           return (
@@ -121,7 +140,9 @@ export function ChatPanel() {
               {m.action && <ActionCard action={m.action} onAnswer={(ok) => void answer(m.action!, ok)} />}
               {nav && (
                 <p style={{ margin: '8px 0 0' }}>
-                  <a className="btn primary" href={navHref(nav)}>🧭 Open route op de kaart</a>
+                  <a className="btn primary" href={navHref(nav)}>
+                    🧭 Open route op de kaart
+                  </a>
                 </p>
               )}
             </div>
@@ -132,18 +153,29 @@ export function ChatPanel() {
       </div>
       {quota && (
         <p className="muted" data-testid="quota">
-          Nog {quota.mine.left} van {quota.mine.limit} berichten vandaag voor jou · {quota.group.left} van {quota.group.limit} voor de groep
+          Nog {quota.mine.left} van {quota.mine.limit} berichten vandaag voor jou · {quota.group.left} van{' '}
+          {quota.group.limit} voor de groep
         </p>
       )}
       {error && <p className="error">{error}</p>}
       <div className="row suggestions">
         {SUGGESTIONS.map((s) => (
-          <button key={s} type="button" className="chip" onClick={() => void send(s)} disabled={pending}>{s}</button>
+          <button key={s} type="button" className="chip" onClick={() => void send(s)} disabled={pending}>
+            {s}
+          </button>
         ))}
       </div>
       <form className="chat-form" onSubmit={submit}>
-        <input aria-label="Bericht aan Soipie" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Vraag iets…" maxLength={1000} />
-        <button type="submit" className="btn primary" disabled={pending || !input.trim()}>Verstuur</button>
+        <input
+          aria-label="Bericht aan Soipie"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Vraag iets…"
+          maxLength={1000}
+        />
+        <button type="submit" className="btn primary" disabled={pending || !input.trim()}>
+          Verstuur
+        </button>
       </form>
     </div>
   );
@@ -164,8 +196,12 @@ export function ActionCard({ action, onAnswer }: { action: SoipieAction; onAnswe
       <p style={{ margin: 0 }}>{action.summary}</p>
       {action.status === 'pending' ? (
         <div className="row" style={{ marginTop: 8, gap: 8 }}>
-          <button type="button" className="btn small primary" onClick={() => onAnswer(true)}>✅ Doen</button>
-          <button type="button" className="btn small" onClick={() => onAnswer(false)}>❌ Nee</button>
+          <button type="button" className="btn small primary" onClick={() => onAnswer(true)}>
+            ✅ Doen
+          </button>
+          <button type="button" className="btn small" onClick={() => onAnswer(false)}>
+            ❌ Nee
+          </button>
         </div>
       ) : (
         <p className="muted" style={{ margin: '6px 0 0' }}>

@@ -25,7 +25,12 @@ Deno.serve(async (req) => {
 
   let body = option?.label ?? '';
   if (poll.kind === 'lunch_place') {
-    const { data: timePoll } = await db.from('polls').select('decided_option_id').eq('day', poll.day).eq('kind', 'lunch_time').maybeSingle();
+    const { data: timePoll } = await db
+      .from('polls')
+      .select('decided_option_id')
+      .eq('day', poll.day)
+      .eq('kind', 'lunch_time')
+      .maybeSingle();
     if (timePoll?.decided_option_id) {
       const { data: t } = await db.from('poll_options').select('label').eq('id', timePoll.decided_option_id).single();
       if (t) body += `, ${t.label}`;

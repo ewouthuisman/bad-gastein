@@ -23,8 +23,15 @@ Deno.serve(async (req) => {
     db.from('profiles').select('id'),
   ]);
   const pollIds = (polls ?? []).map((p) => p.id);
-  const { data: votes } = await db.from('votes').select('poll_id, user_id').in('poll_id', pollIds.length ? pollIds : ['00000000-0000-0000-0000-000000000000']);
-  const recipients = reminderRecipients((profiles ?? []).map((p) => p.id), polls ?? [], votes ?? []);
+  const { data: votes } = await db
+    .from('votes')
+    .select('poll_id, user_id')
+    .in('poll_id', pollIds.length ? pollIds : ['00000000-0000-0000-0000-000000000000']);
+  const recipients = reminderRecipients(
+    (profiles ?? []).map((p) => p.id),
+    polls ?? [],
+    votes ?? [],
+  );
 
   await db.from('app_config').upsert({ key: 'last_vote_reminder', value: today });
   const result = await sendPush(db, recipients, {

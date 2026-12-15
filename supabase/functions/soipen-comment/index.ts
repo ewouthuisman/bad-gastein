@@ -8,7 +8,13 @@ import { fallbackLine } from '../_shared/fallbackLines.ts';
 import { soipenMode } from '../_shared/score.ts';
 import { soipenSnapshot } from '../_shared/soipenData.ts';
 import { inTrip, viennaTime } from '../_shared/time.ts';
-import { planLines, targetsNeedingLines, type CurrentComment, type PoolLine, type Target } from '../_shared/soipenLines.ts';
+import {
+  planLines,
+  targetsNeedingLines,
+  type CurrentComment,
+  type PoolLine,
+  type Target,
+} from '../_shared/soipenLines.ts';
 
 /** New lines at most this often (the app asks on every tab open). */
 const MIN_INTERVAL_MS = 5 * 60_000;
@@ -46,11 +52,15 @@ Deno.serve(async (req) => {
     fallbackLine(soipenMode(t.score).key, now.getTime() + (t.name?.length ?? 0) * 600_000),
   );
   const stamp = now.toISOString();
-  await db.from('soipen_comments').upsert(planned.map((p) => ({ scope: p.scope, text: p.text, score: p.score, created_at: stamp })));
+  await db
+    .from('soipen_comments')
+    .upsert(planned.map((p) => ({ scope: p.scope, text: p.text, score: p.score, created_at: stamp })));
   return json({ group: snap.group, updated: planned.length, fromPool: planned.filter((p) => p.lineId).length });
 });
 
 /** The percentages needed plus a few either side, for when one of them has run out of unused lines. */
 function nearby(pcts: number[]): number[] {
-  return [...new Set(pcts.flatMap((p) => [-3, -2, -1, 0, 1, 2, 3].map((d) => p + d)))].filter((p) => p >= 0 && p <= 100);
+  return [...new Set(pcts.flatMap((p) => [-3, -2, -1, 0, 1, 2, 3].map((d) => p + d)))].filter(
+    (p) => p >= 0 && p <= 100,
+  );
 }

@@ -44,8 +44,14 @@ export function BergTab() {
       {picked && (
         <Overlay onClose={() => setPicked(null)}>
           <div className="card" role="dialog" aria-label={picked.target.title} style={{ position: 'relative' }}>
-            <button type="button" className="sheet-close" aria-label="Sluiten" onClick={() => setPicked(null)}>×</button>
-            <EndChooser target={picked.target} open={picked.row.is_open} onPick={(end) => navigate(targetHref(picked.target, end))} />
+            <button type="button" className="sheet-close" aria-label="Sluiten" onClick={() => setPicked(null)}>
+              ×
+            </button>
+            <EndChooser
+              target={picked.target}
+              open={picked.row.is_open}
+              onPick={(end) => navigate(targetHref(picked.target, end))}
+            />
           </div>
         </Overlay>
       )}

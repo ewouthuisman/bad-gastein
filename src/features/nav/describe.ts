@@ -42,7 +42,8 @@ function group(edges: GEdge[]): Group[] {
   for (const e of edges) {
     const last = groups[groups.length - 1];
     // Consecutive walks (via a bus stop, say) read as one.
-    if (last && ((last.kind === 'bus' && e.kind === 'bus') || (last.kind === 'link' && e.kind === 'link'))) last.edges.push(e);
+    if (last && ((last.kind === 'bus' && e.kind === 'bus') || (last.kind === 'link' && e.kind === 'link')))
+      last.edges.push(e);
     else if (last && last.kind === 'piste' && samePiste(last.edges[last.edges.length - 1], e)) last.edges.push(e);
     else groups.push({ edges: [e], kind: e.kind, absorbed: [] });
   }
@@ -110,7 +111,9 @@ function colour(e: GEdge, absorbed: GEdge[] = []): string {
   const harder = absorbed
     .filter((a) => a.difficulty && RANK[a.difficulty] > base)
     .sort((a, b) => RANK[b.difficulty!] - RANK[a.difficulty!])[0];
-  const parts = [e.difficulty && COLOUR[e.difficulty], harder && `kort stuk ${COLOUR[harder.difficulty!]}`].filter(Boolean);
+  const parts = [e.difficulty && COLOUR[e.difficulty], harder && `kort stuk ${COLOUR[harder.difficulty!]}`].filter(
+    Boolean,
+  );
   return parts.length ? ` (${parts.join(', ')})` : '';
 }
 /** "Neem bus 550 van halte A naar halte B (± 12 min, vertrekt o.a. 14:34, 14:49)". */
@@ -119,7 +122,10 @@ function busStep(edges: GEdge[]): string {
   const alight = [...edges].reverse().find((e) => e.busRole === 'alight');
   const rideMin = Math.round(edges.filter((e) => e.busRole === 'ride').reduce((s, e) => s + (e.seconds ?? 0), 0) / 60);
   const times = board?.departures?.length ? `, vertrekt o.a. ${board.departures.slice(0, 2).map(hhmm).join(', ')}` : '';
-  return `Neem bus ${board?.ref ?? ''} van halte ${board?.name} naar halte ${alight?.name} (± ${rideMin} min${times})`.replace('bus  ', 'bus ');
+  return `Neem bus ${board?.ref ?? ''} van halte ${board?.name} naar halte ${alight?.name} (± ${rideMin} min${times})`.replace(
+    'bus  ',
+    'bus ',
+  );
 }
 
 const walk = (m: number, target: string) => `Loop ongeveer ${Math.round(m / 10) * 10} m naar ${target}`;
@@ -198,13 +204,18 @@ export function describeRouteSteps(edges: GEdge[], opts: DescribeOpts = {}): Rou
   const indexOf = new Map(edges.map((e, i) => [e, i]));
   const startOf = (gr: Group) => Math.min(...[...gr.edges, ...gr.absorbed].map((e) => indexOf.get(e) ?? edges.length));
   // Walking onto the network straight into another walk reads as one walk.
-  const leadingWalk = groups[0]?.kind === 'link' ? opts.startWalkM ?? 0 : 0;
+  const leadingWalk = groups[0]?.kind === 'link' ? (opts.startWalkM ?? 0) : 0;
   // So does a walk that ends in the walk to the destination.
-  const trailingWalk = groups[groups.length - 1]?.kind === 'link' ? opts.endWalkM ?? 0 : 0;
+  const trailingWalk = groups[groups.length - 1]?.kind === 'link' ? (opts.endWalkM ?? 0) : 0;
   let walkedThere = false;
   if (!leadingWalk && (opts.startWalkM ?? 0) >= LONG_WALK_M) {
     const first = groups[0]?.edges[0];
-    const target = first?.kind === 'lift' && first.name ? `lift ${first.name}` : first?.kind === 'bus' ? `halte ${first.name}` : 'de piste';
+    const target =
+      first?.kind === 'lift' && first.name
+        ? `lift ${first.name}`
+        : first?.kind === 'bus'
+          ? `halte ${first.name}`
+          : 'de piste';
     steps.push({ text: walk(opts.startWalkM!, target), kind: 'walk', at: -1 });
   }
   groups.forEach((gr, i) => {
@@ -213,7 +224,10 @@ export function describeRouteSteps(edges: GEdge[], opts: DescribeOpts = {}): Rou
     if (gr.kind === 'lift') text = first.name ? `Neem lift ${first.name}` : 'Neem de lift';
     else if (gr.kind === 'bus') text = busStep(gr.edges);
     else if (gr.kind === 'link') {
-      const m = gr.edges.reduce((s, e) => s + e.lengthM, 0) + (i === 0 ? leadingWalk : 0) + (i === groups.length - 1 ? trailingWalk : 0);
+      const m =
+        gr.edges.reduce((s, e) => s + e.lengthM, 0) +
+        (i === 0 ? leadingWalk : 0) +
+        (i === groups.length - 1 ? trailingWalk : 0);
       if (m >= LONG_WALK_M) {
         walkedThere = i === groups.length - 1;
         const target = nextTarget(groups, i, destName) ?? walkEnd(gr.edges, opts.graph);
@@ -227,7 +241,11 @@ export function describeRouteSteps(edges: GEdge[], opts: DescribeOpts = {}): Rou
     if (!text) return;
     const note = gr.edges.map((e) => opts.notes?.get(e.id)).find(Boolean);
     const kind: StepKind = gr.kind === 'link' ? 'walk' : gr.kind;
-    steps.push({ text: note ? `${text} — let op: ${note}` : text, kind, at: i === 0 && leadingWalk ? -1 : startOf(gr) });
+    steps.push({
+      text: note ? `${text} — let op: ${note}` : text,
+      kind,
+      at: i === 0 && leadingWalk ? -1 : startOf(gr),
+    });
   });
 
   const dest = opts.destination;
@@ -240,7 +258,11 @@ export function describeRouteSteps(edges: GEdge[], opts: DescribeOpts = {}): Rou
     const f = fractionAlong(lastGroup.edges, opts.graph);
     const where = f < 0.25 ? 'aan het begin van' : f <= 0.75 ? 'halverwege' : 'onderaan';
     const last = lastGroup.edges[lastGroup.edges.length - 1];
-    steps.push({ text: `${dest.name} ligt ${where} ${pisteLabel(last)}, ${side(last, dest)}`, kind: 'arrive', at: edges.length });
+    steps.push({
+      text: `${dest.name} ligt ${where} ${pisteLabel(last)}, ${side(last, dest)}`,
+      kind: 'arrive',
+      at: edges.length,
+    });
   } else if (dest) {
     steps.push({ text: `${dest.name} is je bestemming`, kind: 'arrive', at: edges.length });
   }
