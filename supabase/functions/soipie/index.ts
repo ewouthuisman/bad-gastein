@@ -1,6 +1,7 @@
 // Soipie: the group's chatbot, answering from everything the app knows, and able to act on it.
 // A reply may end with an [[actie:{...}]] marker; that becomes a confirmation card, and only ✅ (action 'confirm') runs it.
-import { adminClient, callerId, corsHeaders, json, userClient } from '../_shared/supabase.ts';
+import { adminClient, json, userClient } from '../_shared/supabase.ts';
+import { serve, HttpError, requireUser, parseBody, field } from '../_shared/http.ts';
 import { complete, type ChatMessage } from '../_shared/llm.ts';
 import { buildContext, liveNote, soipenLive } from '../_shared/context.ts';
 import { fetchWeather, weatherSummary } from '../_shared/weather.ts';
@@ -79,14 +80,14 @@ async function answerCard(
   id: string | undefined,
   confirm: boolean,
 ): Promise<Response> {
-  if (!id) return json({ error: 'missing id' }, 400);
+  if (!id) throw new HttpError(400, 'missing id');
   const { data: row } = await db
     .from('soipie_actions')
     .select(`${CARD}, payload`)
     .eq('id', id)
     .eq('user_id', userId)
     .maybeSingle();
-  if (!row) return json({ error: 'Die actie ken ik niet.' }, 404);
+  if (!row) throw new HttpError(404, 'Die actie ken ik niet.');
   const done = (r: Card) =>
     json({ action: { id: r.id, kind: r.kind, summary: r.summary, status: r.status, result: r.result } });
   if (row.status !== 'pending') return done(row);
@@ -137,11 +138,13 @@ async function answerCard(
   }
 }
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  const userId = await callerId(req);
-  if (!userId) return json({ error: 'unauthorized' }, 401);
-  const { message, action, id } = (await req.json()) as { message?: string; action?: string; id?: string };
+serve(async (req) => {
+  const userId = await requireUser(req);
+  const { message, action, id } = await parseBody(req, {
+    message: field.optional(field.string(4000)),
+    action: field.optional(field.oneOf(['confirm', 'cancel', 'status'])),
+    id: field.optional(field.uuid),
+  });
 
   const db = adminClient();
   if (action === 'confirm' || action === 'cancel') return answerCard(req, db, userId, id, action === 'confirm');
@@ -166,9 +169,9 @@ Deno.serve(async (req) => {
   if (action === 'status') return json({ quota: quota() });
 
   const text = message?.trim().slice(0, 1000);
-  if (!text) return json({ error: 'empty message' }, 400);
+  if (!text) throw new HttpError(400, 'empty message');
   const q = quota();
-  if (q.mine.left <= 0 || q.group.left <= 0) return json({ error: LIMIT_MESSAGE, quota: q }, 429);
+  if (q.mine.left <= 0 || q.group.left <= 0) throw new HttpError(429, LIMIT_MESSAGE, { quota: q });
 
   const [{ data: history }, { data: me }, weather, staticPlaces, soipen] = await Promise.all([
     db

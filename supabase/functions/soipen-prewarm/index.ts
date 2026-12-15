@@ -2,7 +2,8 @@
 // TARGET.group group lines, so soipen-comment needs no AI during the trip. Runs every 5 minutes from pg_cron and
 // unschedules itself (stop_soipen_prewarm) once every percentage is full, or when it hits its attempt cap.
 // Gemma only: it never touches the Flash quota the Soipie chat lives on. Remove this function after the trip.
-import { adminClient, isInternal, json } from '../_shared/supabase.ts';
+import { adminClient, json } from '../_shared/supabase.ts';
+import { serve, requireInternal } from '../_shared/http.ts';
 import { complete } from '../_shared/llm.ts';
 import {
   BATCH_PCTS,
@@ -18,8 +19,8 @@ const BATCHES_PER_RUN = 2;
 /** Logged attempts after which the job gives up for good, so a model that keeps failing cannot run forever. */
 const MAX_ATTEMPTS = 200;
 
-Deno.serve(async (req) => {
-  if (!(await isInternal(req))) return json({ error: 'forbidden' }, 403);
+serve(async (req) => {
+  await requireInternal(req);
   const db = adminClient();
 
   const { count: attempts } = await db

@@ -74,7 +74,8 @@ export class FakeDb {
           if (existing) return Object.assign(existing, r);
           const owner = this.owners[m[1]];
           const row: Row = {
-            id: `id-${++this.seq}`,
+            // A real uuid, as Postgres makes it: the functions check ids in request bodies.
+            id: `00000000-0000-4000-8000-${String(++this.seq).padStart(12, '0')}`,
             created_at: new Date().toISOString(),
             ...this.defaults[m[1]],
             ...r,

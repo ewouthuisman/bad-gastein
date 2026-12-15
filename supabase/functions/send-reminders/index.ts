@@ -1,5 +1,6 @@
 // Called by pg_cron when a reminder Soipie set is due: pushes it to its recipients (or everyone).
-import { adminClient, isInternal, json } from '../_shared/supabase.ts';
+import { adminClient, json } from '../_shared/supabase.ts';
+import { serve, requireInternal } from '../_shared/http.ts';
 import { sendPush } from '../_shared/push.ts';
 
 /** A reminder this late (the job was down) is dropped instead of arriving hours after the fact. */
@@ -8,8 +9,8 @@ const STALE_MS = 2 * 3_600_000;
 /** What the handler sends with; the Deno tests swap it for a fake. */
 export const deps = { sendPush };
 
-Deno.serve(async (req) => {
-  if (!(await isInternal(req))) return json({ error: 'forbidden' }, 403);
+serve(async (req) => {
+  await requireInternal(req);
   const db = adminClient();
   const now = new Date();
   // Claim first, so an overlapping run never sends the same reminder twice.

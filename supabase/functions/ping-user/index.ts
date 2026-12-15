@@ -1,13 +1,12 @@
 // "Waar ben je?": asks another group member to open the app so their location refreshes.
-import { adminClient, callerId, corsHeaders, json } from '../_shared/supabase.ts';
+import { adminClient, json } from '../_shared/supabase.ts';
+import { serve, HttpError, requireUser, parseBody, field } from '../_shared/http.ts';
 import { sendPing } from '../_shared/ping.ts';
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  const sender = await callerId(req);
-  if (!sender) return json({ error: 'unauthorized' }, 401);
-  const { targetUserId } = (await req.json()) as { targetUserId?: string };
-  const result = await sendPing(adminClient(), sender, targetUserId ?? '');
-  if (result.error) return json({ error: result.error }, result.status ?? 400);
+serve(async (req) => {
+  const sender = await requireUser(req);
+  const { targetUserId } = await parseBody(req, { targetUserId: field.uuid });
+  const result = await sendPing(adminClient(), sender, targetUserId);
+  if (result.error) throw new HttpError(result.status ?? 400, result.error);
   return json(result);
 });

@@ -1,11 +1,12 @@
 // Runs every 15 minutes via pg_cron; at 20:00 Vienna time it nudges people who haven't voted for tomorrow.
-import { adminClient, isInternal, json } from '../_shared/supabase.ts';
+import { adminClient, json } from '../_shared/supabase.ts';
+import { serve, requireInternal } from '../_shared/http.ts';
 import { sendPush } from '../_shared/push.ts';
 import { reminderDue, tripDays, viennaDate } from '../_shared/time.ts';
 import { nextDay, reminderRecipients } from '../_shared/reminder.ts';
 
-Deno.serve(async (req) => {
-  if (!(await isInternal(req))) return json({ error: 'forbidden' }, 403);
+serve(async (req) => {
+  await requireInternal(req);
   const now = new Date();
   const force = new URL(req.url).searchParams.get('force') === '1';
   if (!force && !reminderDue(now)) return json({ skipped: 'not due' });
