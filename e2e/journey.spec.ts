@@ -1,0 +1,156 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { ANNA, BRAM, Backend } from './backend.ts';
+import { defaultTripDay } from '../src/lib/time.ts';
+
+/**
+ * Fails when `target` is under the tab bar or under anything else: the tab bar must start below it, and a tap on its
+ * middle must land on it. That is how pop-ups behind the menu on iPhone looked (PR #30).
+ */
+async function expectReachable(page: Page, target: Locator) {
+  await target.scrollIntoViewIfNeeded();
+  const box = (await target.boundingBox())!;
+  const bar = (await page.getByRole('navigation', { name: 'Tabs' }).boundingBox())!;
+  expect(box.y + box.height, 'ends above the tab bar').toBeLessThanOrEqual(bar.y + 0.5);
+  const hit = await target.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!top && (el === top || el.contains(top));
+  });
+  expect(hit, 'nothing covers it').toBe(true);
+}
+
+/** The tab bar sits at the bottom of the screen and nothing scrolls it away. */
+async function expectTabBarAtBottom(page: Page) {
+  const bar = page.getByRole('navigation', { name: 'Tabs' });
+  await expect(bar).toBeVisible();
+  const box = (await bar.boundingBox())!;
+  const height = page.viewportSize()!.height;
+  expect(Math.abs(box.y + box.height - height)).toBeLessThanOrEqual(1);
+}
+
+function setup() {
+  const day = defaultTripDay(new Date());
+  const backend = new Backend([ANNA, BRAM], {
+    polls: [{ id: 'p-area', day, kind: 'ski_area', decided_option_id: null }],
+    poll_options: [
+      {
+        id: 'o-stubner',
+        poll_id: 'p-area',
+        label: 'Stubnerkogel',
+        value: 'stubnerkogel',
+        place_id: null,
+        created_by: null,
+        created_at: '2026-12-01T10:00:00Z',
+      },
+      {
+        id: 'o-graukogel',
+        poll_id: 'p-area',
+        label: 'Graukogel',
+        value: 'graukogel',
+        place_id: null,
+        created_by: null,
+        created_at: '2026-12-01T10:00:01Z',
+      },
+    ],
+    votes: [{ poll_id: 'p-area', user_id: BRAM.id, option_id: 'o-graukogel' }],
+  });
+  backend.soipieReply = (message) =>
+    /bier/i.test(message)
+      ? {
+          reply: 'Komt eraan. Bevestig even.',
+          action: { kind: 'drink', summary: 'Log 1 × Bier 0,5 voor Anna', payload: { drink: 'beer_05', count: 1 } },
+        }
+      : { reply: 'Geen idee, maar het is vast après-tijd.' };
+  backend.runCard = (card, db, userId) => {
+    db.table('drinks').push({
+      id: `d-${Date.now()}`,
+      user_id: userId,
+      kind: 'beer_05',
+      created_at: new Date().toISOString(),
+    });
+    return 'Gelogd. Proost!';
+  };
+  return backend;
+}
+
+async function logIn(page: Page, backend: Backend) {
+  await backend.attach(page);
+  // The "put it on your home screen" banner has its own unit tests; it would only stand in front of the welcome.
+  await page.addInitScript(() => localStorage.setItem('install-banner-dismissed', '1'));
+  await page.goto('./#/login');
+  await page.getByLabel('E-mail').fill(ANNA.email);
+  await page.getByLabel('Wachtwoord').fill(ANNA.password);
+  await page.getByRole('button', { name: 'Inloggen' }).click();
+  await expect(page).toHaveURL(/#\/kaart/);
+  // First start: the welcome with location and notifications. Its buttons must be tappable too.
+  const later = page.getByRole('button', { name: 'Later' });
+  await expect(later).toBeVisible();
+  await expectReachable(page, later);
+  await later.click();
+  await expect(later).toBeHidden();
+}
+
+test('a wrong password keeps you on the login page', async ({ page }) => {
+  const backend = setup();
+  await backend.attach(page);
+  await page.goto('./#/login');
+  await page.getByLabel('E-mail').fill(ANNA.email);
+  await page.getByLabel('Wachtwoord').fill('fout');
+  await page.getByRole('button', { name: 'Inloggen' }).click();
+  await expect(page.getByText('Inloggen mislukt')).toBeVisible();
+  await expect(page).toHaveURL(/#\/login/);
+});
+
+test('log in → map → vote → Soipie', async ({ page }) => {
+  const backend = setup();
+  await logIn(page, backend);
+
+  await test.step('map', async () => {
+    await expectTabBarAtBottom(page);
+    await expect(page.getByRole('button', { name: 'Restaurants' })).toBeVisible();
+  });
+
+  await test.step('vote', async () => {
+    await page
+      .getByRole('navigation', { name: 'Tabs' })
+      .getByRole('link', { name: /Planning/ })
+      .click();
+    await expect(page.getByRole('heading', { name: 'Planning', exact: true })).toBeVisible();
+    await expectTabBarAtBottom(page);
+    const stubner = page.getByRole('button', { name: /^Stubnerkogel/ });
+    await expectReachable(page, stubner);
+    await stubner.click();
+    await expect(stubner).toHaveClass(/primary/);
+    expect(backend.db.table('votes').find((v) => v.user_id === ANNA.id)?.option_id).toBe('o-stubner');
+
+    // A pop-up ends above the tab bar, its buttons tappable (PR #30).
+    await page.getByRole('button', { name: 'Optie voorstellen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Optie voorstellen' });
+    await expect(dialog).toBeVisible();
+    await expectReachable(page, dialog);
+    for (const button of await dialog.getByRole('button').all()) await expectReachable(page, button);
+    await page.keyboard.press('Escape');
+  });
+
+  await test.step('Soipie', async () => {
+    await page
+      .getByRole('navigation', { name: 'Tabs' })
+      .getByRole('link', { name: /Soipie/ })
+      .click();
+    await expect(page.getByRole('heading', { name: 'Soipie', exact: true })).toBeVisible();
+    const input = page.getByLabel('Bericht aan Soipie');
+    await input.fill('Log een bier voor me');
+    const send = page.getByRole('button', { name: 'Verstuur' });
+    await expectReachable(page, send);
+    await send.click();
+    await expect(page.getByText('Komt eraan. Bevestig even.')).toBeVisible();
+    const card = page.getByRole('group', { name: 'Voorstel van Soipie' });
+    await expect(card).toContainText('Log 1 × Bier 0,5 voor Anna');
+    const confirm = card.getByRole('button').first();
+    await expectReachable(page, confirm);
+    await confirm.click();
+    await expect(card).toContainText('Gelogd. Proost!');
+    expect(backend.db.table('drinks').filter((d) => d.user_id === ANNA.id)).toHaveLength(1);
+    await expectTabBarAtBottom(page);
+  });
+});
