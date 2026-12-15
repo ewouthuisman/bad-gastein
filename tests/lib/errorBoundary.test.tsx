@@ -6,7 +6,7 @@ const insert = vi.fn();
 vi.mock('../../src/lib/supabase', () => ({ supabase: { from: () => ({ insert }) } }));
 
 import { ErrorBoundary } from '../../src/lib/ErrorBoundary';
-import { flushErrorQueue, reportError, resetErrorLog } from '../../src/lib/errorLog';
+import { clearErrorQueue, flushErrorQueue, reportError, resetErrorLog } from '../../src/lib/errorLog';
 
 let explode = true;
 function Bomb() {
@@ -73,6 +73,15 @@ describe('reportError', () => {
     await flushErrorQueue();
     expect(insert).toHaveBeenCalledTimes(2);
     expect(insert.mock.calls[1][0][0]).toMatchObject({ source: 'planning', message: 'Error: in de lift' });
+    expect(localStorage.getItem('client-error-queue')).toBeNull();
+  });
+
+  it('on sign-out tries the queue once more, then forgets what could not be sent', async () => {
+    insert.mockResolvedValue({ error: { message: 'Failed to fetch' } });
+    await reportError('planning', new Error('nog in de lift'));
+    expect(JSON.parse(localStorage.getItem('client-error-queue')!)).toHaveLength(1);
+    await clearErrorQueue();
+    expect(insert).toHaveBeenCalledTimes(2);
     expect(localStorage.getItem('client-error-queue')).toBeNull();
   });
 

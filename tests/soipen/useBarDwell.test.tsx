@@ -7,7 +7,7 @@ const insert = vi.fn((_row: Record<string, unknown>) => ({
 const update = vi.fn((_row: Record<string, unknown>) => ({ eq: () => Promise.resolve({ error: null }) }));
 vi.mock('../../src/lib/supabase', () => ({ supabase: { from: () => ({ insert, update }) } }));
 
-import { useBarDwell } from '../../src/features/soipen/useBarDwell';
+import { clearActiveBarVisit, useBarDwell } from '../../src/features/soipen/useBarDwell';
 import type { AppPlace } from '../../src/features/map/places';
 
 const bar: AppPlace = {
@@ -100,5 +100,24 @@ describe('useBarDwell with the phone in a pocket', () => {
     rerender({ p: pos(false, 186) });
     await flush();
     expect(update).toHaveBeenLastCalledWith({ ended_at: new Date(t0 + 25 * 60_000).toISOString() });
+  });
+
+  it('does not continue a visit left behind by another user on this phone', async () => {
+    const first = renderHook(({ p }) => useBarDwell(p, [bar], 'u1'), { initialProps: { p: pos(true, 0) } });
+    await flush();
+    first.unmount();
+    insert.mockClear();
+    renderHook(({ p }) => useBarDwell(p, [bar], 'u2'), { initialProps: { p: pos(true, 2) } });
+    await flush();
+    expect(update).not.toHaveBeenCalled();
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ user_id: 'u2' }));
+  });
+
+  it('forgets the visit in progress on sign-out', async () => {
+    renderHook(({ p }) => useBarDwell(p, [bar], 'u1'), { initialProps: { p: pos(true, 0) } });
+    await flush();
+    expect(localStorage.getItem('active-bar-visit')).not.toBeNull();
+    clearActiveBarVisit();
+    expect(localStorage.getItem('active-bar-visit')).toBeNull();
   });
 });

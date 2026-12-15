@@ -111,6 +111,18 @@ export function installGlobalErrorHandlers(): void {
   setTimeout(() => void flushErrorQueue(), 5_000);
 }
 
+/**
+ * On sign-out: send what is still waiting (it belongs to the user still signed in), then forget the rest,
+ * so the next user on this phone does not send the previous user's reports.
+ */
+export async function clearErrorQueue(): Promise<void> {
+  try {
+    await flushErrorQueue();
+  } finally {
+    writeQueue([]);
+  }
+}
+
 /** For tests. */
 export function resetErrorLog(): void {
   lastSent.clear();

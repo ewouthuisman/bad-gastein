@@ -13,6 +13,8 @@ const GRACE_MS = 5 * 60_000;
 
 interface ActiveVisit {
   id: string;
+  /** Whose visit this is: a visit left behind by someone else on this phone is never continued. */
+  userId?: string;
   placeKey: string;
   lastNearAt: number;
   firstAwayAt: number | null;
@@ -35,6 +37,11 @@ function persist(v: ActiveVisit | null) {
   } catch {
     /* private mode: a reload just starts a new visit */
   }
+}
+
+/** On sign-out: forget the visit in progress, so the next user on this phone does not continue it. */
+export function clearActiveBarVisit(): void {
+  persist(null);
 }
 
 async function ensurePlaceId(place: AppPlace, userId: string): Promise<string | null> {
@@ -71,6 +78,11 @@ export function useBarDwell(position: MyPosition | null, places: AppPlace[], use
 
   useEffect(() => {
     if (!position || !userId) return;
+    // A visit of another user (signed out on this phone without ending it): drop it, it is not ours to write.
+    if (active.current?.userId && active.current.userId !== userId) {
+      active.current = null;
+      persist(null);
+    }
     const now = position.at.getTime();
     const bar = places.find((p) => p.kind === 'apres' && haversineM(position, p) <= RADIUS_M);
     const v = active.current;
@@ -105,7 +117,7 @@ export function useBarDwell(position: MyPosition | null, places: AppPlace[], use
             .select('id')
             .single();
           if (data) {
-            active.current = { id: data.id as string, placeKey: key, lastNearAt: now, firstAwayAt: null };
+            active.current = { id: data.id as string, userId, placeKey: key, lastNearAt: now, firstAwayAt: null };
             persist(active.current);
           }
         }
