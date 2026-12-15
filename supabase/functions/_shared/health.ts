@@ -107,15 +107,19 @@ export function checkReminders(stuck: number): Check {
     : { name: 'Herinneringen', level: 'ok', detail: 'niets blijft hangen' };
 }
 
-/** A live test question, plus how Soipie fared for the group in the last day. */
+/**
+ * A live test question, plus how Soipie fared for the group in the last day. llm_log holds every model attempt of the
+ * race, not every reply: failed attempts (429/503 from a busy free model) are normal while another model answers.
+ * So only warn when attempts were made and not one of them worked.
+ */
 export function checkSoipie(live: { ok: boolean; ms: number; error?: string }, recent: { ok: number; failed: number }): Check {
   const name = 'Soipie';
   if (!live.ok) return { name, level: 'fail', detail: `testvraag mislukt: ${live.error ?? 'onbekend'}` };
-  const total = recent.ok + recent.failed;
-  if (total >= 10 && recent.failed / total > 0.5) {
-    return { name, level: 'warn', detail: `testvraag ok (${live.ms} ms), maar ${recent.failed} van ${total} pogingen in 24 uur mislukt` };
+  if (recent.ok === 0 && recent.failed >= 5) {
+    return { name, level: 'warn', detail: `testvraag ok (${live.ms} ms), maar in 24 uur lukte geen enkele van ${recent.failed} pogingen voor de groep` };
   }
-  return { name, level: 'ok', detail: `testvraag beantwoord in ${live.ms} ms` };
+  const total = recent.ok + recent.failed;
+  return { name, level: 'ok', detail: `testvraag beantwoord in ${live.ms} ms${total ? ` · ${recent.ok} van ${total} modelpogingen in 24 uur gelukt` : ''}` };
 }
 
 export function checkClientErrors(count: number, latest: string | null): Check {
