@@ -1,5 +1,5 @@
 begin;
-select plan(23);
+select plan(31);
 
 create function pg_temp.affected(q text) returns int language plpgsql as $f$
 declare n int; begin execute q; get diagnostics n = row_count; return n; end $f$;
@@ -108,9 +108,26 @@ select throws_ok(
   $$insert into public.places (name, kind, website, created_by) values ('Evil', 'dinner', 'javascript:alert(1)', '00000000-0000-0000-0000-0000000000a1')$$,
   '23514', null, 'links must be http(s)');
 
+-- Monitoring: phones report their own crashes, only admins read them ----------------------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+insert into public.client_errors (source, message) values ('berg', 'TypeError: x');
+select is((select count(*)::int from public.client_errors), 0, 'member cannot read the error log, not even own errors');
+select throws_ok(
+  $$insert into public.client_errors (source, message, user_id) values ('berg', 'spoof', '00000000-0000-0000-0000-0000000000b2')$$,
+  '42501', null, 'member cannot report an error in someone else''s name');
+select is((select count(*)::int from public.health_checks), 0, 'member cannot read health checks');
+select throws_ok($$select public.health_snapshot()$$, '42501', null, 'member cannot read the health snapshot (it holds the hook secret)');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
+select is((select user_id from public.client_errors where message = 'TypeError: x'), '00000000-0000-0000-0000-0000000000a1'::uuid,
+  'admin reads errors, stamped with the reporter');
+select throws_ok($$insert into public.health_checks (ok, results) values (true, '[]')$$, '42501', null, 'only the healthcheck function writes health checks');
+
 -- Anonymous ----------------------------------------------------------------------------
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
+select throws_ok($$insert into public.client_errors (source, message) values ('login', 'x')$$, '42501', null, 'anon cannot write the error log');
+select is(public.health_latest(), '{}'::jsonb, 'anon may ask for the healthcheck verdict (no details)');
 select is((select count(*)::int from public.profiles), 0, 'anon sees no profiles');
 select is((select count(*)::int from public.polls), 0, 'anon sees no polls');
 

@@ -1,0 +1,51 @@
+name: CI
+
+# Runs on every pull request, and before every production deploy (deploy.yml and deploy-supabase.yml call it).
+# - app: unit tests and a production build
+# - database: all migrations on a fresh local Supabase, then the pgTAP/RLS tests. A migration that does not apply
+#   cleanly fails here instead of halfway through `supabase db push` on the live project.
+# - edge functions: type-check every function with Deno
+on:
+  pull_request:
+  workflow_call:
+
+# Per calling workflow: deploy.yml and deploy-supabase.yml both run CI on the same push and must not cancel each other.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run
+      - run: npm run build
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0 # same as the supabase devDependency
+      - name: Apply all migrations to a fresh database
+        run: supabase db start
+      - name: Database tests (RLS)
+        run: supabase test db
+
+  functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check edge functions
+        working-directory: supabase/functions
+        run: deno check --node-modules-dir=auto */index.ts

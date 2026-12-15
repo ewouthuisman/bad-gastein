@@ -38,6 +38,9 @@ pas na ✅ gebeurt het. Een kaart die je 30 minuten laat liggen verloopt.
 - **Loopafstanden vanaf het huis** (in *Plek voorstellen*): `pip install pyarrow shapely && python3 scripts/build-walk-distances.py`
   rekent over het echte wegen- en padennet (Overture Maps, gebaseerd op OpenStreetMap) en schrijft `public/data/walk-from-house.json`; commit die.
   Opnieuw draaien als `places.json` verandert. Plekken die iemand zelf toevoegt krijgen een schatting (hemelsbreed × 1,4, met `~`).
+- **Gezondheid:** *Beheer* → *Gezondheid* toont de laatste healthcheck en de fouten die telefoons meldden (een tab
+  die vastliep, met versie en toestel). *Nu controleren* draait de check meteen. Zie *Bewaking* hieronder.
+- **Meldingen bij problemen** krijg je alleen als je als admin meldingen aan hebt staan op je telefoon.
 - **Admin maken:** in de Supabase SQL-editor: `update profiles set role = 'admin' where display_name = 'Naam';`
 
 ## Ontwikkelen
@@ -87,20 +90,58 @@ npm run dev
   van het dal uit Overture Maps (OSM-data, rechtstreeks van hun S3-bucket) naar `data/walk-segments.json`; daarna
   `npx tsx scripts/build-walk-graph.ts` voor `public/data/walk-graph.json`. Commit beide. Zonder dat bestand loopt de route hemelsbreed.
 
-Een push naar `main` deployt automatisch naar GitHub Pages.
+## Bewaking
+
+- **Crashes:** elke tab heeft een eigen ErrorBoundary. Loopt er één vast, dan zie je "Er ging iets mis" met
+  *Opnieuw laden* / *Opnieuw proberen*, en de andere tabs blijven werken. De fout gaat naar de tabel `client_errors`
+  (net als `llm_log`, alleen admins lezen hem), net als fouten buiten React om (`window.onerror`, onafgevangen promises).
+  Zonder bereik (in de lift) wacht de melding in de telefoon en gaat hij mee zodra er weer netwerk is.
+- **Healthcheck:** elke dag om 11:07 (Bad Gastein) start pg_cron in Supabase de edge function `healthcheck`. Die
+  controleert `private.settings` (dé stille valkuil hieronder), of alle pg_cron-taken draaien en niet falen, of functies
+  de database-aanroepen niet weigeren (401/403 = hook secret klopt niet), of de liftstatus vers is en gastein.com nog te
+  lezen valt, de VAPID-sleutels en of de admins meldingen aan hebben, of herinneringen blijven hangen, en stelt Soipie
+  een echte testvraag. Is er iets mis, dan krijgen de admins een pushmelding. Uitslag in *Beheer → Gezondheid*.
+  Een half uur later leest de workflow *Healthcheck* de uitslag (`health_latest()`: alleen goed/fout en de namen, geen
+  details) en faalt bij een probleem, of als er al een dag geen check draaide (lege `private.settings`, gepauzeerde
+  database, kapotte pg_cron); dan mailt GitHub je. Die workflow houdt ook productie en staging wakker (vervangt keepalive).
+  Geen secrets nodig.
+
+## Deployen, CI en preview
+
+Een push naar `main` deployt automatisch naar GitHub Pages, maar pas nadat *CI* slaagt.
 Raakt de push `supabase/` (migraties, edge functions of `config.toml`), dan zet de workflow *Deploy Supabase* die ook live.
 Daarvoor zijn de repo-secrets `SUPABASE_ACCESS_TOKEN` (supabase.com → Account → Access Tokens) en `SUPABASE_DB_PASSWORD`
 (Project Settings → Database) nodig. Handmatig starten kan via Actions → *Deploy Supabase* → *Run workflow*.
+
+**CI** (`.github/workflows/ci.yml`) draait bij elke pull request en vóór elke deploy naar productie: unit tests en build,
+alle migraties op een verse lokale Supabase plus de RLS-tests (`supabase test db`), en een Deno-typecheck van alle edge
+functions. Een migratie die niet schoon toepast, faalt dus hier en niet halverwege op het live project.
+Tip: zet in GitHub → Settings → Branches een regel op `main` die de CI-checks verplicht, en werk via pull requests.
+
+**Preview per PR:** elke pull request krijgt een eigen URL op Vercel (project `bad-gastein-preview`); Vercel zet de
+link zelf in de PR. Previews praten met een apart Supabase-project, **bad-gastein-staging**
+(`faucyeujhgvimzpmvwok`), en tonen een oranje banner. `vercel.json` zet deploys van `main` op Vercel uit: productie
+blijft GitHub Pages. Raakt een PR `supabase/`, dan zet de workflow *Preview* eerst de migraties en edge functions op
+staging. Daarvoor is repo-secret `STAGING_SUPABASE_ACCESS_TOKEN` nodig: een Supabase access token dat bij het
+staging-project mag (het bestaande `SUPABASE_ACCESS_TOKEN` mag alleen bij productie). Geen databasewachtwoord nodig.
+Zonder dat token waarschuwt de workflow alleen, en houdt staging het schema dat het had.
+- Staging heeft eigen accounts: registreer je in de preview opnieuw, met dezelfde groepscode als de echte app.
+  Net als bij productie moet in staging *Authentication → Sign In / Providers → Email → Confirm email* uit staan.
+- Staging leest zijn serverinstellingen (VAPID-sleutels, hook secret) uit `private.settings`, niet uit function secrets.
+  Soipie werkt op staging alleen als je daar ook `GEMINI_API_KEY` in `private.settings` zet.
+- Supabase-branching (een database per PR) vraagt een betaald plan; één gedeelde staging is het gratis alternatief.
+  De laatst gedeployde PR bepaalt het schema op staging.
 
 ## Online zetten (checklist — alleen nodig bij een nieuw Supabase-project; voor de huidige versie is dit al gedaan)
 
 1. Supabase-project: alle migraties toepassen (eerst `npx supabase link --project-ref <ref>`, dan `npx supabase db push`).
 2. In Supabase → Authentication → Sign In / Providers → Email: **Confirm email uit**.
-3. Edge functions deployen (send-push, ping-user, notify-decision, vote-reminder, lift-status, soipen-comment, soipie, send-reminders);
+3. Edge functions deployen (send-push, ping-user, notify-decision, vote-reminder, lift-status, soipen-comment, soipie, send-reminders, healthcheck);
    de interne functies (alle behalve ping-user en soipie) zonder JWT-check.
 4. Edge function secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `HOOK_SECRET`, `GEMINI_API_KEY`.
 5. In de database `private.settings` vullen: `functions_url` = `https://<project>.supabase.co/functions/v1` en
    `hook_secret` = dezelfde waarde als `HOOK_SECRET`. Zonder deze twee gaan er stilletjes geen meldingen,
    herinneringen, liftstatus of Soipen-commentaar uit.
 6. Groepscode instellen: `update app_config set value = '<code>' where key = 'group_code';` (of via Beheer).
-7. GitHub: repo-variabelen `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY`; Pages-bron = GitHub Actions.
+7. GitHub: repo-variabelen `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY`; Pages-bron = GitHub Actions;
+   geen extra secrets nodig voor de healthcheck.

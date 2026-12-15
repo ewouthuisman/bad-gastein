@@ -1,0 +1,61 @@
+name: Preview
+
+# Preview per pull request:
+# - Frontend: Vercel (project bad-gastein-preview) builds every PR branch itself and links the preview in the PR.
+#   vercel.json turns off deploys of main: production stays on GitHub Pages. The preview talks to the staging
+#   Supabase project and shows an orange banner.
+# - Database: this workflow puts the PR's migrations and edge functions on that staging project first, so the preview
+#   runs against the schema of the PR. Needs the repo secret STAGING_SUPABASE_ACCESS_TOKEN: a Supabase access token
+#   that may reach the staging project (supabase.com → Account → Access Tokens). The CLI logs in to the database with a
+#   temporary role, so no database password is needed. Without the token this job only warns: staging then keeps the
+#   schema it has, and a PR with a new migration shows a preview on the old schema.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/functions/**'
+      - 'supabase/config.toml'
+      - '.github/workflows/preview.yml'
+  workflow_dispatch:
+
+# One staging project: one deploy at a time, never cancelled halfway through a migration.
+concurrency:
+  group: supabase-staging
+  cancel-in-progress: false
+
+env:
+  STAGING_REF: faucyeujhgvimzpmvwok
+
+jobs:
+  staging-supabase:
+    # A fork's PR gets no secrets; and its code should not reach staging anyway.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.STAGING_SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Is there a staging token?
+        id: token
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::warning::Repo secret STAGING_SUPABASE_ACCESS_TOKEN ontbreekt: migraties en functies niet naar staging gezet (zie README)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.ok == 'true'
+      - uses: supabase/setup-cli@v1
+        if: steps.token.outputs.ok == 'true'
+        with:
+          version: 2.121.0 # same as the supabase devDependency
+      - name: Link staging
+        if: steps.token.outputs.ok == 'true'
+        run: supabase link --project-ref "$STAGING_REF"
+      - name: Migrations to staging
+        if: steps.token.outputs.ok == 'true'
+        run: supabase db push --linked --include-all
+      - name: Edge functions to staging
+        if: steps.token.outputs.ok == 'true'
+        run: supabase functions deploy --use-api --project-ref "$STAGING_REF"
