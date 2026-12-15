@@ -113,6 +113,7 @@ export function PlanningTab() {
         ))}
       </div>
       {planning.error && <p className="error">{planning.error}</p>}
+      {planning.votesWaiting && <p className="muted">📶 Je stem gaat mee zodra je weer bereik hebt.</p>}
 
       {!current.isSkiDay && (
         <div className="card">

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { C88Task, ReviewMode } from '../../../supabase/functions/_shared/crazy88.ts';
 import { taskState } from '../../../supabase/functions/_shared/crazy88.ts';
 import { SubmissionCard } from './SubmissionCard';
+import { useOutbox } from '../../lib/outbox';
 import { usePhotoUrls, type Person, type Submission, type useCrazy88 } from './useCrazy88';
 
 type Crazy88 = ReturnType<typeof useCrazy88>;
@@ -49,8 +50,9 @@ function SubmitForm({ task, c88, me, onDone }: { task: C88Task; c88: Crazy88; me
     setBusy(true);
     setError(null);
     try {
-      await c88.submit(me, task.id, file, [...people], note);
-      onDone();
+      const r = await c88.submit(me, task, file, [...people], note);
+      if (r.status === 'refused') setError(r.message);
+      else onDone();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -177,6 +179,7 @@ export function TaskSheet({
   const subs: Submission[] = c88.submissions.filter((s) => s.task_id === task.id);
   const urls = usePhotoUrls(subs.map((s) => s.photo_path));
   const state = taskState(task.id, me, c88.submissions, c88.participants);
+  const queued = useOutbox().waiting.some((w) => w.kind === 'crazy88' && w.taskId === task.id && w.userId === me);
   const byId = new Map(c88.people.map((p) => [p.id, p]));
   const peopleOf = (s: Submission) =>
     c88.participants
@@ -207,7 +210,10 @@ export function TaskSheet({
       )}
       {state === 'approved' && <p className="c88-state">✅ Gedaan! De punten staan op je naam.</p>}
       {state === 'pending' && <p className="c88-state">⏳ Je inzending wacht op beoordeling.</p>}
-      {state === 'open' && <SubmitForm task={task} c88={c88} me={me} onDone={() => undefined} />}
+      {state === 'open' && queued && (
+        <p className="c88-state">📶 Je foto staat klaar en gaat vanzelf mee zodra je weer bereik hebt.</p>
+      )}
+      {state === 'open' && !queued && <SubmitForm task={task} c88={c88} me={me} onDone={() => undefined} />}
       {subs.length > 0 && <h3>Inzendingen</h3>}
       {subs.map((s) => (
         <SubmissionCard

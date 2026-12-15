@@ -222,3 +222,56 @@ test('log in → map → vote → Soipie', async ({ page }) => {
     await expectTabBarAtBottom(page);
   });
 });
+
+test('without signal, a photo and a drink wait on the phone and go out when the signal is back', async ({
+  page,
+  context,
+}) => {
+  const backend = setup();
+  await logIn(page, backend);
+  const tabs = page.getByRole('navigation', { name: 'Tabs' });
+
+  // Both tabs opened once with signal: in the app the service worker has them, here (no service worker) they must load.
+  await tabs.getByRole('link', { name: /Soipie/ }).click();
+  await expect(page.getByRole('button', { name: /Bier 0,3/ })).toBeVisible();
+  await tabs.getByRole('link', { name: /Crazy 88/ }).click();
+  await expect(page.getByRole('button', { name: /Selfie op de top/ })).toBeVisible();
+
+  await context.setOffline(true);
+  await test.step('Crazy 88 photo, in the lift', async () => {
+    await page.getByRole('button', { name: /Selfie op de top/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Opdracht 1' });
+    await sheet.locator('input[type=file]').setInputFiles({
+      name: 'top.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await sheet.getByRole('button', { name: 'Inleveren' }).click();
+    await expect(sheet.getByText('Je foto staat klaar en gaat vanzelf mee zodra je weer bereik hebt.')).toBeVisible();
+    await page.getByRole('button', { name: 'Sluiten' }).click();
+    await expect(page.getByRole('button', { name: /Selfie op de top/ })).toContainText('📶');
+  });
+
+  await test.step('a drink', async () => {
+    await tabs.getByRole('link', { name: /Soipie/ }).click();
+    await page.getByRole('button', { name: /Bier 0,3/ }).click();
+    await expect(page.getByText('Bier 0,3 gelogd; gaat mee zodra je bereik hebt. Proost!')).toBeVisible();
+  });
+  expect(backend.db.table('drinks')).toHaveLength(0);
+  expect(backend.db.table('crazy88_submissions')).toHaveLength(0);
+
+  await test.step('signal again', async () => {
+    await context.setOffline(false);
+    await expect.poll(() => backend.db.table('drinks').length).toBe(1);
+    await expect.poll(() => backend.db.table('crazy88_submissions').length).toBe(1);
+    expect(backend.db.table('drinks')[0]).toMatchObject({ user_id: ANNA.id, kind: 'beer_03' });
+    const sub = backend.db.table('crazy88_submissions')[0];
+    expect(sub.task_id).toBe(1);
+    expect(backend.photos.has(String(sub.photo_path))).toBe(true);
+    await tabs.getByRole('link', { name: /Crazy 88/ }).click();
+    await expect(page.getByRole('button', { name: /Selfie op de top/ })).toContainText('⏳');
+  });
+});
