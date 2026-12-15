@@ -4,7 +4,8 @@ Groeps-app (PWA) voor de wintersport van zondag 28 februari t/m zaterdag 6 maart
 Panorama Spa Lodges (Das Schiller), Kötschachtaler Straße 5, Bad Gastein.
 
 Vijf tabs: **Kaart** (waar is iedereen, restaurants, après), **Berg** (navigatie over de pistes achter de knop
-*Navigatie*, met *Start route* voor stap-voor-stap navigatie op volledig scherm; live liftstatus, weer, pistekaarten), **Soipie** (Soipen-meter en chat), **Huis** (alles over het huis)
+*Navigatie*, met *Start route* voor stap-voor-stap navigatie op volledig scherm; live liftstatus, weer, pistekaarten), **Soipie** (Soipen-meter, chat en
+onderaan, ingeklapt, alles over het huis; Soipie weet dat ook), **Crazy 88** (fotospel met klassement)
 en **Planning** (dagplanning met stemmen).
 
 Ontwerp: [docs/superpowers/specs/2026-10-18-bad-gastein-pwa-design.md](docs/superpowers/specs/2026-10-18-bad-gastein-pwa-design.md)
@@ -19,6 +20,11 @@ Ontwerp: [docs/superpowers/specs/2026-10-18-bad-gastein-pwa-design.md](docs/supe
 Je locatie wordt alleen gedeeld zolang de app open is (zo werken web-apps). Met *Waar ben je?* vraag je
 iemand de app even te openen.
 
+**Crazy 88:** 88 opdrachten, solo (🙋) of in een groep (👥, met een minimum aantal mensen). Tik een opdracht aan, maak
+of kies een foto en lever in; bij een groepsopdracht vink je aan wie er meededen. Iedereen op een goedgekeurde foto krijgt
+de punten, één keer per opdracht. Onder *Klassement* staan de stand en de laatste foto's. Je krijgt een melding als je
+foto is goedgekeurd. Foto's worden verkleind (max. 1600 px, zonder GPS-gegevens) en zijn alleen voor de groep te zien.
+
 Soipie kan ook dingen voor je dóen: een stemming klaarzetten ("zet een stemming klaar voor avondeten morgen, iets met
 kaasfondue"), stemmen of je stem wijzigen, een herinnering zetten (voor jezelf, iemand anders of iedereen), iemand een
 *Waar ben je?* sturen, een drankje loggen of een plek toevoegen. Soipie laat eerst een kaart zien met wat het gaat doen;
@@ -26,8 +32,15 @@ pas na ✅ gebeurt het. Een kaart die je 30 minuten laat liggen verloopt.
 
 ## Voor admins
 
-- **Huisinfo aanvullen:** Huis-tab → *Bewerken* bij een blok. Alles met `[PLACEHOLDER]` moet nog ingevuld worden.
+- **Huisinfo aanvullen:** Soipie-tab → onderaan *Het huis* openklappen → *Bewerken* bij een blok. Alles met `[PLACEHOLDER]` moet nog ingevuld worden.
   Zet de Booking-link in het blok *Boeking*; dan verschijnt de knop *Open in Booking*.
+- **Crazy 88 beoordelen:** Crazy 88-tab → *Beoordelen*. Daar kies je ook hoe er beoordeeld wordt:
+  *Handmatig* (standaard: een admin keurt elke foto goed of af; admins krijgen een melding bij elke nieuwe foto),
+  *AI* (Gemini bekijkt de foto; is hij zeker van zijn zaak, dan telt hij meteen, anders komt hij bij jullie terecht met de
+  uitleg van de AI erbij — de AI keurt nooit zelf af) of *Vertrouwen* (telt meteen, jullie keuren achteraf af wat niet klopt).
+  Wisselen kan op elk moment. Opdrachten (titel, punten, minimum aantal mensen) pas je aan via *Bewerken* in een opdracht.
+  De AI-check draait in de edge function `crazy88` (database-trigger, net als de besluit-meldingen) en gebruikt
+  `GEMINI_API_KEY`; optioneel kies je met `CRAZY88_MODEL` een ander model. Zijn pogingen staan in het LLM-log onder `crazy88`.
 - **Besluiten:** in Planning bij een stemming op *Besluit* drukken. Iedereen krijgt een melding.
 - **Pistenetwerk corrigeren:** rondje rechtsboven → *Beheer* → zoek een piste op nummer of naam en
   blokkeer hem, verander de kleur of zet er een notitie bij. Ontbrekende stukjes lopen/schaatsen voeg je
@@ -68,7 +81,7 @@ npm run dev
     dezelfde in-memory database als de Deno-tests), dus er is geen database, Docker of LLM nodig. Elke knop die de test
     aanraakt moet boven het tabmenu eindigen en echt aanklikbaar zijn, zodat pop-ups achter het menu (PR #30) opvallen.
     Eerst eenmalig `npx playwright install chromium webkit`; alleen Android: `npm run test:e2e -- --project=android`.
-  - `npm run test:functions` (Deno, edge functions): soipie, send-reminders en lift-status tegen een in-memory
+  - `npm run test:functions` (Deno, edge functions): soipie, send-reminders, lift-status en crazy88 tegen een in-memory
     Supabase (`supabase/functions/_tests/fakeDb.ts`); Gemini, gastein.com en GitHub worden ook nagebootst. Vereist Deno 2.
   - `npx supabase test db` (database/RLS, pgTAP; vereist Docker).
 - Soipie als agent (`supabase/functions/_shared/actions.ts`): het model sluit een antwoord af met `[[actie:{...}]]`
@@ -161,7 +174,7 @@ Zonder dat token waarschuwt de workflow alleen, en houdt staging het schema dat 
 
 1. Supabase-project: alle migraties toepassen (eerst `npx supabase link --project-ref <ref>`, dan `npx supabase db push`).
 2. In Supabase → Authentication → Sign In / Providers → Email: **Confirm email uit**.
-3. Edge functions deployen (send-push, ping-user, notify-decision, vote-reminder, lift-status, soipen-comment, soipie, send-reminders, healthcheck);
+3. Edge functions deployen (send-push, ping-user, notify-decision, vote-reminder, lift-status, soipen-comment, soipie, send-reminders, healthcheck, crazy88);
    de interne functies (alle behalve ping-user en soipie) zonder JWT-check.
 4. Edge function secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `HOOK_SECRET`, `GEMINI_API_KEY`.
 5. In de database `private.settings` vullen: `functions_url` = `https://<project>.supabase.co/functions/v1` en

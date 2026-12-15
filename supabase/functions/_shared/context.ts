@@ -5,6 +5,7 @@ import { loadSoipenRows } from './soipenData.ts';
 import { computeSnapshot } from './soipenCompute.ts';
 import { busText, loadBus } from './busText.ts';
 import type { StaticPlace } from './staticPlaces.ts';
+import { standings, type C88Participant, type C88Submission, type C88Task } from './crazy88.ts';
 
 export const MAX_CONTEXT_CHARS = 24_000;
 const MENU_CHARS = 600;
@@ -46,6 +47,40 @@ export function liveNote(now: Date, soipen: string): string {
   return `[Live stand om ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}. Dit gaat vóór alles wat eerder in dit gesprek staat; oudere scores zijn verouderd.]\n# Soipen-meter (live)\n${soipen}`;
 }
 
+/** The Crazy 88 standings and the latest approved tasks, compact. */
+export function crazy88Text(
+  tasks: Row[],
+  subs: Row[],
+  parts: Row[],
+  profiles: Row[],
+  name: Map<string, string>,
+): string {
+  if (!tasks.length) return 'Nog niet gestart.';
+  const rank = standings(
+    tasks as C88Task[],
+    subs as C88Submission[],
+    parts as C88Participant[],
+    profiles as { id: string; display_name: string }[],
+  );
+  const title = new Map(tasks.map((t: Row) => [t.id, `#${t.id} ${t.title}`]));
+  const recent = subs
+    .filter((s: Row) => s.status === 'approved')
+    .sort((a: Row, b: Row) => String(b.created_at).localeCompare(String(a.created_at)))
+    .slice(0, 5)
+    .map((s: Row) => {
+      const who = parts.filter((p: Row) => p.submission_id === s.id).map((p: Row) => name.get(p.user_id) ?? '?');
+      return `- ${title.get(s.task_id) ?? s.task_id}: ${who.join(', ')}`;
+    });
+  const waiting = subs.filter((s: Row) => s.status === 'pending').length;
+  return [
+    `Klassement: ${rank.map((r) => `${r.rank}. ${r.name} ${r.points} pt (${r.tasks} opdr.)`).join('; ')}.`,
+    waiting ? `${waiting} inzending(en) wachten op beoordeling.` : '',
+    recent.length ? `Laatst goedgekeurd:\n${recent.join('\n')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 export async function buildContext(
   db: SupabaseClient,
   now: Date,
@@ -60,6 +95,9 @@ export async function buildContext(
     { data: places },
     { data: lifts },
     { data: locations },
+    { data: c88Tasks },
+    { data: c88Subs },
+    { data: c88Parts },
     bus,
   ] = await Promise.all([
     db.from('profiles').select('id, display_name'),
@@ -70,6 +108,9 @@ export async function buildContext(
     db.from('places').select('id, name, kind, menu_text, menu_url, lat, lng, osm_id'),
     db.from('lift_status').select('id, name, kind, is_open, updated_at, area, position'),
     db.from('locations').select('user_id, lat, lng, updated_at'),
+    db.from('crazy88_tasks').select('id, title, points, kind, min_people').order('id'),
+    db.from('crazy88_submissions').select('id, task_id, submitted_by, status, created_at'),
+    db.from('crazy88_participants').select('submission_id, user_id'),
     loadBus(),
   ]);
   const name = new Map((profiles ?? []).map((p: Row) => [p.id, p.display_name]));
@@ -109,6 +150,8 @@ export async function buildContext(
   const liftText = lifts?.length
     ? `Laatst bijgewerkt ${liftUpdated ? ago(liftUpdated, now) : 'onbekend'}. Dicht: ${closed.map((l: Row) => l.name).join(', ') || 'niets'}.`
     : 'Liftstatus onbekend.';
+
+  const c88Text = crazy88Text(c88Tasks ?? [], c88Subs ?? [], c88Parts ?? [], profiles ?? [], name);
 
   const soipenText = opts.soipen ?? (await soipenLive(db, now));
 
@@ -152,6 +195,7 @@ export async function buildContext(
       `# Bus\n${bus ? busText(now, bus) : 'Dienstregeling nu niet beschikbaar: verwijs naar de Berg-tab.'}`,
       `# Bestemmingen voor de navigatie\nBergen: ${NAV_AREAS}. Verder: Huis, en de plekken hieronder.`,
       `# Soipen-meter\n${soipenText}`,
+      `# Crazy 88 (fotospel: opdrachten in de Crazy 88-tab, punten voor iedereen op een goedgekeurde foto)\n${c88Text}`,
       `# Laatst bekende locaties\n${locText || 'Niemand deelt zijn locatie.'}`,
       `# Plekken (naam [soort, berg, keuken, Google-score])\n${placesText(menuChars)}`,
     ].join('\n\n');

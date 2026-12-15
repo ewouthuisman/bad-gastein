@@ -4,7 +4,7 @@ export const TABS = [
   { path: '/kaart', label: 'Kaart', icon: '🗺️' },
   { path: '/berg', label: 'Berg', icon: '⛷️' },
   { path: '/ai', label: 'Soipie', icon: '🍻' },
-  { path: '/huis', label: 'Huis', icon: '🏠' },
+  { path: '/crazy88', label: 'Crazy 88', icon: '📸' },
   { path: '/planning', label: 'Planning', icon: '🗳️' },
 ] as const;
 

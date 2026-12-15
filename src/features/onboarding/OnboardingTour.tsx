@@ -9,12 +9,12 @@ const SCREENS = [
   {
     icon: '⛷️',
     title: 'Dit is Berg',
-    text: 'Navigatie over de pistes, live liftstatus, het weer en de pistekaarten. In Huis staat alles over het huis.',
+    text: 'Navigatie over de pistes, live liftstatus, het weer en de pistekaarten.',
   },
   {
     icon: '🍻',
     title: 'Dit is Soipie',
-    text: 'Log je drankjes en vraag Soipie wat je wilt: een stemming klaarzetten, een herinnering of een plek toevoegen. In Planning stem je over de dag.',
+    text: 'Log je drankjes en vraag Soipie wat je wilt, ook alles over het huis. In Crazy 88 scoor je punten met foto’s, in Planning stem je over de dag.',
   },
 ] as const;
 

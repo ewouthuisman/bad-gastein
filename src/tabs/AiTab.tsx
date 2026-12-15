@@ -1,6 +1,7 @@
 import { SoipenMeter } from '../features/soipen/SoipenMeter';
 import { DrinkButtons } from '../features/soipen/DrinkButtons';
 import { ChatPanel } from '../features/soipie/ChatPanel';
+import { HouseInfoCard } from '../features/huis/HouseInfoCard';
 
 export function AiTab() {
   return (
@@ -12,6 +13,7 @@ export function AiTab() {
         <h2 style={{ marginTop: 0 }}>Drankje loggen</h2>
         <DrinkButtons />
       </div>
+      <HouseInfoCard />
     </section>
   );
 }

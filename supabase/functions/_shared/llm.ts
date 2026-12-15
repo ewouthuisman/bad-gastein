@@ -13,7 +13,7 @@ import {
 import type { ChatMessage } from './models.ts';
 export type { ChatMessage };
 
-const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
+export const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
 let candidates: string[] | null = null;
 
 /** Asks Google which models this key can use, best Flash first. */
@@ -51,7 +51,7 @@ export interface LogCtx {
   userId?: string | null;
 }
 
-interface Attempt {
+export interface Attempt {
   provider: 'gemini' | 'openrouter';
   model?: string;
   ok: boolean;
@@ -62,7 +62,7 @@ interface Attempt {
 }
 
 /** Best-effort: a failing log write must never break a reply. Visible to admins in Beheer. */
-function logAttempt(ctx: LogCtx | undefined, a: Attempt): void {
+export function logAttempt(ctx: LogCtx | undefined, a: Attempt): void {
   if (!ctx) return;
   const write = (async () => {
     await adminClient()

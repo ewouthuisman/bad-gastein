@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../auth/AuthProvider';
-import { HouseInfo, type HouseSection } from '../features/huis/HouseInfo';
+import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../auth/AuthProvider';
+import { HouseInfo, type HouseSection } from './HouseInfo';
 
 const CACHE_KEY = 'house-info';
 
@@ -13,7 +13,8 @@ function cached(): HouseSection[] {
   }
 }
 
-export function HuisTab() {
+/** Everything about the house, under Soipie (which knows it all too). Closed until you open it. */
+export function HouseInfoCard() {
   const { isAdmin } = useAuth();
   const [sections, setSections] = useState<HouseSection[]>(cached);
   const [error, setError] = useState<string | null>(null);
@@ -43,11 +44,11 @@ export function HuisTab() {
   }
 
   return (
-    <section className="page">
-      <h1>Huis</h1>
+    <details className="house-details">
+      <summary>🏠 Het huis</summary>
       {error && <p className="error">{error}</p>}
       {!sections.length && <p className="muted">Laden…</p>}
       <HouseInfo sections={sections} isAdmin={isAdmin} onSave={save} />
-    </section>
+    </details>
   );
 }
