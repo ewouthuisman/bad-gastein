@@ -48,6 +48,8 @@ export interface PlanInput {
   notes: Map<string, string>;
   maxDifficulty: Profile['max_difficulty'];
   streets: StreetRouter | null;
+  /** What to call an endpoint value in the route (e.g. the end of a piste), instead of its node's name. */
+  names?: Record<string, string>;
 }
 
 export type Plan =
@@ -110,7 +112,7 @@ const FAR_FROM_PISTE_M = 400;
 type Resolved = { points: Access[]; spot: Spot; name: string; note?: string } | { error: string };
 
 /** Endpoint values: 'here', 'node:<id>', 'person:<id>', or a place id. */
-function resolve(value: string, p: Pick<PlanInput, 'graph' | 'places' | 'people' | 'position'>): Resolved {
+function resolve(value: string, p: Pick<PlanInput, 'graph' | 'places' | 'people' | 'position' | 'names'>): Resolved {
   if (value === 'here') {
     if (!p.position) return { error: 'Je locatie is nog onbekend. Kies een startpunt of deel je locatie.' };
     const points = accessPoints(p.graph, p.position.lat, p.position.lng);
@@ -128,7 +130,7 @@ function resolve(value: string, p: Pick<PlanInput, 'graph' | 'places' | 'people'
     );
     const node = p.graph.nodes.find((n) => n.id === points[0]?.nodeId);
     if (!node) return { error: 'Die plek bestaat niet meer.' };
-    return { points, spot: node, name: node.label?.replace(/ \((dal|berg)\)$/, '').replace(/^Halte /, 'halte ') ?? 'de lift' };
+    return { points, spot: node, name: p.names?.[value] ?? node.label?.replace(/ \((dal|berg)\)$/, '').replace(/^Halte /, 'halte ') ?? 'de lift' };
   }
   if (value.startsWith('area:')) {
     // A whole mountain: its valley station.
@@ -171,7 +173,7 @@ function failure(r: RouteResult & { ok: false }, hasBus?: boolean): string {
 }
 
 /**
- * The route between two endpoints, as the Berg tab shows it. When the pistes alone do not lead there (another
+ * The route between two endpoints, as the route sheet on the map shows it. When the pistes alone do not lead there (another
  * valley, a place in the village, a closed lift with a way round through the valley) the fallback walks or
  * takes the bus as far as needed, over open lifts and pistes within the level only. Without any such way it
  * says why: which lift is closed, or which level it would take.

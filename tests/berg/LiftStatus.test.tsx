@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { LiftStatus } from '../../src/features/berg/LiftStatus';
 
 const now = new Date('2027-03-02T09:30:00Z');
@@ -36,5 +37,13 @@ describe('LiftStatus', () => {
   it('warns when the data is older than an hour', () => {
     render(<LiftStatus now={now} items={[{ id: 'lift:a', name: 'A', kind: 'lift', is_open: true, updated_at: '2027-03-01T15:00:00Z' }]} />);
     expect(screen.getByText(/verouderd/)).toBeInTheDocument();
+  });
+
+  it('lets you tap lifts and pistes that are on the map', async () => {
+    const onSelect = vi.fn();
+    render(<LiftStatus now={now} items={items} canSelect={(r) => r.id !== 'lift:graukogel i'} onSelect={onSelect} />);
+    expect(screen.queryByRole('button', { name: /Graukogelbahn I/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /Stubnerkogelbahn I/ }));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'lift:stubnerkogel i' }));
   });
 });

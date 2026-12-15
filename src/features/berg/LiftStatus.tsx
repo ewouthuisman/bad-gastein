@@ -21,7 +21,13 @@ const areaRank = (a: string) => {
   return i === -1 ? AREA_ORDER.length : i;
 };
 
-export function LiftStatus({ items, now }: { items: LiftStatusRow[]; now: Date }) {
+interface Selectable {
+  /** Whether a row can be tapped (it is on the map); tapping calls onSelect. */
+  canSelect?: (row: LiftStatusRow) => boolean;
+  onSelect?: (row: LiftStatusRow) => void;
+}
+
+export function LiftStatus({ items, now, canSelect, onSelect }: { items: LiftStatusRow[]; now: Date } & Selectable) {
   if (!items.length) {
     return (
       <div className="card">
@@ -46,6 +52,7 @@ export function LiftStatus({ items, now }: { items: LiftStatusRow[]; now: Date }
   return (
     <div className="card">
       <h2 style={{ marginTop: 0 }}>Liften & pistes</h2>
+      {onSelect && <p className="muted">Tik op een lift of piste voor de route erheen.</p>}
       <p className="muted">
         Bijgewerkt {formatAgo(updated, now)}{stale ? ' — verouderd, check de officiële status' : ''} ·{' '}
         <a href={OFFICIAL_STATUS_URL} target="_blank" rel="noreferrer">Officiële status</a>
@@ -60,11 +67,11 @@ export function LiftStatus({ items, now }: { items: LiftStatusRow[]; now: Date }
             <h3>
               {area} {lifts.length > 0 && <span className="muted">· {openLifts}/{lifts.length} liften open</span>}
             </h3>
-            {lifts.length > 0 && <StatusList rows={lifts} icon="🚡" />}
+            {lifts.length > 0 && <StatusList rows={lifts} icon="🚡" canSelect={canSelect} onSelect={onSelect} />}
             {pistes.length > 0 && (
               <details>
                 <summary className="muted">Pistes ({pistes.filter((p) => p.is_open).length}/{pistes.length} open)</summary>
-                <StatusList rows={pistes} icon="⛷️" />
+                <StatusList rows={pistes} icon="⛷️" canSelect={canSelect} onSelect={onSelect} />
               </details>
             )}
           </section>
@@ -74,12 +81,18 @@ export function LiftStatus({ items, now }: { items: LiftStatusRow[]; now: Date }
   );
 }
 
-function StatusList({ rows, icon }: { rows: LiftStatusRow[]; icon: string }) {
+function StatusList({ rows, icon, canSelect, onSelect }: { rows: LiftStatusRow[]; icon: string } & Selectable) {
   return (
     <ul className="status-grid">
       {rows.map((i) => (
         <li key={i.id} className={`chip ${i.is_open ? 'open' : 'closed'}`}>
-          {icon} {i.name}
+          {onSelect && (canSelect?.(i) ?? true) ? (
+            <button type="button" className="status-btn" onClick={() => onSelect(i)}>
+              {icon} {i.name}
+            </button>
+          ) : (
+            <>{icon} {i.name}</>
+          )}
         </li>
       ))}
     </ul>

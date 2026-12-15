@@ -57,7 +57,7 @@ export function PlanningTab() {
   const allowed = (b: Block) => current.isSkiDay || (QUIET_BLOCKS[day] ?? []).includes(b.key);
   const onRoute = (placeId: string) => {
     const p = places.find((x) => x.dbId === placeId || x.id === placeId);
-    navigate(`/berg?to=${encodeURIComponent(p?.id ?? placeId)}`);
+    navigate(`/kaart?to=${encodeURIComponent(p?.id ?? placeId)}`);
   };
 
   function card(poll: Poll) {

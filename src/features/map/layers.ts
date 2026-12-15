@@ -47,8 +47,8 @@ export function pisteGeoJson(g: SkiGraph): { pistes: FC; lifts: FC } {
     const k = e.id.replace(/r$/, '');
     if (seen.has(k)) continue;
     seen.add(k);
-    if (e.kind === 'piste') pistes.push(line(e.geometry, { color: PISTE_COLOR[e.difficulty ?? 'intermediate'], ref: e.ref ?? '' }));
-    else if (e.kind === 'lift') lifts.push(line(e.geometry, { name: e.name ?? '' }));
+    if (e.kind === 'piste') pistes.push(line(e.geometry, { id: k, color: PISTE_COLOR[e.difficulty ?? 'intermediate'], ref: e.ref ?? '' }));
+    else if (e.kind === 'lift') lifts.push(line(e.geometry, { id: k, name: e.name ?? '' }));
   }
   return { pistes: { type: 'FeatureCollection', features: pistes }, lifts: { type: 'FeatureCollection', features: lifts } };
 }

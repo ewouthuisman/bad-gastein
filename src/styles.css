@@ -138,7 +138,6 @@ a { color: var(--accent); }
 .chat-form { display: flex; gap: 8px; }
 .chat-form input { flex: 1; min-width: 0; background: var(--surface-2); color: var(--text); border: 1px solid #ffffff22; border-radius: 12px; padding: 10px 12px; }
 
-.berg-map { position: relative; height: 42dvh; min-height: 260px; border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
 .steps { padding-left: 22px; margin: 8px 0 0; }
 .steps li { padding: 6px 0; line-height: 1.35; }
 .status-grid { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -182,9 +181,10 @@ a { color: var(--accent); }
   border: 1px solid #ffffff22; border-radius: 10px; padding: 10px 12px; font: inherit; }
 
 /* Berg: navigation folded away behind one button. */
-.nav-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 1.05rem; }
-.nav-toggle-chev { transition: transform .2s; }
-.nav-toggle.open .nav-toggle-chev { transform: rotate(180deg); }
+.sheet[hidden] { display: none; }
+.nav-sheet { max-height: 55%; }
+.end-buttons .btn { flex: 1 1 140px; }
+.status-btn { border: 0; padding: 0; background: none; cursor: pointer; color: inherit; font: inherit; }
 .nav-start { width: 100%; margin-top: 12px; font-size: 1.05rem; }
 
 /* Turn-by-turn navigation, over the whole screen. */

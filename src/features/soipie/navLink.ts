@@ -18,10 +18,10 @@ export function parseNav(content: string): { text: string; nav?: NavRequest } {
   return to ? { text, nav: { from, to, bus } } : { text };
 }
 
-/** Link into the Berg tab, which fills in the navigation. */
+/** Link into the Kaart tab, which fills in the navigation. */
 export function navHref(nav: NavRequest): string {
   const q = new URLSearchParams({ naar: nav.to });
   if (nav.from) q.set('van', nav.from);
   if (nav.bus) q.set('bus', '1');
-  return `#/berg?${q}`;
+  return `#/kaart?${q}`;
 }

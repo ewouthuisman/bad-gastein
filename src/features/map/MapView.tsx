@@ -17,6 +17,8 @@ export interface MapViewProps {
   filters?: Set<MapFilter>;
   onSelectPlace?: (id: string) => void;
   onSelectPerson?: (id: string) => void;
+  /** A piste or lift tapped on the map, by edge id. */
+  onSelectEdge?: (id: string) => void;
   /** Navigation: an arrow for you, pointing where you are heading. */
   me?: { lat: number; lng: number; bearing: number } | null;
   /** Keep the map on `me`, turned to its heading and tilted, instead of on the whole route. */
@@ -55,14 +57,14 @@ function webglAvailable(): boolean {
   }
 }
 
-export function MapView({ graph, places, people, route, filters = ALL, onSelectPlace, onSelectPerson, me, follow = false, onFollowBreak, bare }: MapViewProps) {
+export function MapView({ graph, places, people, route, filters = ALL, onSelectPlace, onSelectPerson, onSelectEdge, me, follow = false, onFollowBreak, bare }: MapViewProps) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
   const [supported] = useState(webglAvailable);
   const fitted = useRef<{ start: LatLng; end: LatLng } | null>(null);
-  const handlers = useRef({ onSelectPlace, onSelectPerson, onFollowBreak });
-  handlers.current = { onSelectPlace, onSelectPerson, onFollowBreak };
+  const handlers = useRef({ onSelectPlace, onSelectPerson, onSelectEdge, onFollowBreak });
+  handlers.current = { onSelectPlace, onSelectPerson, onSelectEdge, onFollowBreak };
   const marker = useRef<maplibregl.Marker | null>(null);
   const following = follow && !!me;
 
@@ -104,6 +106,10 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
         id: 'lifts', type: 'line', source: 'lifts',
         paint: { 'line-color': '#111', 'line-width': 2, 'line-dasharray': [2, 1] },
       });
+      // Wide, invisible copies of the pistes and lifts, so a finger can hit the thin lines.
+      for (const id of ['pistes', 'lifts']) {
+        m.addLayer({ id: `${id}-hit`, type: 'line', source: id, paint: { 'line-width': 18, 'line-opacity': 0 } });
+      }
       m.addLayer({
         id: 'route', type: 'line', source: 'route',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -130,16 +136,25 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
         layout: { 'text-field': ['get', 'initials'], 'text-size': 12, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true },
         paint: { 'text-color': '#111' },
       });
-      m.on('click', 'places', (e) => {
-        const id = e.features?.[0]?.properties?.id;
-        if (id) handlers.current.onSelectPlace?.(id);
+      // One tap selects one thing: a person over a place over a lift over a piste.
+      const tappable = ['people', 'places', 'lifts-hit', 'pistes-hit'];
+      m.on('click', (e) => {
+        const present = tappable.filter((l) => m.getLayer(l));
+        const hits = m.queryRenderedFeatures(e.point, { layers: present });
+        for (const layer of tappable) {
+          const id = hits.find((f) => f.layer.id === layer)?.properties?.id;
+          if (!id) continue;
+          if (layer === 'people') handlers.current.onSelectPerson?.(id);
+          else if (layer === 'places') handlers.current.onSelectPlace?.(id);
+          else handlers.current.onSelectEdge?.(id);
+          return;
+        }
       });
-      m.on('click', 'people', (e) => {
-        const id = e.features?.[0]?.properties?.id;
-        if (id) handlers.current.onSelectPerson?.(id);
-      });
-      for (const layer of ['places', 'people']) {
-        m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'));
+      for (const layer of tappable) {
+        m.on('mouseenter', layer, () => {
+          const h = handlers.current;
+          if (layer.endsWith('-hit') ? h.onSelectEdge : layer === 'people' ? h.onSelectPerson : h.onSelectPlace) m.getCanvas().style.cursor = 'pointer';
+        });
         m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
       }
       setReady(true);
