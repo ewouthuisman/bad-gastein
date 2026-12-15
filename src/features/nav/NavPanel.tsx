@@ -73,11 +73,21 @@ function scopeOf(value: string, p: NavPanelProps): Scope {
 
 /** A dropdown of restaurants and bars, split by kind. */
 const placeGroups = (list: AppPlace[]) =>
-  ([['restaurant', 'Restaurants'], ['apres', 'Après'], ['dinner', 'Diner']] as const).map(([kind, label]) => {
+  (
+    [
+      ['restaurant', 'Restaurants'],
+      ['apres', 'Après'],
+      ['dinner', 'Diner'],
+    ] as const
+  ).map(([kind, label]) => {
     const items = list.filter((p) => p.kind === kind).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
     return items.length ? (
       <optgroup key={kind} label={label}>
-        {items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        {items.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
       </optgroup>
     ) : null;
   });
@@ -87,7 +97,9 @@ export function NavPanel(props: NavPanelProps) {
   const [from, setFrom] = useState(props.initialFrom ?? 'here');
   const [to, setTo] = useState(props.initialTo ?? '');
   const [fromScope, setFromScope] = useState<Scope>(() => scopeOf(props.initialFrom ?? 'here', props));
-  const [toScope, setToScope] = useState<Scope>(() => (props.initialTo ? scopeOf(props.initialTo, props) : props.initialArea ? `area:${props.initialArea}` : ''));
+  const [toScope, setToScope] = useState<Scope>(() =>
+    props.initialTo ? scopeOf(props.initialTo, props) : props.initialArea ? `area:${props.initialArea}` : '',
+  );
   useEffect(() => {
     if (props.initialFrom) {
       setFrom(props.initialFrom);
@@ -119,10 +131,19 @@ export function NavPanel(props: NavPanelProps) {
   // Only built when an ordinary route fails.
   const fallbackGraph = useMemo(() => {
     let built: SkiGraph | null = null;
-    return () => (built ??= fallbackGraphOf(graph, walkable, { useBus, bus: props.bus, now: new Date(minute * 60_000), streets: props.streets ?? null }));
+    return () =>
+      (built ??= fallbackGraphOf(graph, walkable, {
+        useBus,
+        bus: props.bus,
+        now: new Date(minute * 60_000),
+        streets: props.streets ?? null,
+      }));
   }, [graph, useBus, walkable, props.bus, minute, props.streets]);
 
-  const stops = useMemo(() => graph.nodes.filter((n) => n.stop).sort((a, b) => a.label!.localeCompare(b.label!, 'nl')), [graph]);
+  const stops = useMemo(
+    () => graph.nodes.filter((n) => n.stop).sort((a, b) => a.label!.localeCompare(b.label!, 'nl')),
+    [graph],
+  );
   // One entry per name: a lift drawn as several nodes (the Angertal conveyor belts) is listed once.
   const liftsIn = useMemo(() => {
     const byArea = new Map<string, { label: string; value: string }[]>();
@@ -145,15 +166,40 @@ export function NavPanel(props: NavPanelProps) {
 
   const input: PlanInput | null = to
     ? {
-        from, to, graph, fallbackGraph, useBus, hasBus: !!props.bus, places, people, position: props.position,
-        closedStatusIds: props.closedStatusIds, notes: props.notes, maxDifficulty: props.maxDifficulty, streets: props.streets ?? null,
+        from,
+        to,
+        graph,
+        fallbackGraph,
+        useBus,
+        hasBus: !!props.bus,
+        places,
+        people,
+        position: props.position,
+        closedStatusIds: props.closedStatusIds,
+        notes: props.notes,
+        maxDifficulty: props.maxDifficulty,
+        streets: props.streets ?? null,
         names: props.names,
       }
     : null;
   const result = useMemo(
     () => (input ? planRoute(input) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [from, to, graph, fallbackGraph, useBus, props.maxDifficulty, props.closedStatusIds, props.position, places, people, props.notes, props.streets, props.names],
+    [
+      from,
+      to,
+      graph,
+      fallbackGraph,
+      useBus,
+      props.maxDifficulty,
+      props.closedStatusIds,
+      props.position,
+      places,
+      people,
+      props.notes,
+      props.streets,
+      props.names,
+    ],
   );
   // Rerouting during navigation uses whatever is current then (closed lifts, the bus at that minute).
   const latest = useRef(input);
@@ -171,7 +217,11 @@ export function NavPanel(props: NavPanelProps) {
     <>
       {isFrom ? <option value="here">📍 Huidige locatie</option> : <option value="">Kies een bestemming…</option>}
       <optgroup label="Bergen">
-        {AREAS.map((a) => <option key={a.key} value={`area:${a.key}`}>⛰ {a.label}</option>)}
+        {AREAS.map((a) => (
+          <option key={a.key} value={`area:${a.key}`}>
+            ⛰ {a.label}
+          </option>
+        ))}
       </optgroup>
       <optgroup label="Dal">
         <option value="dorp">🏘 Huis, dorp en bushaltes</option>
@@ -189,12 +239,17 @@ export function NavPanel(props: NavPanelProps) {
       return (
         <>
           <option value={scope}>Dalstation{label ? ` (${label})` : ''}</option>
-          {props.toLabel && props.initialTo?.startsWith('node:') && scopeOf(props.initialTo, props) === scope && !lifts.some((l) => l.value === props.initialTo) && (
-            <option value={props.initialTo}>{props.toLabel}</option>
-          )}
+          {props.toLabel &&
+            props.initialTo?.startsWith('node:') &&
+            scopeOf(props.initialTo, props) === scope &&
+            !lifts.some((l) => l.value === props.initialTo) && <option value={props.initialTo}>{props.toLabel}</option>}
           {lifts.length > 0 && (
             <optgroup label="Liften">
-              {lifts.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+              {lifts.map((l) => (
+                <option key={l.value} value={l.value}>
+                  {l.label}
+                </option>
+              ))}
             </optgroup>
           )}
           {placeGroups(places.filter((p) => p.area === area))}
@@ -205,7 +260,11 @@ export function NavPanel(props: NavPanelProps) {
       return (
         <>
           <option value="">Kies iemand…</option>
-          {located.map((p) => <option key={p.id} value={`person:${p.id}`}>{p.name}</option>)}
+          {located.map((p) => (
+            <option key={p.id} value={`person:${p.id}`}>
+              {p.name}
+            </option>
+          ))}
         </>
       );
     }
@@ -215,7 +274,11 @@ export function NavPanel(props: NavPanelProps) {
         {house && <option value={house.id}>🏠 Huis</option>}
         {stops.length > 0 && (
           <optgroup label="Bushaltes">
-            {stops.map((n) => <option key={n.id} value={`node:${n.id}`}>{n.label!.replace(/^Halte /, '')}</option>)}
+            {stops.map((n) => (
+              <option key={n.id} value={`node:${n.id}`}>
+                {n.label!.replace(/^Halte /, '')}
+              </option>
+            ))}
           </optgroup>
         )}
         {placeGroups(places.filter((p) => !p.area && p.kind !== 'house'))}
@@ -234,16 +297,22 @@ export function NavPanel(props: NavPanelProps) {
       <div className="nav-endpoint">
         <label className="field">
           Van
-          <select value={fromScope} onChange={(e) => pickScope(e.target.value as Scope, setFrom, setFromScope)}>{scopes(true)}</select>
+          <select value={fromScope} onChange={(e) => pickScope(e.target.value as Scope, setFrom, setFromScope)}>
+            {scopes(true)}
+          </select>
         </label>
         {fromScope !== 'here' && (
-          <select aria-label="Van: plek" className="nav-spot" value={from} onChange={(e) => setFrom(e.target.value)}>{spots(fromScope)}</select>
+          <select aria-label="Van: plek" className="nav-spot" value={from} onChange={(e) => setFrom(e.target.value)}>
+            {spots(fromScope)}
+          </select>
         )}
       </div>
       <div className="nav-endpoint">
         <label className="field">
           Naar
-          <select value={toScope} onChange={(e) => pickScope(e.target.value as Scope, setTo, setToScope)}>{scopes(false)}</select>
+          <select value={toScope} onChange={(e) => pickScope(e.target.value as Scope, setTo, setToScope)}>
+            {scopes(false)}
+          </select>
         </label>
         {toScope && (
           <select aria-label="Naar: plek" className="nav-spot" value={to} onChange={(e) => setTo(e.target.value)}>
@@ -254,8 +323,15 @@ export function NavPanel(props: NavPanelProps) {
       </div>
       <label className="field">
         Max. niveau
-        <select value={props.maxDifficulty} onChange={(e) => props.onDifficultyChange(e.target.value as Profile['max_difficulty'])}>
-          {Object.entries(DIFFICULTY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        <select
+          value={props.maxDifficulty}
+          onChange={(e) => props.onDifficultyChange(e.target.value as Profile['max_difficulty'])}
+        >
+          {Object.entries(DIFFICULTY_LABELS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
         </select>
       </label>
       {props.bus && (
@@ -280,14 +356,24 @@ export function NavPanel(props: NavPanelProps) {
       {result && 'route' in result && result.route && (
         <>
           {result.note && <p className="muted">{result.note}</p>}
-          {result.notes.map((n) => <p key={n} className="muted">{n}</p>)}
+          {result.notes.map((n) => (
+            <p key={n} className="muted">
+              {n}
+            </p>
+          ))}
           {result.usesBus && props.bus && (
-            <p className="muted">🚌 {props.bus.source}. De wachttijd is een schatting; de haltes liggen bij benadering.</p>
+            <p className="muted">
+              🚌 {props.bus.source}. De wachttijd is een schatting; de haltes liggen bij benadering.
+            </p>
           )}
-          <p className="muted">± {result.route.minutes} min · {(result.route.totalM / 1000).toFixed(1)} km</p>
+          <p className="muted">
+            ± {result.route.minutes} min · {(result.route.totalM / 1000).toFixed(1)} km
+          </p>
           {result.steps.length ? (
             <ol className="steps" aria-label="Route">
-              {result.steps.map((s, i) => <li key={i}>{s}</li>)}
+              {result.steps.map((s, i) => (
+                <li key={i}>{s}</li>
+              ))}
             </ol>
           ) : (
             <p>Je bent er al, op een paar stappen na.</p>

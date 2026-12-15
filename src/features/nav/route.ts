@@ -111,7 +111,10 @@ interface Path {
 /** Seconds an edge counts as when choosing a route; null when it may not be used. */
 type Cost = (e: GEdge) => number | null;
 
-const plainCost = (allowed: (e: GEdge) => boolean): Cost => (e) => (allowed(e) ? edgeSeconds(e) + (e.penaltyS ?? 0) : null);
+const plainCost =
+  (allowed: (e: GEdge) => boolean): Cost =>
+  (e) =>
+    allowed(e) ? edgeSeconds(e) + (e.penaltyS ?? 0) : null;
 
 /** Cheapest path from any start to any end, counting the walk onto the first and off the last node. */
 function dijkstra(g: SkiGraph, from: Access[], to: Access[], cost: Cost): Path | null {
@@ -158,7 +161,6 @@ function dijkstra(g: SkiGraph, from: Access[], to: Access[], cost: Cost): Path |
   const [start, end] = [startWalk.get(n)!, endWalk.get(reached)!];
   return { edges, startWalkM: start.walkM, endWalkM: end.walkM, walkS: start.seconds + end.seconds, costS: best };
 }
-
 
 function result(path: Path, fallback?: boolean): RouteResult {
   const walkM = path.startWalkM + path.endWalkM;
@@ -229,7 +231,9 @@ export function findFallbackRoute(g: SkiGraph, from: Access[], to: Access[], opt
 
 /** Piste points within walking reach of a spot, nearest first; the single nearest one when none is that close. */
 export function accessPoints(g: SkiGraph, lat: number, lng: number, reachM = WIDE_ACCESS_M): Access[] {
-  const all = g.nodes.map((n) => ({ nodeId: n.id, walkM: haversineM({ lat, lng }, n) })).sort((a, b) => a.walkM - b.walkM);
+  const all = g.nodes
+    .map((n) => ({ nodeId: n.id, walkM: haversineM({ lat, lng }, n) }))
+    .sort((a, b) => a.walkM - b.walkM);
   const near = all.filter((a) => a.walkM <= reachM);
   return near.length ? near : all.slice(0, 1);
 }

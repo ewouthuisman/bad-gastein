@@ -10,7 +10,10 @@ const block: WalkGraphData = {
   version: 't',
   source: 't',
   n: [4710000, 1310000, 4710000, 1310300, 4710200, 1310300, 4710200, 1310000],
-  w: [[0, 0, 1, 2, 3], [1, 3, 0]],
+  w: [
+    [0, 0, 1, 2, 3],
+    [1, 3, 0],
+  ],
 };
 const corner = (i: number) => ({ lat: block.n[2 * i] / 1e5, lng: block.n[2 * i + 1] / 1e5 });
 
@@ -28,7 +31,10 @@ describe('StreetRouter', () => {
     const r = new StreetRouter(block);
     expect(r.path(corner(0), corner(3))!.geometry).toHaveLength(4);
     // Make the street as short as the path: now the street wins despite the extra corner.
-    const square: WalkGraphData = { ...block, n: [4710000, 1310000, 4710000, 1310001, 4710200, 1310001, 4710200, 1310000] };
+    const square: WalkGraphData = {
+      ...block,
+      n: [4710000, 1310000, 4710000, 1310001, 4710200, 1310001, 4710200, 1310000],
+    };
     expect(new StreetRouter(square).path(corner(0), { lat: 47.102, lng: 13.1 })!.geometry.length).toBeGreaterThan(4);
   });
 
@@ -43,8 +49,28 @@ describe('withStreets', () => {
     version: 't',
     nodes: [],
     edges: [
-      { id: 'A:x:y', from: 'x', to: 'y', kind: 'link', lengthM: 350, geometry: [[corner(0).lat, corner(0).lng], [corner(2).lat, corner(2).lng]] },
-      { id: 'L:1', from: 'x', to: 'y', kind: 'link', lengthM: 350, geometry: [[corner(0).lat, corner(0).lng], [corner(2).lat, corner(2).lng]] },
+      {
+        id: 'A:x:y',
+        from: 'x',
+        to: 'y',
+        kind: 'link',
+        lengthM: 350,
+        geometry: [
+          [corner(0).lat, corner(0).lng],
+          [corner(2).lat, corner(2).lng],
+        ],
+      },
+      {
+        id: 'L:1',
+        from: 'x',
+        to: 'y',
+        kind: 'link',
+        lengthM: 350,
+        geometry: [
+          [corner(0).lat, corner(0).lng],
+          [corner(2).lat, corner(2).lng],
+        ],
+      },
     ],
   };
 

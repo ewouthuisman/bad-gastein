@@ -43,7 +43,19 @@ function decodeLine(d: number[]): [number, number][] {
 const KINDS: GEdge['kind'][] = ['piste', 'lift', 'link', 'bus'];
 
 /** Edge fields copied as they are (short ones, or ones that are rare). */
-const PLAIN = ['ref', 'name', 'difficulty', 'liftType', 'statusId', 'seconds', 'busRole', 'penaltyS', 'departures', 'climbM', 'descentM'] as const;
+const PLAIN = [
+  'ref',
+  'name',
+  'difficulty',
+  'liftType',
+  'statusId',
+  'seconds',
+  'busRole',
+  'penaltyS',
+  'departures',
+  'climbM',
+  'descentM',
+] as const;
 
 interface PackedEdge {
   /** id */
@@ -89,7 +101,14 @@ export function encodeSkiGraph(g: SkiGraph): SkiGraphFile {
     const f = index.get(edge.from);
     const t = index.get(edge.to);
     if (f == null || t == null) throw new Error(`edge ${edge.id} points to an unknown node`);
-    const p: PackedEdge = { i: edge.id, f, t, k: KINDS.indexOf(edge.kind), l: Math.round(edge.lengthM * 10) / 10, g: encodeLine(edge.geometry) };
+    const p: PackedEdge = {
+      i: edge.id,
+      f,
+      t,
+      k: KINDS.indexOf(edge.kind),
+      l: Math.round(edge.lengthM * 10) / 10,
+      g: encodeLine(edge.geometry),
+    };
     if (edge.osmId != null) p.o = edge.osmId === derivedOsmId(edge.id) ? 1 : edge.osmId;
     for (const key of PLAIN) if (edge[key] != null) p[key] = edge[key];
     return p;
@@ -117,7 +136,14 @@ export function decodeSkiGraph(data: SkiGraphFile | SkiGraph): SkiGraph {
     return n;
   });
   const edges = data.e.map((p): GEdge => {
-    const edge: GEdge = { id: p.i, from: data.ni[p.f], to: data.ni[p.t], kind: KINDS[p.k], lengthM: p.l, geometry: decodeLine(p.g) };
+    const edge: GEdge = {
+      id: p.i,
+      from: data.ni[p.f],
+      to: data.ni[p.t],
+      kind: KINDS[p.k],
+      lengthM: p.l,
+      geometry: decodeLine(p.g),
+    };
     if (p.o != null) edge.osmId = p.o === 1 ? derivedOsmId(p.i) : p.o;
     for (const key of PLAIN) if (p[key] != null) (edge as unknown as Record<string, unknown>)[key] = p[key];
     return edge;

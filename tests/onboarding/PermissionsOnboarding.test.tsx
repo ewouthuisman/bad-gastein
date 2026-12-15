@@ -15,7 +15,10 @@ import { PermissionsOnboarding } from '../../src/features/onboarding/Permissions
 
 const g = globalThis as unknown as Record<string, unknown>;
 function setPermissions(location: PermissionState, notification: NotificationPermission) {
-  Object.defineProperty(navigator, 'permissions', { value: { query: () => Promise.resolve({ state: location }) }, configurable: true });
+  Object.defineProperty(navigator, 'permissions', {
+    value: { query: () => Promise.resolve({ state: location }) },
+    configurable: true,
+  });
   g.Notification = { permission: notification };
 }
 

@@ -7,8 +7,17 @@ import { complete } from '../_shared/llm.ts';
 import { tripDays, viennaDate, viennaTime } from '../_shared/time.ts';
 import { parseLiftStatus, STATUS_PAGE } from '../lift-status/parse.ts';
 import {
-  alertFor, checkClientErrors, checkHttp, checkJobs, checkLifts, checkPush, checkReminders, checkSettings, checkSoipie,
-  type Check, type Snapshot,
+  alertFor,
+  checkClientErrors,
+  checkHttp,
+  checkJobs,
+  checkLifts,
+  checkPush,
+  checkReminders,
+  checkSettings,
+  checkSoipie,
+  type Check,
+  type Snapshot,
 } from '../_shared/health.ts';
 
 const DAY_AGO = () => new Date(Date.now() - 24 * 3_600_000).toISOString();
@@ -57,12 +66,19 @@ Deno.serve(async (req) => {
       const minutes = h * 60 + m;
       // A little margin after the first run of the day (07:30).
       const inLiftHours = minutes >= 8 * 60 && minutes <= 17 * 60 + 30;
-      const { data } = await db.from('lift_status').select('updated_at').order('updated_at', { ascending: false }).limit(1);
+      const { data } = await db
+        .from('lift_status')
+        .select('updated_at')
+        .order('updated_at', { ascending: false })
+        .limit(1);
       let liveItems: number | null = null;
       let liveError: string | null = null;
       if (!afterTrip) {
         try {
-          const res = await fetch(STATUS_PAGE, { headers: { 'User-Agent': 'bad-gastein-trip-app/1.0' }, signal: AbortSignal.timeout(15_000) });
+          const res = await fetch(STATUS_PAGE, {
+            headers: { 'User-Agent': 'bad-gastein-trip-app/1.0' },
+            signal: AbortSignal.timeout(15_000),
+          });
           if (res.ok) liveItems = parseLiftStatus(await res.text()).length;
           else liveError = `pagina antwoordde ${res.status}`;
         } catch (e) {
@@ -86,7 +102,12 @@ Deno.serve(async (req) => {
       const { data: subs } = await db.from('push_subscriptions').select('user_id');
       const { data: admins } = await db.from('profiles').select('id').eq('role', 'admin');
       const adminIds = new Set((admins ?? []).map((a) => a.id));
-      return checkPush(vapidOk, vapidError, subs?.length ?? 0, (subs ?? []).filter((s) => adminIds.has(s.user_id)).length);
+      return checkPush(
+        vapidOk,
+        vapidError,
+        subs?.length ?? 0,
+        (subs ?? []).filter((s) => adminIds.has(s.user_id)).length,
+      );
     }),
     guarded('Herinneringen', async () => {
       const { count } = await db
@@ -100,16 +121,24 @@ Deno.serve(async (req) => {
       const t0 = Date.now();
       let live: { ok: boolean; ms: number; error?: string };
       try {
-        const answer = await complete([{ role: 'user', content: 'Dit is een test. Antwoord alleen met het woord: ok' }], {
-          maxTokens: 20,
-          log: { source: 'healthcheck' },
-        });
-        live = answer.trim() ? { ok: true, ms: Date.now() - t0 } : { ok: false, ms: Date.now() - t0, error: 'leeg antwoord' };
+        const answer = await complete(
+          [{ role: 'user', content: 'Dit is een test. Antwoord alleen met het woord: ok' }],
+          {
+            maxTokens: 20,
+            log: { source: 'healthcheck' },
+          },
+        );
+        live = answer.trim()
+          ? { ok: true, ms: Date.now() - t0 }
+          : { ok: false, ms: Date.now() - t0, error: 'leeg antwoord' };
       } catch (e) {
         live = { ok: false, ms: Date.now() - t0, error: (e as Error).message.slice(0, 200) };
       }
       const { data } = await db.from('llm_log').select('ok').eq('source', 'soipie').gte('created_at', DAY_AGO());
-      return checkSoipie(live, { ok: (data ?? []).filter((r) => r.ok).length, failed: (data ?? []).filter((r) => !r.ok).length });
+      return checkSoipie(live, {
+        ok: (data ?? []).filter((r) => r.ok).length,
+        failed: (data ?? []).filter((r) => !r.ok).length,
+      });
     }),
     guarded('App-fouten', async () => {
       const { data, count } = await db
@@ -133,7 +162,13 @@ Deno.serve(async (req) => {
   let pushed = 0;
   if (alert && notify) {
     const { data: admins } = await db.from('profiles').select('id').eq('role', 'admin');
-    pushed = (await sendPush(db, (admins ?? []).map((a) => a.id), { ...alert, url: './#/admin' })).sent;
+    pushed = (
+      await sendPush(
+        db,
+        (admins ?? []).map((a) => a.id),
+        { ...alert, url: './#/admin' },
+      )
+    ).sent;
   }
   return json({ ok, checks, pushed });
 });

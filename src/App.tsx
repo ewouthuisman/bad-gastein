@@ -26,7 +26,15 @@ const AdminPage = lazyNamed(() => import('./features/admin/AdminPage'), 'AdminPa
 /** Every tab gets its own ErrorBoundary: a crash in one leaves the others working. */
 const guarded = (name: string, el: ReactElement) => (
   <ErrorBoundary name={name}>
-    <Suspense fallback={<div className="page muted" aria-busy="true">Laden…</div>}>{el}</Suspense>
+    <Suspense
+      fallback={
+        <div className="page muted" aria-busy="true">
+          Laden…
+        </div>
+      }
+    >
+      {el}
+    </Suspense>
   </ErrorBoundary>
 );
 
@@ -43,19 +51,30 @@ function SignedInShell() {
           <Outlet />
         </main>
         <TabBar />
-        <button type="button" className="profile-btn" aria-label="Profiel" style={{ background: profile?.color ?? '#fff' }}
-          onClick={() => setShowProfile(true)}>
+        <button
+          type="button"
+          className="profile-btn"
+          aria-label="Profiel"
+          style={{ background: profile?.color ?? '#fff' }}
+          onClick={() => setShowProfile(true)}
+        >
           {initials(profile?.display_name ?? '?')}
         </button>
         {/* Helpers around the tabs: if one crashes it disappears quietly instead of taking the tabs with it. */}
         <ErrorBoundary name="onboarding" silent>
           {installOpen ? <InstallBanner onClose={() => setInstallOpen(false)} /> : <PermissionsOnboarding />}
         </ErrorBoundary>
-        <ErrorBoundary name="push-keepalive" silent><PushKeepAlive /></ErrorBoundary>
-        <ErrorBoundary name="bar-dwell" silent><BarDwellTracker /></ErrorBoundary>
+        <ErrorBoundary name="push-keepalive" silent>
+          <PushKeepAlive />
+        </ErrorBoundary>
+        <ErrorBoundary name="bar-dwell" silent>
+          <BarDwellTracker />
+        </ErrorBoundary>
         {showProfile && (
           <Overlay onClose={() => setShowProfile(false)}>
-            <ErrorBoundary name="profiel"><ProfileSheet onClose={() => setShowProfile(false)} /></ErrorBoundary>
+            <ErrorBoundary name="profiel">
+              <ProfileSheet onClose={() => setShowProfile(false)} />
+            </ErrorBoundary>
           </Overlay>
         )}
       </div>
@@ -100,7 +119,11 @@ const PREVIEW: string | undefined = import.meta.env.VITE_PREVIEW;
 export function App() {
   return (
     <AuthProvider>
-      {PREVIEW && <div className={`preview-banner${PREVIEW.includes('LIVE') ? ' live' : ''}`} role="status">Preview · {PREVIEW}</div>}
+      {PREVIEW && (
+        <div className={`preview-banner${PREVIEW.includes('LIVE') ? ' live' : ''}`} role="status">
+          Preview · {PREVIEW}
+        </div>
+      )}
       <HashRouter>
         <AppRoutes />
       </HashRouter>

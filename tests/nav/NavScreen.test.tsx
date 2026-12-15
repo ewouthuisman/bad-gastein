@@ -6,21 +6,59 @@ import { buildGuide } from '../../src/features/nav/plan';
 import type { GEdge } from '../../src/features/nav/types';
 
 const drawn: GEdge[] = [
-  { id: 'lift', from: 'B', to: 'T', kind: 'lift', lengthM: 1110, geometry: [[47.1, 13.1], [47.11, 13.1]] },
-  { id: 'piste', from: 'T', to: 'H', kind: 'piste', lengthM: 1110, geometry: [[47.11, 13.1], [47.1, 13.1001]] },
+  {
+    id: 'lift',
+    from: 'B',
+    to: 'T',
+    kind: 'lift',
+    lengthM: 1110,
+    geometry: [
+      [47.1, 13.1],
+      [47.11, 13.1],
+    ],
+  },
+  {
+    id: 'piste',
+    from: 'T',
+    to: 'H',
+    kind: 'piste',
+    lengthM: 1110,
+    geometry: [
+      [47.11, 13.1],
+      [47.1, 13.1001],
+    ],
+  },
 ];
 const plan: RoutePlan = {
   route: { totalM: 2220, minutes: 12 },
   drawn,
   usesBus: false,
   steps: ['Neem lift Testbahn', 'Neem piste 27 (blauw)'],
-  guide: buildGuide(drawn, [{ text: 'Neem lift Testbahn', kind: 'lift', at: 0 }, { text: 'Neem piste 27 (blauw)', kind: 'piste', at: 1 }], 0),
+  guide: buildGuide(
+    drawn,
+    [
+      { text: 'Neem lift Testbahn', kind: 'lift', at: 0 },
+      { text: 'Neem piste 27 (blauw)', kind: 'piste', at: 1 },
+    ],
+    0,
+  ),
   notes: [],
 };
 
 describe('NavScreen', () => {
   it('shows the step to follow, the next one and the time left', () => {
-    render(<NavScreen plan={plan} replan={vi.fn()} position={{ lat: 47.105, lng: 13.1, accuracy: 5, at: new Date() }} graph={null} places={[]} people={[]} onClose={vi.fn()} now={new Date('2027-03-01T10:00:00')} />);
+    render(
+      <NavScreen
+        plan={plan}
+        replan={vi.fn()}
+        position={{ lat: 47.105, lng: 13.1, accuracy: 5, at: new Date() }}
+        graph={null}
+        places={[]}
+        people={[]}
+        onClose={vi.fn()}
+        now={new Date('2027-03-01T10:00:00')}
+      />,
+    );
     expect(screen.getByText('Neem lift Testbahn')).toBeInTheDocument();
     expect(screen.getByText('Over 550 m')).toBeInTheDocument();
     expect(screen.getByText(/Daarna/)).toHaveTextContent('Neem piste 27 (blauw)');
@@ -42,7 +80,9 @@ describe('NavScreen', () => {
   });
 
   it('waits for a position before following you', () => {
-    render(<NavScreen plan={plan} replan={vi.fn()} position={null} graph={null} places={[]} people={[]} onClose={vi.fn()} />);
+    render(
+      <NavScreen plan={plan} replan={vi.fn()} position={null} graph={null} places={[]} people={[]} onClose={vi.fn()} />,
+    );
     expect(screen.getByText('📍 Wachten op je locatie…')).toBeInTheDocument();
   });
 });

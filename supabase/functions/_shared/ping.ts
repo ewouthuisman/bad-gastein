@@ -4,7 +4,11 @@ import { sendPush } from './push.ts';
 
 export const PING_COOLDOWN_MS = 5 * 60_000;
 
-export async function sendPing(db: SupabaseClient, sender: string, target: string): Promise<{ error?: string; status?: number; sent?: number; failed?: number }> {
+export async function sendPing(
+  db: SupabaseClient,
+  sender: string,
+  target: string,
+): Promise<{ error?: string; status?: number; sent?: number; failed?: number }> {
   if (!target || target === sender) return { error: 'invalid target', status: 400 };
   const since = new Date(Date.now() - PING_COOLDOWN_MS).toISOString();
   const { count } = await db

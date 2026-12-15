@@ -10,7 +10,10 @@ const base: PollCardProps = {
     { id: 'o2', label: 'Bergstadl', place_id: 'pl2', created_by: 'u2' },
   ],
   votes: [{ user_id: 'u2', option_id: 'o1' }],
-  names: new Map([['u1', 'Ewout'], ['u2', 'Anna']]),
+  names: new Map([
+    ['u1', 'Ewout'],
+    ['u2', 'Anna'],
+  ]),
   myUserId: 'u1',
   isAdmin: false,
   places: [
@@ -94,7 +97,14 @@ describe('PollCard', () => {
   });
 
   it('time polls have no proposing or route', () => {
-    render(<PollCard {...base} poll={{ ...base.poll, kind: 'lunch_time' }} options={[{ id: 't1', label: '12:00', place_id: null, created_by: null }]} votes={[]} />);
+    render(
+      <PollCard
+        {...base}
+        poll={{ ...base.poll, kind: 'lunch_time' }}
+        options={[{ id: 't1', label: '12:00', place_id: null, created_by: null }]}
+        votes={[]}
+      />,
+    );
     expect(screen.queryByRole('button', { name: 'Plek voorstellen' })).not.toBeInTheDocument();
   });
 
@@ -103,7 +113,9 @@ describe('PollCard', () => {
     const places = base.places.map((p) => (p.name === 'Jungerstube' ? { ...p, website: 'https://jungerstube.at' } : p));
     render(<PollCard {...base} places={places} area="stubnerkogel" onPropose={onPropose} />);
     await userEvent.click(screen.getByRole('button', { name: 'Plek voorstellen' }));
-    const row = within(screen.getByRole('dialog', { name: 'Plek voorstellen' })).getByRole('button', { name: 'Jungerstube' });
+    const row = within(screen.getByRole('dialog', { name: 'Plek voorstellen' })).getByRole('button', {
+      name: 'Jungerstube',
+    });
     vi.useFakeTimers();
     try {
       fireEvent.pointerDown(row, { clientX: 5, clientY: 5 });
@@ -115,7 +127,10 @@ describe('PollCard', () => {
     }
     expect(onPropose).not.toHaveBeenCalled();
     const ask = screen.getByRole('dialog', { name: 'Naar de website' });
-    expect(within(ask).getByRole('link', { name: 'Naar de website' })).toHaveAttribute('href', 'https://jungerstube.at');
+    expect(within(ask).getByRole('link', { name: 'Naar de website' })).toHaveAttribute(
+      'href',
+      'https://jungerstube.at',
+    );
     await userEvent.click(within(ask).getByRole('button', { name: 'Annuleren' }));
     expect(screen.queryByRole('dialog', { name: 'Naar de website' })).not.toBeInTheDocument();
   });
@@ -124,7 +139,9 @@ describe('PollCard', () => {
     const onPropose = vi.fn();
     render(<PollCard {...base} area="stubnerkogel" onPropose={onPropose} />);
     await userEvent.click(screen.getByRole('button', { name: 'Plek voorstellen' }));
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Plek voorstellen' })).getByRole('button', { name: 'Jungerstube' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: 'Plek voorstellen' })).getByRole('button', { name: 'Jungerstube' }),
+    );
     expect(onPropose).toHaveBeenCalledWith({ place: expect.objectContaining({ name: 'Jungerstube' }) });
     expect(screen.queryByRole('dialog', { name: 'Naar de website' })).not.toBeInTheDocument();
   });

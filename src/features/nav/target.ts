@@ -33,7 +33,12 @@ function build(graph: SkiGraph, edges: GEdge[]): NavTarget | null {
   }
   // A lift station is listed by its name in NavPanel (every node with that name, as one value).
   const valueOf = (n: GNode) =>
-    n.label ? `node:${graph.nodes.filter((x) => x.label === n.label && x.area === n.area).map((x) => x.id).join('|')}` : `node:${n.id}`;
+    n.label
+      ? `node:${graph.nodes
+          .filter((x) => x.label === n.label && x.area === n.area)
+          .map((x) => x.id)
+          .join('|')}`
+      : `node:${n.id}`;
   if (first.kind === 'lift') {
     const name = first.name ?? 'de lift';
     return {
@@ -71,7 +76,11 @@ export function targetForEdge(graph: SkiGraph, edgeId: string): NavTarget | null
   const area = areaOf(graph, e);
   const same = (x: GEdge) =>
     x.kind === e.kind &&
-    (e.statusId ? x.statusId === e.statusId : e.osmId ? x.osmId === e.osmId : x.id.replace(/r$/, '') === e.id.replace(/r$/, '')) &&
+    (e.statusId
+      ? x.statusId === e.statusId
+      : e.osmId
+        ? x.osmId === e.osmId
+        : x.id.replace(/r$/, '') === e.id.replace(/r$/, '')) &&
     areaOf(graph, x) === area;
   return build(graph, graph.edges.filter(same));
 }
@@ -90,7 +99,10 @@ export function targetForStatus(graph: SkiGraph, rowId: string): NavTarget | nul
     count.set(a, (count.get(a) ?? 0) + 1);
   }
   const area = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
-  return build(graph, edges.filter((x) => areaOf(graph, x) === area));
+  return build(
+    graph,
+    edges.filter((x) => areaOf(graph, x) === area),
+  );
 }
 
 /** Link to the map with the route to one end of a lift or piste. */

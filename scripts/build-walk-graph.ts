@@ -112,7 +112,14 @@ const outWays = kept.map((w) => [
   }),
 ]);
 
-const data: WalkGraphData = { version: new Date().toISOString().slice(0, 10), source: snapshot.source, n: out, w: outWays };
+const data: WalkGraphData = {
+  version: new Date().toISOString().slice(0, 10),
+  source: snapshot.source,
+  n: out,
+  w: outWays,
+};
 const file = JSON.stringify(encodeWalkGraph(data));
 writeFileSync('public/data/walk-graph.json', file);
-console.log(`${out.length / 2} nodes, ${outWays.length} ways (${outWays.filter((w) => w[0] === 1).length} paths/tracks), ${(file.length / 1024).toFixed(0)} KiB`);
+console.log(
+  `${out.length / 2} nodes, ${outWays.length} ways (${outWays.filter((w) => w[0] === 1).length} paths/tracks), ${(file.length / 1024).toFixed(0)} KiB`,
+);

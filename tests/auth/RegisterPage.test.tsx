@@ -10,7 +10,11 @@ import { RegisterPage } from '../../src/auth/RegisterPage';
 
 async function fill() {
   const u = userEvent.setup();
-  render(<MemoryRouter><RegisterPage /></MemoryRouter>);
+  render(
+    <MemoryRouter>
+      <RegisterPage />
+    </MemoryRouter>,
+  );
   await u.type(screen.getByLabelText('Naam'), 'Anna');
   await u.type(screen.getByLabelText('E-mail'), 'anna@test.nl');
   await u.type(screen.getByLabelText('Wachtwoord'), 'geheim123');
@@ -54,7 +58,11 @@ describe('RegisterPage', () => {
   });
 
   it('does not force capitals in the group code field', async () => {
-    render(<MemoryRouter><RegisterPage /></MemoryRouter>);
+    render(
+      <MemoryRouter>
+        <RegisterPage />
+      </MemoryRouter>,
+    );
     expect(screen.getByLabelText('Groepscode')).not.toHaveAttribute('autocapitalize', 'characters');
   });
 

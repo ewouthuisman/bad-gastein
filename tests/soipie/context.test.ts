@@ -17,13 +17,20 @@ function stubDb(tables: Record<string, unknown[]>) {
 }
 
 const base = {
-  profiles: [{ id: 'u1', display_name: 'Anna' }, { id: 'u2', display_name: 'Bram' }],
+  profiles: [
+    { id: 'u1', display_name: 'Anna' },
+    { id: 'u2', display_name: 'Bram' },
+  ],
   polls: [{ id: 'p1', day: '2027-03-03', kind: 'lunch_place', decided_option_id: 'o1' }],
   poll_options: [{ id: 'o1', poll_id: 'p1', label: 'Wengeralm', place_id: null, value: null }],
   votes: [{ poll_id: 'p1', user_id: 'u1', option_id: 'o1' }],
-  house_info: [{ section: 'wellness', title: 'Zwembad & spa', markdown: 'Openingstijden zwembad: [PLACEHOLDER]', sort: 1 }],
+  house_info: [
+    { section: 'wellness', title: 'Zwembad & spa', markdown: 'Openingstijden zwembad: [PLACEHOLDER]', sort: 1 },
+  ],
   places: [],
-  lift_status: [{ id: 'graukogel i', name: 'Graukogel I', kind: 'lift', is_open: false, updated_at: '2027-03-03T08:00:00Z' }],
+  lift_status: [
+    { id: 'graukogel i', name: 'Graukogel I', kind: 'lift', is_open: false, updated_at: '2027-03-03T08:00:00Z' },
+  ],
   locations: [{ user_id: 'u2', lat: 47.1, lng: 13.1, updated_at: '2027-03-03T10:50:00Z' }],
   drinks: [],
   bar_visits: [],
@@ -41,7 +48,15 @@ describe('buildContext', () => {
   });
 
   it('stays under the size cap by trimming menus first', async () => {
-    const places = Array.from({ length: 50 }, (_, i) => ({ id: `pl${i}`, name: `Hütte ${i}`, kind: 'restaurant', menu_text: 'Gulasch '.repeat(400), menu_url: null, lat: 47, lng: 13 }));
+    const places = Array.from({ length: 50 }, (_, i) => ({
+      id: `pl${i}`,
+      name: `Hütte ${i}`,
+      kind: 'restaurant',
+      menu_text: 'Gulasch '.repeat(400),
+      menu_url: null,
+      lat: 47,
+      lng: 13,
+    }));
     const ctx = await buildContext(stubDb({ ...base, places }) as never, now, { weather: '' });
     expect(ctx.length).toBeLessThanOrEqual(MAX_CONTEXT_CHARS);
     expect(ctx).toContain('Hütte 49');
@@ -49,10 +64,39 @@ describe('buildContext', () => {
   });
 
   it('lists map places with mountain, cuisine and score, without repeating database places', async () => {
-    const places = [{ id: 'pl1', name: 'Wengeralm', kind: 'restaurant', osm_id: 'node/1', menu_text: null, menu_url: null, lat: 47, lng: 13 }];
+    const places = [
+      {
+        id: 'pl1',
+        name: 'Wengeralm',
+        kind: 'restaurant',
+        osm_id: 'node/1',
+        menu_text: null,
+        menu_url: null,
+        lat: 47,
+        lng: 13,
+      },
+    ];
     const staticPlaces = [
-      { id: 'osm:node/1', name: 'Wengeralm', kind: 'restaurant', lat: 47, lng: 13, osmId: 'node/1', area: 'stubnerkogel', rating: 4.4 },
-      { id: 'osm:node/2', name: 'Schweizerhaus', kind: 'dinner', lat: 47, lng: 13, osmId: 'node/2', cuisine: 'regional;swiss', rating: 4.1 },
+      {
+        id: 'osm:node/1',
+        name: 'Wengeralm',
+        kind: 'restaurant',
+        lat: 47,
+        lng: 13,
+        osmId: 'node/1',
+        area: 'stubnerkogel',
+        rating: 4.4,
+      },
+      {
+        id: 'osm:node/2',
+        name: 'Schweizerhaus',
+        kind: 'dinner',
+        lat: 47,
+        lng: 13,
+        osmId: 'node/2',
+        cuisine: 'regional;swiss',
+        rating: 4.1,
+      },
     ];
     const ctx = await buildContext(stubDb({ ...base, places }) as never, now, { weather: '', staticPlaces });
     expect(ctx).toContain('- Wengeralm [restaurant, stubnerkogel, ★4.4]');
@@ -62,7 +106,17 @@ describe('buildContext', () => {
   });
 
   it('fits all hundred-odd map places', async () => {
-    const staticPlaces = Array.from({ length: 110 }, (_, i) => ({ id: `osm:node/${i}`, name: `Gasthof Nummer ${i}`, kind: 'dinner', lat: 47, lng: 13, osmId: `node/${i}`, area: 'graukogel', cuisine: 'regional', rating: 4.2 }));
+    const staticPlaces = Array.from({ length: 110 }, (_, i) => ({
+      id: `osm:node/${i}`,
+      name: `Gasthof Nummer ${i}`,
+      kind: 'dinner',
+      lat: 47,
+      lng: 13,
+      osmId: `node/${i}`,
+      area: 'graukogel',
+      cuisine: 'regional',
+      rating: 4.2,
+    }));
     const ctx = await buildContext(stubDb(base) as never, now, { weather: '', staticPlaces });
     expect(ctx).toContain('Gasthof Nummer 109');
     expect(ctx.length).toBeLessThanOrEqual(MAX_CONTEXT_CHARS);

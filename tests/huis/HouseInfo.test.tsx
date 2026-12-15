@@ -5,14 +5,23 @@ import { HouseInfo, type HouseSection } from '../../src/features/huis/HouseInfo'
 
 const sections: HouseSection[] = [
   { section: 'wellness', title: 'Zwembad & spa', markdown: 'Openingstijden zwembad: [PLACEHOLDER]', sort: 50 },
-  { section: 'algemeen', title: 'Het huis', markdown: '**Panorama Spa Lodges**\nKötschachtaler Straße 5, 5640 Bad Gastein', sort: 10 },
+  {
+    section: 'algemeen',
+    title: 'Het huis',
+    markdown: '**Panorama Spa Lodges**\nKötschachtaler Straße 5, 5640 Bad Gastein',
+    sort: 10,
+  },
   { section: 'booking', title: 'Boeking', markdown: '[PLACEHOLDER]', sort: 80 },
 ];
 
 describe('HouseInfo', () => {
   it('renders sections in sort order', () => {
     render(<HouseInfo sections={sections} isAdmin={false} onSave={vi.fn()} />);
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Het huis', 'Zwembad & spa', 'Boeking']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Het huis',
+      'Zwembad & spa',
+      'Boeking',
+    ]);
   });
 
   it('highlights placeholders', () => {
@@ -26,14 +35,21 @@ describe('HouseInfo', () => {
   });
 
   it('shows the Booking button once a link is filled in', () => {
-    const withLink = sections.map((s) => (s.section === 'booking' ? { ...s, markdown: 'Boeking: https://www.booking.com/hotel/at/schiller.html' } : s));
+    const withLink = sections.map((s) =>
+      s.section === 'booking' ? { ...s, markdown: 'Boeking: https://www.booking.com/hotel/at/schiller.html' } : s,
+    );
     render(<HouseInfo sections={withLink} isAdmin={false} onSave={vi.fn()} />);
-    expect(screen.getByRole('link', { name: 'Open in Booking' })).toHaveAttribute('href', 'https://www.booking.com/hotel/at/schiller.html');
+    expect(screen.getByRole('link', { name: 'Open in Booking' })).toHaveAttribute(
+      'href',
+      'https://www.booking.com/hotel/at/schiller.html',
+    );
   });
 
   it('offers a route to the address', () => {
     render(<HouseInfo sections={sections} isAdmin={false} onSave={vi.fn()} />);
-    expect(screen.getByRole('link', { name: 'Route naar het huis' }).getAttribute('href')).toContain('K%C3%B6tschachtaler');
+    expect(screen.getByRole('link', { name: 'Route naar het huis' }).getAttribute('href')).toContain(
+      'K%C3%B6tschachtaler',
+    );
   });
 
   it('lets only admins edit, and saves the new text', async () => {
@@ -51,7 +67,14 @@ describe('HouseInfo', () => {
   });
 
   it('never renders scripts from markdown', () => {
-    const evil = [{ section: 'regels', title: 'Regels', markdown: '<img src=x onerror="alert(1)"><script>alert(2)</script>', sort: 1 }];
+    const evil = [
+      {
+        section: 'regels',
+        title: 'Regels',
+        markdown: '<img src=x onerror="alert(1)"><script>alert(2)</script>',
+        sort: 1,
+      },
+    ];
     const { container } = render(<HouseInfo sections={evil} isAdmin={false} onSave={vi.fn()} />);
     expect(container.querySelector('script')).toBeNull();
     expect(container.querySelector('img')?.getAttribute('onerror')).toBeNull();

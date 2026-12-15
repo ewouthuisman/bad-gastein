@@ -29,7 +29,11 @@ export async function runAction(p: Proposal, d: RunDeps): Promise<string> {
     case 'poll': {
       let pollId = p.payload.pollId;
       if (!pollId) {
-        const { data, error } = await d.asUser.from('polls').insert({ day: p.payload.day, kind: p.payload.pollKind }).select('id').single();
+        const { data, error } = await d.asUser
+          .from('polls')
+          .insert({ day: p.payload.day, kind: p.payload.pollKind })
+          .select('id')
+          .single();
         check(error, 'De stemming aanmaken lukte niet. Alleen een admin kan nieuwe stemmingen maken.');
         pollId = (data as { id: string }).id;
         // Same as the Planning tab: a fresh poll gets its default options.
@@ -46,33 +50,56 @@ export async function runAction(p: Proposal, d: RunDeps): Promise<string> {
           if (!placeId) {
             const { data, error } = await d.asUser
               .from('places')
-              .insert({ name: pl.name, kind: pl.kind, lat: pl.lat ?? null, lng: pl.lng ?? null, osm_id: pl.osmId ?? null, website: pl.website ?? null, created_by: d.userId })
+              .insert({
+                name: pl.name,
+                kind: pl.kind,
+                lat: pl.lat ?? null,
+                lng: pl.lng ?? null,
+                osm_id: pl.osmId ?? null,
+                website: pl.website ?? null,
+                created_by: d.userId,
+              })
               .select('id')
               .single();
             check(error, `'${pl.name}' toevoegen lukte niet.`);
             placeId = (data as { id: string }).id;
           }
         }
-        const { error } = await d.asUser.from('poll_options').insert({ poll_id: pollId, label: o.label, value: o.value ?? null, place_id: placeId, created_by: d.userId });
+        const { error } = await d.asUser
+          .from('poll_options')
+          .insert({ poll_id: pollId, label: o.label, value: o.value ?? null, place_id: placeId, created_by: d.userId });
         check(error, 'Opties toevoegen lukte niet. Is de stemming misschien net besloten?');
       }
       const { data: others } = await d.db.from('profiles').select('id').neq('id', d.userId);
       const ids = ((others ?? []) as { id: string }[]).map((o) => o.id);
       const labels = p.payload.labels.length ? `: ${p.payload.labels.join(', ')}` : '';
-      await d.notify(ids, { title: `🗳️ ${p.payload.title}`, body: `${d.myName} zette een stemming klaar${labels}. Stem!`, url: './#/planning' });
+      await d.notify(ids, {
+        title: `🗳️ ${p.payload.title}`,
+        body: `${d.myName} zette een stemming klaar${labels}. Stem!`,
+        url: './#/planning',
+      });
       return 'Staat klaar. Iedereen heeft een melding.';
     }
     case 'vote': {
-      const { error } = await d.asUser
-        .from('votes')
-        .upsert({ poll_id: p.payload.pollId, user_id: d.userId, option_id: p.payload.optionId, updated_at: new Date().toISOString() }, { onConflict: 'poll_id,user_id' });
+      const { error } = await d.asUser.from('votes').upsert(
+        {
+          poll_id: p.payload.pollId,
+          user_id: d.userId,
+          option_id: p.payload.optionId,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'poll_id,user_id' },
+      );
       check(error, 'Stemmen lukte niet. Is de stemming misschien al besloten?');
       return `Gestemd op '${p.payload.label}'.`;
     }
     case 'reminder': {
-      const { error } = await d.db
-        .from('reminders')
-        .insert({ created_by: d.userId, recipients: p.payload.recipients, text: p.payload.text, due_at: p.payload.dueAt });
+      const { error } = await d.db.from('reminders').insert({
+        created_by: d.userId,
+        recipients: p.payload.recipients,
+        text: p.payload.text,
+        due_at: p.payload.dueAt,
+      });
       check(error, 'De herinnering opslaan lukte niet.');
       return 'Staat erin. Ik meld me op tijd.';
     }

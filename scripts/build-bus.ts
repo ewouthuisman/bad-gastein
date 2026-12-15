@@ -43,9 +43,12 @@ const ANCHORS: Record<string, { lat: number; lng: number }> = {
 };
 
 const html = execFileSync('pdftotext', ['-bbox', pdf, '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const pages = parseWords(html).map(parsePage).filter((p) => p !== null);
+const pages = parseWords(html)
+  .map(parsePage)
+  .filter((p) => p !== null);
 
-const isUp = (stops: string[]) => stops.findIndex((s) => s.startsWith('Bad Hofgastein Busterminal')) < stops.indexOf('Bad Gastein Bahnhof');
+const isUp = (stops: string[]) =>
+  stops.findIndex((s) => s.startsWith('Bad Hofgastein Busterminal')) < stops.indexOf('Bad Gastein Bahnhof');
 
 /**
  * Merge the stop lists of several pages (each a subsequence of the full route) into one order. The base is
@@ -68,24 +71,51 @@ function mergeOrder(lists: string[][]): string[] {
 const PERIODS: Record<string, [string, string][]> = {
   '22': [['2026-12-19', '2027-02-26']],
   '50': [['2027-05-15', '2027-09-19']],
-  '51': [['2026-12-13', '2027-05-14'], ['2027-09-20', '2027-12-11']],
+  '51': [
+    ['2026-12-13', '2027-05-14'],
+    ['2027-09-20', '2027-12-11'],
+  ],
 };
 const DAYS: Record<string, 'sa' | 'su'> = { SA: 'sa', SoF: 'su' };
 // "S nur Montag bis Freitag, wenn Schultag in Salzburg", "F ... wenn schulfreier Werktag".
 const SCHOOL: Record<string, 'S' | 'F'> = { S: 'S', F: 'F' };
 const calendar: BusCalendar = {
   // Austrian public holidays in the validity period (Easter 2027 is 28 March).
-  holidays: ['2026-12-25', '2026-12-26', '2027-01-01', '2027-01-06', '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-17', '2027-05-27', '2027-08-15', '2027-10-26', '2027-11-01', '2027-12-08'],
+  holidays: [
+    '2026-12-25',
+    '2026-12-26',
+    '2027-01-01',
+    '2027-01-06',
+    '2027-03-29',
+    '2027-05-01',
+    '2027-05-06',
+    '2027-05-17',
+    '2027-05-27',
+    '2027-08-15',
+    '2027-10-26',
+    '2027-11-01',
+    '2027-12-08',
+  ],
   // "Am 24.12. und 31.12. (sofern nicht Sonntag) gilt der Samstag-Fahrplan"
   saturdays: ['2026-12-24', '2026-12-31'],
   // "Ferien im Bundesland Salzburg" from the footer.
   schoolBreaks: [
-    ['2026-12-24', '2027-01-06'], ['2027-02-15', '2027-02-21'], ['2027-03-20', '2027-03-29'],
-    ['2027-07-10', '2027-09-12'], ['2027-09-24', '2027-09-24'], ['2027-10-27', '2027-11-02'],
+    ['2026-12-24', '2027-01-06'],
+    ['2027-02-15', '2027-02-21'],
+    ['2027-03-20', '2027-03-29'],
+    ['2027-07-10', '2027-09-12'],
+    ['2027-09-24', '2027-09-24'],
+    ['2027-10-27', '2027-11-02'],
   ],
 };
 
-const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : undefined);
 
 const toTrip = (t: ParsedTrip, weekend: boolean, index: Map<string, number>): BusTrip => {
@@ -98,16 +128,28 @@ const toTrip = (t: ParsedTrip, weekend: boolean, index: Map<string, number>): Bu
   for (const [name, min] of t.times) if (index.has(name)) times[index.get(name)!] = min;
   // Where the bus arrives earlier than it leaves (it waits at a terminal), for the ride time to that stop.
   const arrivals: Record<number, number> = {};
-  for (const [name, min] of t.arrivals) if (index.has(name) && times[index.get(name)!] !== undefined && times[index.get(name)!] !== min) arrivals[index.get(name)!] = min;
+  for (const [name, min] of t.arrivals)
+    if (index.has(name) && times[index.get(name)!] !== undefined && times[index.get(name)!] !== min)
+      arrivals[index.get(name)!] = min;
   // Two columns close together can swap a cell; drop a time that comes later than the stop after it.
   let latest = Infinity;
-  for (const i of Object.keys(times).map(Number).sort((a, b) => b - a)) {
+  for (const i of Object.keys(times)
+    .map(Number)
+    .sort((a, b) => b - a)) {
     if (times[i] > latest) delete times[i];
     else latest = times[i];
   }
   for (const i of Object.keys(arrivals)) if (times[+i] === undefined) delete arrivals[+i];
   const a = Object.keys(arrivals).length ? { a: arrivals } : {};
-  return { line: t.line, we: weekend, ...(periods && { periods }), ...(days && { days }), ...(school && { school }), t: times, ...a };
+  return {
+    line: t.line,
+    we: weekend,
+    ...(periods && { periods }),
+    ...(days && { days }),
+    ...(school && { school }),
+    t: times,
+    ...a,
+  };
 };
 
 const directions: BusDirection[] = [];
@@ -131,7 +173,12 @@ for (const dir of ['up', 'down'] as const) {
     return Math.max(1, median(diffs) ?? 1);
   });
   names.set(dir, kept);
-  directions.push({ id: dir, stops: kept.map(slug), ride, trips: trips.map(({ t, weekend }) => toTrip(t, weekend, index)).filter((t) => Object.keys(t.t).length > 1) });
+  directions.push({
+    id: dir,
+    stops: kept.map(slug),
+    ride,
+    trips: trips.map(({ t, weekend }) => toTrip(t, weekend, index)).filter((t) => Object.keys(t.t).length > 1),
+  });
 }
 
 const streets = new StreetRouter(decodeWalkGraph(JSON.parse(readFileSync('public/data/walk-graph.json', 'utf8'))));
@@ -147,7 +194,8 @@ function along(A: { lat: number; lng: number }, B: { lat: number; lng: number },
     const [aLat, aLng] = road.geometry[i - 1];
     const [bLat, bLng] = road.geometry[i];
     const d = haversineM({ lat: aLat, lng: aLng }, { lat: bLat, lng: bLng });
-    if (left <= d) return { lat: aLat + ((bLat - aLat) * left) / (d || 1), lng: aLng + ((bLng - aLng) * left) / (d || 1) };
+    if (left <= d)
+      return { lat: aLat + ((bLat - aLat) * left) / (d || 1), lng: aLng + ((bLng - aLng) * left) / (d || 1) };
     left -= d;
   }
   return B;
@@ -183,7 +231,8 @@ const stops: BusStop[] = [...coords].map(([name, c]) => ({
 
 const data: BusData = {
   version: new Date().toISOString().slice(0, 10),
-  source: 'Postbus lijn 550/553, dienstregeling vanaf 13-12-2026 (betaald tarief; lijn 553 rijdt alleen 19-12 t/m 26-02)',
+  source:
+    'Postbus lijn 550/553, dienstregeling vanaf 13-12-2026 (betaald tarief; lijn 553 rijdt alleen 19-12 t/m 26-02)',
   calendar,
   stops,
   directions,
@@ -192,6 +241,8 @@ const data: BusData = {
 await addElevation(stops);
 writeFileSync('public/data/bus.json', JSON.stringify(data));
 for (const d of directions) {
-  console.log(`${d.id}: ${d.stops.length} stops, ${d.trips.length} trips (${d.trips.filter((t) => t.we).length} weekend)`);
+  console.log(
+    `${d.id}: ${d.stops.length} stops, ${d.trips.length} trips (${d.trips.filter((t) => t.we).length} weekend)`,
+  );
 }
 console.log(`stops ${stops.length}, ${stops.filter((s) => s.approx).length} approximate`);

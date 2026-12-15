@@ -3,16 +3,76 @@ import type { GEdge, Place, SkiGraph } from '../../src/features/nav/types';
 import { describeRoute } from '../../src/features/nav/describe';
 
 const e = (id: string, from: string, to: string, geometry: [number, number][], extra: Partial<GEdge>): GEdge => ({
-  id, from, to, kind: 'piste', lengthM: 500, geometry, ...extra,
+  id,
+  from,
+  to,
+  kind: 'piste',
+  lengthM: 500,
+  geometry,
+  ...extra,
 });
 
 // A → B → C on piste 27, short walk C → C2, lift C2 → D, piste 5 D → X (destination) → F.
-const p27a = e('p27a', 'A', 'B', [[47.04, 13.0], [47.035, 13.0]], { ref: '27', difficulty: 'easy' });
-const p27b = e('p27b', 'B', 'C', [[47.035, 13.0], [47.03, 13.0]], { ref: '27', difficulty: 'easy' });
-const walk = e('walk', 'C', 'C2', [[47.03, 13.0], [47.0302, 13.0]], { kind: 'link', lengthM: 22 });
-const lift = e('lift', 'C2', 'D', [[47.0302, 13.0], [47.02, 13.0]], { kind: 'lift', name: 'Stubnerkogelbahn I', lengthM: 1100 });
-const p5a = e('p5a', 'D', 'X', [[47.02, 13.0], [47.015, 13.0]], { ref: '5', difficulty: 'intermediate', lengthM: 556 });
-const p5b = e('p5b', 'X', 'F', [[47.015, 13.0], [47.01, 13.0]], { ref: '5', difficulty: 'intermediate', lengthM: 556 });
+const p27a = e(
+  'p27a',
+  'A',
+  'B',
+  [
+    [47.04, 13.0],
+    [47.035, 13.0],
+  ],
+  { ref: '27', difficulty: 'easy' },
+);
+const p27b = e(
+  'p27b',
+  'B',
+  'C',
+  [
+    [47.035, 13.0],
+    [47.03, 13.0],
+  ],
+  { ref: '27', difficulty: 'easy' },
+);
+const walk = e(
+  'walk',
+  'C',
+  'C2',
+  [
+    [47.03, 13.0],
+    [47.0302, 13.0],
+  ],
+  { kind: 'link', lengthM: 22 },
+);
+const lift = e(
+  'lift',
+  'C2',
+  'D',
+  [
+    [47.0302, 13.0],
+    [47.02, 13.0],
+  ],
+  { kind: 'lift', name: 'Stubnerkogelbahn I', lengthM: 1100 },
+);
+const p5a = e(
+  'p5a',
+  'D',
+  'X',
+  [
+    [47.02, 13.0],
+    [47.015, 13.0],
+  ],
+  { ref: '5', difficulty: 'intermediate', lengthM: 556 },
+);
+const p5b = e(
+  'p5b',
+  'X',
+  'F',
+  [
+    [47.015, 13.0],
+    [47.01, 13.0],
+  ],
+  { ref: '5', difficulty: 'intermediate', lengthM: 556 },
+);
 const graph: SkiGraph = { version: 't', nodes: [], edges: [p27a, p27b, walk, lift, p5a, p5b] };
 const hut: Place = { id: 'h', name: 'Jungerstube', kind: 'restaurant', lat: 47.015, lng: 13.0005, nodeId: 'X' };
 
@@ -57,21 +117,40 @@ describe('describeRoute', () => {
 
   it('says onderaan when the destination is at the end of the piste', () => {
     const atEnd = { ...hut, nodeId: 'F', lat: 47.01, lng: 12.9995 };
-    expect(describeRoute([p5a, p5b], { graph, destination: atEnd }).at(-1)).toBe('Jungerstube ligt onderaan piste 5, rechts');
+    expect(describeRoute([p5a, p5b], { graph, destination: atEnd }).at(-1)).toBe(
+      'Jungerstube ligt onderaan piste 5, rechts',
+    );
   });
 
   it('appends admin notes to the matching step', () => {
     const notes = new Map([['p27b', 'hier stuk schaatsen']]);
-    expect(describeRoute([p27a, p27b], { graph, notes })[0]).toBe('Neem piste 27 (blauw) — let op: hier stuk schaatsen');
+    expect(describeRoute([p27a, p27b], { graph, notes })[0]).toBe(
+      'Neem piste 27 (blauw) — let op: hier stuk schaatsen',
+    );
   });
 });
 
 describe('describeRoute on overlapping pistes', () => {
   const seg = (id: string, ref: string | undefined, lengthM: number, difficulty: GEdge['difficulty'] = 'easy') =>
-    e(id, id + 'a', id + 'b', [[47.0, 13.0], [46.99, 13.0]], { ref, lengthM, difficulty });
+    e(
+      id,
+      id + 'a',
+      id + 'b',
+      [
+        [47.0, 13.0],
+        [46.99, 13.0],
+      ],
+      { ref, lengthM, difficulty },
+    );
 
   it('absorbs short hops onto parallel pistes into the main piste', () => {
-    const route = [seg('a', 'H3', 500), seg('b', 'H3a', 80, 'intermediate'), seg('c', 'H3', 400), seg('d', 'H4', 60, 'intermediate'), seg('e', 'H3', 300)];
+    const route = [
+      seg('a', 'H3', 500),
+      seg('b', 'H3a', 80, 'intermediate'),
+      seg('c', 'H3', 400),
+      seg('d', 'H4', 60, 'intermediate'),
+      seg('e', 'H3', 300),
+    ];
     expect(describeRoute(route, {})).toEqual(['Neem piste H3 (blauw, kort stuk rood)']);
   });
 
@@ -91,14 +170,41 @@ describe('describeRoute on overlapping pistes', () => {
   });
 
   it('joins a piste taken for less than 100 m to the piste after it when none comes before', () => {
-    const liftUp = e('up', 'x', 'aa', [[47.0, 13.0], [46.99, 13.0]], { kind: 'lift', name: 'Testlift', lengthM: 800 });
+    const liftUp = e(
+      'up',
+      'x',
+      'aa',
+      [
+        [47.0, 13.0],
+        [46.99, 13.0],
+      ],
+      { kind: 'lift', name: 'Testlift', lengthM: 800 },
+    );
     const route = [liftUp, seg('a', 'Verbindungsweg', 60), seg('b', 'B1', 700)];
     expect(describeRoute(route, {})).toEqual(['Neem lift Testlift', 'Neem piste B1 (blauw)']);
   });
 
   it('drops a piste of less than 100 m between two lifts', () => {
-    const lift1 = e('l1', 'x', 'y', [[47.0, 13.0], [46.99, 13.0]], { kind: 'lift', name: 'Eins', lengthM: 800 });
-    const lift2 = e('l2', 'y', 'z', [[47.0, 13.0], [46.99, 13.0]], { kind: 'lift', name: 'Zwei', lengthM: 800 });
+    const lift1 = e(
+      'l1',
+      'x',
+      'y',
+      [
+        [47.0, 13.0],
+        [46.99, 13.0],
+      ],
+      { kind: 'lift', name: 'Eins', lengthM: 800 },
+    );
+    const lift2 = e(
+      'l2',
+      'y',
+      'z',
+      [
+        [47.0, 13.0],
+        [46.99, 13.0],
+      ],
+      { kind: 'lift', name: 'Zwei', lengthM: 800 },
+    );
     expect(describeRoute([lift1, seg('a', 'B1', 70), lift2], {})).toEqual(['Neem lift Eins', 'Neem lift Zwei']);
   });
 

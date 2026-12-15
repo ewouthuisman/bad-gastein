@@ -54,25 +54,51 @@ export function PollGroup(props: PollGroupProps) {
 
   return (
     <div className="timeline-block">
-      <h2>{props.icon} {props.title}</h2>
+      <h2>
+        {props.icon} {props.title}
+      </h2>
       <div className="card poll">
         {isAdmin && (
-          <button type="button" className="reset-poll" aria-label="Stemming resetten" title="Stemming resetten"
-            onClick={() => window.confirm('Alle stemmen en het besluit hier wissen en de standaardopties terugzetten?') && polls.forEach((p) => props.onReset(p.id))}>↺</button>
+          <button
+            type="button"
+            className="reset-poll"
+            aria-label="Stemming resetten"
+            title="Stemming resetten"
+            onClick={() =>
+              window.confirm('Alle stemmen en het besluit hier wissen en de standaardopties terugzetten?') &&
+              polls.forEach((p) => props.onReset(p.id))
+            }
+          >
+            ↺
+          </button>
         )}
         {allDecided && (
           <>
-            <p><strong>Besloten: {summary.join(' om ')}</strong></p>
+            <p>
+              <strong>Besloten: {summary.join(' om ')}</strong>
+            </p>
             {decidedPlace && (decidedPlace.menuText || decidedPlace.menuUrl) && (
               <details>
                 <summary>Menukaart</summary>
                 {decidedPlace.menuText && <pre className="menu-text">{decidedPlace.menuText}</pre>}
-                {safeUrl(decidedPlace.menuUrl) && <a href={safeUrl(decidedPlace.menuUrl)} target="_blank" rel="noreferrer">Menukaart openen</a>}
+                {safeUrl(decidedPlace.menuUrl) && (
+                  <a href={safeUrl(decidedPlace.menuUrl)} target="_blank" rel="noreferrer">
+                    Menukaart openen
+                  </a>
+                )}
               </details>
             )}
             <div className="row">
-              {decidedPlaceId && <button type="button" className="btn small primary" onClick={() => props.onRoute(decidedPlaceId)}>Route</button>}
-              {isAdmin && <button type="button" className="btn small" onClick={undecideAll}>Besluit terugdraaien</button>}
+              {decidedPlaceId && (
+                <button type="button" className="btn small primary" onClick={() => props.onRoute(decidedPlaceId)}>
+                  Route
+                </button>
+              )}
+              {isAdmin && (
+                <button type="button" className="btn small" onClick={undecideAll}>
+                  Besluit terugdraaien
+                </button>
+              )}
             </div>
           </>
         )}
@@ -102,7 +128,9 @@ export function PollGroup(props: PollGroupProps) {
         })}
         {!allDecided && isAdmin && shared.length > 0 && (
           <div className="row">
-            <button type="button" className="btn small primary" disabled={!canDecide} onClick={decideAll}>Besluit</button>
+            <button type="button" className="btn small primary" disabled={!canDecide} onClick={decideAll}>
+              Besluit
+            </button>
           </div>
         )}
       </div>

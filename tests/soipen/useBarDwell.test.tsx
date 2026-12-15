@@ -1,23 +1,42 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const insert = vi.fn((_row: Record<string, unknown>) => ({ select: () => ({ single: () => Promise.resolve({ data: { id: 'visit-1' }, error: null }) }) }));
+const insert = vi.fn((_row: Record<string, unknown>) => ({
+  select: () => ({ single: () => Promise.resolve({ data: { id: 'visit-1' }, error: null }) }),
+}));
 const update = vi.fn((_row: Record<string, unknown>) => ({ eq: () => Promise.resolve({ error: null }) }));
 vi.mock('../../src/lib/supabase', () => ({ supabase: { from: () => ({ insert, update }) } }));
 
 import { useBarDwell } from '../../src/features/soipen/useBarDwell';
 import type { AppPlace } from '../../src/features/map/places';
 
-const bar: AppPlace = { id: 'osm:node/1', dbId: 'db-bar', name: 'Silver Bullet', kind: 'apres', lat: 47.1, lng: 13.1, nodeId: null };
+const bar: AppPlace = {
+  id: 'osm:node/1',
+  dbId: 'db-bar',
+  name: 'Silver Bullet',
+  kind: 'apres',
+  lat: 47.1,
+  lng: 13.1,
+  nodeId: null,
+};
 const t0 = new Date('2027-03-02T16:00:00Z').getTime();
-const pos = (near: boolean, minutes: number) => ({ lat: near ? 47.1002 : 47.11, lng: 13.1, accuracy: 10, at: new Date(t0 + minutes * 60_000) });
+const pos = (near: boolean, minutes: number) => ({
+  lat: near ? 47.1002 : 47.11,
+  lng: 13.1,
+  accuracy: 10,
+  at: new Date(t0 + minutes * 60_000),
+});
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe('useBarDwell', () => {
   beforeEach(() => {
     insert.mockClear();
     update.mockClear();
-    try { localStorage.clear(); } catch { /* ignore */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* ignore */
+    }
   });
   afterEach(() => vi.useRealTimers());
 
@@ -56,7 +75,11 @@ describe('useBarDwell with the phone in a pocket', () => {
   beforeEach(() => {
     insert.mockClear();
     update.mockClear();
-    try { localStorage.clear(); } catch { /* ignore */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* ignore */
+    }
   });
 
   it('keeps a provisional end time while at the bar', async () => {

@@ -14,7 +14,9 @@ describe('richText', () => {
   });
 
   it('handles several bold parts and italics', () => {
-    expect(html('**Ewout** en **Bas** zijn *echt* nuchter')).toBe('<p><strong>Ewout</strong> en <strong>Bas</strong> zijn <em>echt</em> nuchter</p>');
+    expect(html('**Ewout** en **Bas** zijn *echt* nuchter')).toBe(
+      '<p><strong>Ewout</strong> en <strong>Bas</strong> zijn <em>echt</em> nuchter</p>',
+    );
   });
 
   it('turns star bullets into dots and drops stray stars', () => {

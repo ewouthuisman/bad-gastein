@@ -13,7 +13,7 @@ export const FALLBACK_LINES: Record<'ski' | 'lunch' | 'apres' | 'overgave', stri
   ],
   apres: [
     'Skiambities dalen. De behoefte aan drank stijgt.',
-    'Skischoenen nog aan, maar de ski\'s zijn vergeten. Après-ski modus actief.',
+    "Skischoenen nog aan, maar de ski's zijn vergeten. Après-ski modus actief.",
     'Het aantal keer "Hey Baby" is statistisch onverantwoord.',
   ],
   overgave: [

@@ -57,7 +57,20 @@ function webglAvailable(): boolean {
   }
 }
 
-export function MapView({ graph, places, people, route, filters = ALL, onSelectPlace, onSelectPerson, onSelectEdge, me, follow = false, onFollowBreak, bare }: MapViewProps) {
+export function MapView({
+  graph,
+  places,
+  people,
+  route,
+  filters = ALL,
+  onSelectPlace,
+  onSelectPerson,
+  onSelectEdge,
+  me,
+  follow = false,
+  onFollowBreak,
+  bare,
+}: MapViewProps) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -70,10 +83,19 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
 
   useEffect(() => {
     if (!supported || !el.current) return;
-    const m = new maplibregl.Map({ container: el.current, style: STYLE, center: HOUSE_CENTER, zoom: 12, attributionControl: { compact: true } });
+    const m = new maplibregl.Map({
+      container: el.current,
+      style: STYLE,
+      center: HOUSE_CENTER,
+      zoom: 12,
+      attributionControl: { compact: true },
+    });
     if (!bare) {
       m.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'bottom-right');
-      m.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'bottom-right');
+      m.addControl(
+        new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }),
+        'bottom-right',
+      );
     }
     // A drag or pinch by hand (not our own easeTo) ends following.
     for (const ev of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) {
@@ -83,27 +105,46 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
     }
     m.on('load', () => {
       const empty = { type: 'FeatureCollection', features: [] } as GeoJSON.FeatureCollection;
-      for (const id of ['pistes', 'lifts', 'route', 'places', 'people']) m.addSource(id, { type: 'geojson', data: empty });
+      for (const id of ['pistes', 'lifts', 'route', 'places', 'people'])
+        m.addSource(id, { type: 'geojson', data: empty });
       m.addLayer({
-        id: 'pistes', type: 'line', source: 'pistes',
-        paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.5, 15, 4], 'line-opacity': 0.85 },
+        id: 'pistes',
+        type: 'line',
+        source: 'pistes',
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.5, 15, 4],
+          'line-opacity': 0.85,
+        },
       });
       // Piste numbers, only once zoomed in: small, in the piste's colour, along the line.
       m.addLayer({
-        id: 'piste-labels', type: 'symbol', source: 'pistes', minzoom: 14,
+        id: 'piste-labels',
+        type: 'symbol',
+        source: 'pistes',
+        minzoom: 14,
         filter: ['!=', ['get', 'ref'], ''],
         layout: {
-          'symbol-placement': 'line', 'symbol-spacing': 250, 'text-field': ['get', 'ref'],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10, 17, 13], 'text-font': ['Noto Sans Bold'],
-          'text-rotation-alignment': 'viewport', 'text-keep-upright': true, 'text-padding': 8,
+          'symbol-placement': 'line',
+          'symbol-spacing': 250,
+          'text-field': ['get', 'ref'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10, 17, 13],
+          'text-font': ['Noto Sans Bold'],
+          'text-rotation-alignment': 'viewport',
+          'text-keep-upright': true,
+          'text-padding': 8,
         },
         paint: {
-          'text-color': ['get', 'color'], 'text-halo-color': '#fff', 'text-halo-width': 1.6,
+          'text-color': ['get', 'color'],
+          'text-halo-color': '#fff',
+          'text-halo-width': 1.6,
           'text-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0.6, 15.5, 0.9],
         },
       });
       m.addLayer({
-        id: 'lifts', type: 'line', source: 'lifts',
+        id: 'lifts',
+        type: 'line',
+        source: 'lifts',
         paint: { 'line-color': '#111', 'line-width': 2, 'line-dasharray': [2, 1] },
       });
       // Wide, invisible copies of the pistes and lifts, so a finger can hit the thin lines.
@@ -111,29 +152,64 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
         m.addLayer({ id: `${id}-hit`, type: 'line', source: id, paint: { 'line-width': 18, 'line-opacity': 0 } });
       }
       m.addLayer({
-        id: 'route', type: 'line', source: 'route',
+        id: 'route',
+        type: 'line',
+        source: 'route',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': ['match', ['get', 'kind'], 'bus', '#4aa3ff', '#ffb547'], 'line-width': 7, 'line-opacity': 0.9 },
-      });
-      m.addLayer({
-        id: 'places', type: 'circle', source: 'places',
-        paint: { 'circle-radius': 7, 'circle-color': ['get', 'color'], 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' },
-      });
-      m.addLayer({
-        id: 'place-labels', type: 'symbol', source: 'places', minzoom: 13,
-        layout: { 'text-field': ['get', 'name'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-font': ['Noto Sans Regular'] },
-        paint: { 'text-color': '#111', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
-      });
-      m.addLayer({
-        id: 'people', type: 'circle', source: 'people',
         paint: {
-          'circle-radius': 14, 'circle-color': ['get', 'color'], 'circle-opacity': ['get', 'opacity'],
-          'circle-stroke-width': 3, 'circle-stroke-color': '#fff', 'circle-stroke-opacity': ['get', 'opacity'],
+          'line-color': ['match', ['get', 'kind'], 'bus', '#4aa3ff', '#ffb547'],
+          'line-width': 7,
+          'line-opacity': 0.9,
         },
       });
       m.addLayer({
-        id: 'people-labels', type: 'symbol', source: 'people',
-        layout: { 'text-field': ['get', 'initials'], 'text-size': 12, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true },
+        id: 'places',
+        type: 'circle',
+        source: 'places',
+        paint: {
+          'circle-radius': 7,
+          'circle-color': ['get', 'color'],
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#fff',
+        },
+      });
+      m.addLayer({
+        id: 'place-labels',
+        type: 'symbol',
+        source: 'places',
+        minzoom: 13,
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-size': 12,
+          'text-offset': [0, 1.2],
+          'text-anchor': 'top',
+          'text-font': ['Noto Sans Regular'],
+        },
+        paint: { 'text-color': '#111', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
+      });
+      m.addLayer({
+        id: 'people',
+        type: 'circle',
+        source: 'people',
+        paint: {
+          'circle-radius': 14,
+          'circle-color': ['get', 'color'],
+          'circle-opacity': ['get', 'opacity'],
+          'circle-stroke-width': 3,
+          'circle-stroke-color': '#fff',
+          'circle-stroke-opacity': ['get', 'opacity'],
+        },
+      });
+      m.addLayer({
+        id: 'people-labels',
+        type: 'symbol',
+        source: 'people',
+        layout: {
+          'text-field': ['get', 'initials'],
+          'text-size': 12,
+          'text-font': ['Noto Sans Bold'],
+          'text-allow-overlap': true,
+        },
         paint: { 'text-color': '#111' },
       });
       // One tap selects one thing: a person over a place over a lift over a piste.
@@ -153,7 +229,8 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
       for (const layer of tappable) {
         m.on('mouseenter', layer, () => {
           const h = handlers.current;
-          if (layer.endsWith('-hit') ? h.onSelectEdge : layer === 'people' ? h.onSelectPerson : h.onSelectPlace) m.getCanvas().style.cursor = 'pointer';
+          if (layer.endsWith('-hit') ? h.onSelectEdge : layer === 'people' ? h.onSelectPerson : h.onSelectPlace)
+            m.getCanvas().style.cursor = 'pointer';
         });
         m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
       }
@@ -179,26 +256,42 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
     if (!marker.current) {
       const dot = document.createElement('div');
       dot.className = 'nav-me';
-      dot.innerHTML = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#fff"/><path d="M20 7 L30 31 L20 25 L10 31 Z" fill="#1a73e8"/></svg>';
-      marker.current = new maplibregl.Marker({ element: dot, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([me.lng, me.lat]).addTo(m);
+      dot.innerHTML =
+        '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#fff"/><path d="M20 7 L30 31 L20 25 L10 31 Z" fill="#1a73e8"/></svg>';
+      marker.current = new maplibregl.Marker({ element: dot, rotationAlignment: 'map', pitchAlignment: 'map' })
+        .setLngLat([me.lng, me.lat])
+        .addTo(m);
     }
     marker.current.setLngLat([me.lng, me.lat]).setRotation(me.bearing);
-    if (follow) m.easeTo({ center: [me.lng, me.lat], bearing: me.bearing, zoom: Math.max(m.getZoom(), 16), pitch: 50, duration: 900, offset: [0, 90] });
+    if (follow)
+      m.easeTo({
+        center: [me.lng, me.lat],
+        bearing: me.bearing,
+        zoom: Math.max(m.getZoom(), 16),
+        pitch: 50,
+        duration: 900,
+        offset: [0, 90],
+      });
     // Only a new position, heading or follow mode moves the marker, not a new `me` object with the same values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, me?.lat, me?.lng, me?.bearing, follow]);
 
-  useEffect(() => () => {
-    marker.current?.remove();
-    marker.current = null;
-  }, []);
+  useEffect(
+    () => () => {
+      marker.current?.remove();
+      marker.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     const m = map.current;
     if (!ready || !m || !graph) return;
     const { pistes, lifts } = pisteGeoJson(graph);
     (m.getSource('pistes') as GeoJSONSource).setData(pistes);
-    (m.getSource('lifts') as GeoJSONSource).setData(filters.has('lifts') ? lifts : { type: 'FeatureCollection', features: [] });
+    (m.getSource('lifts') as GeoJSONSource).setData(
+      filters.has('lifts') ? lifts : { type: 'FeatureCollection', features: [] },
+    );
   }, [ready, graph, filters]);
 
   useEffect(() => {
@@ -210,7 +303,9 @@ export function MapView({ graph, places, people, route, filters = ALL, onSelectP
   useEffect(() => {
     const m = map.current;
     if (!ready || !m) return;
-    (m.getSource('people') as GeoJSONSource).setData(filters.has('people') ? peopleGeoJson(people, new Date()) : { type: 'FeatureCollection', features: [] });
+    (m.getSource('people') as GeoJSONSource).setData(
+      filters.has('people') ? peopleGeoJson(people, new Date()) : { type: 'FeatureCollection', features: [] },
+    );
   }, [ready, people, filters]);
 
   useEffect(() => {

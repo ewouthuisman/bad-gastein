@@ -63,7 +63,8 @@ const KEY_STOPS = [
 ];
 const SHOWN = 6;
 
-const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+const hhmm = (min: number) =>
+  `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const inRange = (day: string, [a, b]: [string, string]) => day >= a && day <= b;
 
 export function tripRuns(trip: Trip, day: string, dow: number, cal?: Calendar): boolean {
@@ -98,7 +99,9 @@ export function busText(now: Date, bus: BusData): string {
   const day = viennaDate(now);
   const { h, m } = viennaTime(now);
   const nowMin = h * 60 + m;
-  const lines: string[] = [`Lijn 550/553 (Dorfgastein – Bad Hofgastein – Bad Gastein – Böckstein – Sportgastein). Dienstregeling van vandaag (${day}), vanaf nu:`];
+  const lines: string[] = [
+    `Lijn 550/553 (Dorfgastein – Bad Hofgastein – Bad Gastein – Böckstein – Sportgastein). Dienstregeling van vandaag (${day}), vanaf nu:`,
+  ];
   for (const dir of bus.directions) {
     const last = nameOf(dir.stops[dir.stops.length - 1]);
     for (const id of KEY_STOPS) {
@@ -107,7 +110,9 @@ export function busText(now: Date, bus: BusData): string {
       const all = departuresAt(dir, i, day, bus.calendar);
       if (!all.length) continue;
       const next = all.filter((d) => d >= nowMin);
-      lines.push(`- ${nameOf(id)} → richting ${last}: ${next.length ? next.slice(0, SHOWN).map(hhmm).join(', ') : `geen bussen meer vandaag (laatste ${hhmm(all[all.length - 1])})`}`);
+      lines.push(
+        `- ${nameOf(id)} → richting ${last}: ${next.length ? next.slice(0, SHOWN).map(hhmm).join(', ') : `geen bussen meer vandaag (laatste ${hhmm(all[all.length - 1])})`}`,
+      );
     }
   }
   // Ride times from the stop nearest the house, to read off the travel time to the other stops.
@@ -120,8 +125,13 @@ export function busText(now: Date, bus: BusData): string {
       t += dir.ride[i];
       if (KEY_STOPS.includes(dir.stops[i + 1])) rides.push(`${nameOf(dir.stops[i + 1])} +${t} min`);
     }
-    if (rides.length) lines.push(`- Rijtijd vanaf Bad Gastein Bahnhof richting ${nameOf(dir.stops[dir.stops.length - 1])}: ${rides.join(', ')}`);
+    if (rides.length)
+      lines.push(
+        `- Rijtijd vanaf Bad Gastein Bahnhof richting ${nameOf(dir.stops[dir.stops.length - 1])}: ${rides.join(', ')}`,
+      );
   }
-  lines.push('Het huis (Schillerhof/Das Schiller) ligt ± 400 m lopen van halte Bad Gastein Bahnhof. Tijden zijn de dienstregeling, geen live vertrektijden.');
+  lines.push(
+    'Het huis (Schillerhof/Das Schiller) ligt ± 400 m lopen van halte Bad Gastein Bahnhof. Tijden zijn de dienstregeling, geen live vertrektijden.',
+  );
   return lines.join('\n');
 }

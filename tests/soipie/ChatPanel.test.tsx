@@ -38,7 +38,12 @@ describe('ChatPanel', () => {
   it('shows the daily limit message', async () => {
     invoke.mockResolvedValue({
       data: null,
-      error: { message: 'Edge Function returned a non-2xx status code', context: new Response(JSON.stringify({ error: 'Soipie heeft even genoeg gehad. Morgen weer.' }), { status: 429 }) },
+      error: {
+        message: 'Edge Function returned a non-2xx status code',
+        context: new Response(JSON.stringify({ error: 'Soipie heeft even genoeg gehad. Morgen weer.' }), {
+          status: 429,
+        }),
+      },
     });
     render(<ChatPanel />);
     await userEvent.type(screen.getByLabelText('Bericht aan Soipie'), 'Nog eentje?');
@@ -47,28 +52,48 @@ describe('ChatPanel', () => {
   });
 
   it('shows how many messages are left today', async () => {
-    invoke.mockResolvedValue({ data: { quota: { mine: { used: 3, limit: 25, left: 22 }, group: { used: 40, limit: 150, left: 110 } } }, error: null });
+    invoke.mockResolvedValue({
+      data: { quota: { mine: { used: 3, limit: 25, left: 22 }, group: { used: 40, limit: 150, left: 110 } } },
+      error: null,
+    });
     render(<ChatPanel />);
-    expect(await screen.findByTestId('quota')).toHaveTextContent('Nog 22 van 25 berichten vandaag voor jou · 110 van 150 voor de groep');
+    expect(await screen.findByTestId('quota')).toHaveTextContent(
+      'Nog 22 van 25 berichten vandaag voor jou · 110 van 150 voor de groep',
+    );
   });
 
   it('sends a suggested question with one tap', async () => {
     invoke.mockResolvedValue({ data: { reply: 'Morgen?' }, error: null });
     render(<ChatPanel />);
     await userEvent.click(screen.getByRole('button', { name: 'Waar lunchen we morgen?' }));
-    await waitFor(() => expect(invoke).toHaveBeenCalledWith('soipie', { body: { message: 'Waar lunchen we morgen?' } }));
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith('soipie', { body: { message: 'Waar lunchen we morgen?' } }),
+    );
   });
 
   it('shows a confirmation card and runs the action only after ✅', async () => {
-    const card = { id: 'a1', kind: 'poll', summary: "Stemming 'Avondeten do 4 mrt' klaarzetten met 3 nieuwe opties: A, B en C? Iedereen krijgt een melding.", status: 'pending', result: null };
+    const card = {
+      id: 'a1',
+      kind: 'poll',
+      summary: "Stemming 'Avondeten do 4 mrt' klaarzetten met 3 nieuwe opties: A, B en C? Iedereen krijgt een melding.",
+      status: 'pending',
+      result: null,
+    };
     invoke.mockImplementation((_fn: string, opts?: { body: Record<string, unknown> }) => {
       const body = opts?.body ?? {};
       if (body.action === 'status') return Promise.resolve({ data: {}, error: null });
-      if (body.action === 'confirm') return Promise.resolve({ data: { action: { ...card, status: 'done', result: 'Staat klaar. Iedereen heeft een melding.' } }, error: null });
+      if (body.action === 'confirm')
+        return Promise.resolve({
+          data: { action: { ...card, status: 'done', result: 'Staat klaar. Iedereen heeft een melding.' } },
+          error: null,
+        });
       return Promise.resolve({ data: { reply: 'Fondue-alarm. Bevestig maar.', action: card }, error: null });
     });
     render(<ChatPanel />);
-    await userEvent.type(screen.getByLabelText('Bericht aan Soipie'), 'Zet een stemming klaar voor avondeten morgen, iets met kaasfondue');
+    await userEvent.type(
+      screen.getByLabelText('Bericht aan Soipie'),
+      'Zet een stemming klaar voor avondeten morgen, iets met kaasfondue',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Verstuur' }));
     expect(await screen.findByText(card.summary)).toBeInTheDocument();
     expect(invoke).not.toHaveBeenCalledWith('soipie', { body: { action: 'confirm', id: 'a1' } });
@@ -82,7 +107,8 @@ describe('ChatPanel', () => {
     const card = { id: 'a2', kind: 'drink', summary: '1× Bier 0,5 loggen voor jou?', status: 'pending', result: null };
     invoke.mockImplementation((_fn: string, opts?: { body: Record<string, unknown> }) => {
       const body = opts?.body ?? {};
-      if (body.action === 'cancel') return Promise.resolve({ data: { action: { ...card, status: 'cancelled' } }, error: null });
+      if (body.action === 'cancel')
+        return Promise.resolve({ data: { action: { ...card, status: 'cancelled' } }, error: null });
       return Promise.resolve({ data: { reply: 'Eentje dan.', action: card }, error: null });
     });
     render(<ChatPanel />);

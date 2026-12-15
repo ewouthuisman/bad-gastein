@@ -15,14 +15,26 @@ const graph: SkiGraph = {
     { id: 'e2', from: 'x1', to: 'x2', kind: 'lift', lengthM: 1, geometry: [] },
   ],
 };
-const p = (id: string, kind: Place['kind'], lat: number, lng: number, nodeId: string | null): Place => ({ id, name: id, kind, lat, lng, nodeId });
+const p = (id: string, kind: Place['kind'], lat: number, lng: number, nodeId: string | null): Place => ({
+  id,
+  name: id,
+  kind,
+  lat,
+  lng,
+  nodeId,
+});
 
 describe('areas', () => {
   it('keeps mountain places in the four areas and places near the house, drops the rest', () => {
     assignAreas(graph);
     const kept = filterPlaces(
-      [p('house', 'house', 47.1159, 13.1388, null), p('hut', 'restaurant', 47.12, 13.15, 'g2'), p('glacier', 'restaurant', 47.0, 13.01, 'x2'),
-        p('centrum', 'dinner', 47.117, 13.14, null), p('far', 'dinner', 47.2, 13.3, null)],
+      [
+        p('house', 'house', 47.1159, 13.1388, null),
+        p('hut', 'restaurant', 47.12, 13.15, 'g2'),
+        p('glacier', 'restaurant', 47.0, 13.01, 'x2'),
+        p('centrum', 'dinner', 47.117, 13.14, null),
+        p('far', 'dinner', 47.2, 13.3, null),
+      ],
       graph,
     );
     expect(kept.map((x) => x.id)).toEqual(['house', 'hut', 'centrum']);
@@ -51,7 +63,10 @@ describe('linkValleyEnds', () => {
     assignAreas(g);
     expect(linkValleyEnds(g)).toBe(1);
     const walks = g.edges.filter((x) => x.id.startsWith('V:'));
-    expect(walks.map((x) => [x.from, x.to])).toEqual([['end', 'b'], ['b', 'end']]);
+    expect(walks.map((x) => [x.from, x.to])).toEqual([
+      ['end', 'b'],
+      ['b', 'end'],
+    ]);
     expect(Math.round(walks[0].lengthM)).toBe(222);
   });
 

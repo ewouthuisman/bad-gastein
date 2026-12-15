@@ -34,7 +34,11 @@ const LIFT_ALIASES: Record<string, string> = {
   '10er kabinen kieserl ii': '10er kieserl ii',
 };
 
-const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const text = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 export function parseLiftStatus(html: string): StatusItem[] {
   const items = new Map<string, StatusItem>();
@@ -63,7 +67,8 @@ export function parseLiftStatus(html: string): StatusItem[] {
       if (!name || !id) continue;
       const key = `${kind}:${id}`;
       // The site sometimes repeats a table (Dorfgastein slopes appear twice): keep the first.
-      if (!items.has(key)) items.set(key, { id, name, kind, isOpen: status === 'openlifts', area, position: items.size });
+      if (!items.has(key))
+        items.set(key, { id, name, kind, isOpen: status === 'openlifts', area, position: items.size });
     }
   }
   return [...items.values()];

@@ -4,7 +4,13 @@ import { normaliseLiftName } from '../../supabase/functions/_shared/names.ts';
 import type { Difficulty, GEdge, GNode, Place, PlaceKind, SkiGraph } from '../../src/features/nav/types';
 
 type Tags = Record<string, string>;
-interface OsmNode { type: 'node'; id: number; lat: number; lon: number; tags?: Tags }
+interface OsmNode {
+  type: 'node';
+  id: number;
+  lat: number;
+  lon: number;
+  tags?: Tags;
+}
 interface OsmWay {
   type: 'way';
   id: number;
@@ -21,10 +27,21 @@ interface OsmRelation {
   center?: { lat: number; lon: number };
 }
 type OsmElement = OsmNode | OsmWay | OsmRelation;
-export interface OverpassJson { elements: OsmElement[] }
+export interface OverpassJson {
+  elements: OsmElement[];
+}
 
 const LIFT_TYPES = new Set([
-  'cable_car', 'gondola', 'mixed_lift', 'chair_lift', 'drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet',
+  'cable_car',
+  'gondola',
+  'mixed_lift',
+  'chair_lift',
+  'drag_lift',
+  't-bar',
+  'j-bar',
+  'platter',
+  'rope_tow',
+  'magic_carpet',
 ]);
 const DIFFICULTIES = new Set<Difficulty>(['novice', 'easy', 'intermediate', 'advanced', 'expert', 'freeride']);
 export const APRES_NAMES =
@@ -82,7 +99,6 @@ function collectWays(elements: OsmElement[]): WayInfo[] {
 }
 
 const key = (id: number) => String(id);
-
 
 export function buildGraph(osm: OverpassJson, opts: BuildOpts = {}): SkiGraph {
   const snapM = opts.snapM ?? 40;
@@ -175,7 +191,14 @@ export function buildGraph(osm: OverpassJson, opts: BuildOpts = {}): SkiGraph {
       statusId: w.kind === 'lift' ? normaliseLiftName(w.name ?? '') || undefined : w.ref,
     };
     if (w.kind === 'lift') {
-      edges.push({ ...base, id: `${w.way.id}`, from: ids[0], to: ids[ids.length - 1], geometry: geo, lengthM: polylineLengthM(geo) });
+      edges.push({
+        ...base,
+        id: `${w.way.id}`,
+        from: ids[0],
+        to: ids[ids.length - 1],
+        geometry: geo,
+        lengthM: polylineLengthM(geo),
+      });
       continue;
     }
     let start = 0;
@@ -186,7 +209,14 @@ export function buildGraph(osm: OverpassJson, opts: BuildOpts = {}): SkiGraph {
       const lengthM = polylineLengthM(g);
       edges.push({ ...base, id: `${w.way.id}:${seg}`, from: ids[start], to: ids[i], geometry: g, lengthM });
       if (w.bothWays) {
-        edges.push({ ...base, id: `${w.way.id}:${seg}r`, from: ids[i], to: ids[start], geometry: [...g].reverse(), lengthM });
+        edges.push({
+          ...base,
+          id: `${w.way.id}:${seg}r`,
+          from: ids[i],
+          to: ids[start],
+          geometry: [...g].reverse(),
+          lengthM,
+        });
       }
       start = i;
       seg++;
@@ -195,8 +225,28 @@ export function buildGraph(osm: OverpassJson, opts: BuildOpts = {}): SkiGraph {
   for (const [a, b, d] of links) {
     const pa = coords.get(a)!;
     const pb = coords.get(b)!;
-    edges.push({ id: `L:${a}:${b}`, from: a, to: b, kind: 'link', lengthM: d, geometry: [[pa.lat, pa.lng], [pb.lat, pb.lng]] });
-    edges.push({ id: `L:${b}:${a}`, from: b, to: a, kind: 'link', lengthM: d, geometry: [[pb.lat, pb.lng], [pa.lat, pa.lng]] });
+    edges.push({
+      id: `L:${a}:${b}`,
+      from: a,
+      to: b,
+      kind: 'link',
+      lengthM: d,
+      geometry: [
+        [pa.lat, pa.lng],
+        [pb.lat, pb.lng],
+      ],
+    });
+    edges.push({
+      id: `L:${b}:${a}`,
+      from: b,
+      to: a,
+      kind: 'link',
+      lengthM: d,
+      geometry: [
+        [pb.lat, pb.lng],
+        [pa.lat, pa.lng],
+      ],
+    });
   }
 
   const nodes: GNode[] = [...graphNodes].map((id) => ({ id, ...coords.get(id)! }));
@@ -215,7 +265,8 @@ export function buildGraph(osm: OverpassJson, opts: BuildOpts = {}): SkiGraph {
 function placeKind(t: Tags, nearPiste: boolean): PlaceKind | null {
   const name = t.name ?? '';
   if (/schiller/i.test(name) && (t.tourism || t.building)) return 'house';
-  if (t.amenity === 'bar' || t.amenity === 'pub' || t.amenity === 'biergarten' || APRES_NAMES.test(name)) return 'apres';
+  if (t.amenity === 'bar' || t.amenity === 'pub' || t.amenity === 'biergarten' || APRES_NAMES.test(name))
+    return 'apres';
   if (['restaurant', 'cafe', 'fast_food'].includes(t.amenity ?? '') || t.tourism === 'alpine_hut') {
     return nearPiste ? 'restaurant' : 'dinner';
   }

@@ -6,21 +6,37 @@ const now = new Date('2027-03-02T17:00:00Z');
 describe('computeSnapshot', () => {
   const snap = computeSnapshot(
     {
-      profiles: [{ id: 'a', display_name: 'Anna' }, { id: 'b', display_name: 'Bram' }],
+      profiles: [
+        { id: 'a', display_name: 'Anna' },
+        { id: 'b', display_name: 'Bram' },
+      ],
       drinks: [
         { user_id: 'a', kind: 'beer_05', created_at: '2027-03-02T16:30:00Z' },
         { user_id: 'a', kind: 'jager', created_at: '2027-03-02T16:45:00Z' },
         { user_id: 'a', kind: 'beer_05', created_at: '2027-03-01T20:00:00Z' },
       ],
-      visits: [{ user_id: 'b', started_at: '2027-03-02T15:00:00Z', ended_at: '2027-03-02T16:00:00Z', places: { name: 'Hirschenhütte' } }],
+      visits: [
+        {
+          user_id: 'b',
+          started_at: '2027-03-02T15:00:00Z',
+          ended_at: '2027-03-02T16:00:00Z',
+          places: { name: 'Hirschenhütte' },
+        },
+      ],
       polls: [{ id: 'p1', kind: 'apres_or_spa' }],
-      votes: [{ poll_id: 'p1', option_id: 'o1' }, { poll_id: 'p1', option_id: 'o1' }],
-      options: [{ id: 'o1', value: 'apres' }, { id: 'o2', value: 'spa' }],
+      votes: [
+        { poll_id: 'p1', option_id: 'o1' },
+        { poll_id: 'p1', option_id: 'o1' },
+      ],
+      options: [
+        { id: 'o1', value: 'apres' },
+        { id: 'o2', value: 'spa' },
+      ],
     },
     now,
   );
 
-  it('counts only today\'s drinks per person', () => {
+  it("counts only today's drinks per person", () => {
     expect(snap.people.find((p) => p.id === 'a')?.drinksToday).toBe(2);
   });
 
@@ -40,12 +56,23 @@ describe('computeSnapshot', () => {
 });
 
 describe('computeSnapshot day boundary', () => {
-  it('ignores yesterday\'s drinks and bar visits in today\'s score', () => {
+  it("ignores yesterday's drinks and bar visits in today's score", () => {
     const snap = computeSnapshot(
       {
         profiles: [{ id: 'a', display_name: 'Anna' }],
-        drinks: Array.from({ length: 6 }, () => ({ user_id: 'a', kind: 'beer_05', created_at: '2027-03-01T21:00:00Z' })),
-        visits: [{ user_id: 'a', started_at: '2027-03-01T19:00:00Z', ended_at: '2027-03-01T22:00:00Z', places: { name: 'Salettl' } }],
+        drinks: Array.from({ length: 6 }, () => ({
+          user_id: 'a',
+          kind: 'beer_05',
+          created_at: '2027-03-01T21:00:00Z',
+        })),
+        visits: [
+          {
+            user_id: 'a',
+            started_at: '2027-03-01T19:00:00Z',
+            ended_at: '2027-03-01T22:00:00Z',
+            places: { name: 'Salettl' },
+          },
+        ],
         polls: [],
         votes: [],
         options: [],

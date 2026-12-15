@@ -24,7 +24,11 @@ for (const url of endpoints) {
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': 'bad-gastein-trip-app/0.1' },
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+        'User-Agent': 'bad-gastein-trip-app/0.1',
+      },
       body: new URLSearchParams({ data: query }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

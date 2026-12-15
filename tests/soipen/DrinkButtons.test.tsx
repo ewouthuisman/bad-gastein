@@ -2,7 +2,9 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-const insert = vi.fn((_row: Record<string, unknown>) => ({ select: () => ({ single: () => Promise.resolve({ data: { id: 'd1' }, error: null }) }) }));
+const insert = vi.fn((_row: Record<string, unknown>) => ({
+  select: () => ({ single: () => Promise.resolve({ data: { id: 'd1' }, error: null }) }),
+}));
 const del = vi.fn(() => ({ eq: (_c: string, _v: string) => Promise.resolve({ error: null }) }));
 vi.mock('../../src/lib/supabase', () => ({ supabase: { from: () => ({ insert, delete: del }) } }));
 

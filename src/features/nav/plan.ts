@@ -15,7 +15,8 @@ import type { StreetRouter } from './streets';
 import type { GEdge, SkiGraph } from './types';
 
 /** The piste network with the walks between the mountains, along the streets, with heights. */
-export const walkGraph = (base: SkiGraph, streets: StreetRouter | null) => withClimbs(withStreets(withWalks(base), streets));
+export const walkGraph = (base: SkiGraph, streets: StreetRouter | null) =>
+  withClimbs(withStreets(withWalks(base), streets));
 
 /** The same with the bus: its stops, the walks to them and the rides from `now`. */
 export const busGraph = (walkable: SkiGraph, bus: BusData, now: Date, streets: StreetRouter | null) =>
@@ -25,7 +26,11 @@ export const busGraph = (walkable: SkiGraph, bus: BusData, now: Date, streets: S
  * The graph for when no ordinary route exists: every valley station and stop joined on foot, and the bus (when
  * there is one) always in, though with the switch off only where it saves a lot of walking.
  */
-export function fallbackGraphOf(graph: SkiGraph, walkable: SkiGraph, o: { useBus: boolean; bus?: BusData | null; now: Date; streets: StreetRouter | null }) {
+export function fallbackGraphOf(
+  graph: SkiGraph,
+  walkable: SkiGraph,
+  o: { useBus: boolean; bus?: BusData | null; now: Date; streets: StreetRouter | null },
+) {
   const base = o.useBus || !o.bus ? graph : avoidingBus(busGraph(walkable, o.bus, o.now, o.streets));
   return withClimbs(withValleyWalks(base));
 }
@@ -86,7 +91,11 @@ export interface Guide {
  * Joins the drawn edges into one line and places each step at the start of its first edge. `at` counts in the
  * route's own edges, which sit in `drawn` after `shift` walks onto the network.
  */
-export function buildGuide(drawn: GEdge[], steps: { text: string; kind: StepKind; at: number }[], shift: number): Guide {
+export function buildGuide(
+  drawn: GEdge[],
+  steps: { text: string; kind: StepKind; at: number }[],
+  shift: number,
+): Guide {
   const line: [number, number][] = [];
   const offsets: number[] = [];
   let total = 0;
@@ -99,7 +108,7 @@ export function buildGuide(drawn: GEdge[], steps: { text: string; kind: StepKind
     total += polylineLengthM(join);
     line.push(...join);
   }
-  const startOf = (at: number) => (at < 0 ? 0 : offsets[at + shift] ?? total);
+  const startOf = (at: number) => (at < 0 ? 0 : (offsets[at + shift] ?? total));
   return { line, lengthM: total, steps: steps.map((s) => ({ text: s.text, kind: s.kind, startM: startOf(s.at) })) };
 }
 
@@ -119,31 +128,57 @@ function resolve(value: string, p: Pick<PlanInput, 'graph' | 'places' | 'people'
     const spot = { lat: p.position.lat, lng: p.position.lng };
     const name = 'je locatie';
     return points[0].walkM > FAR_FROM_PISTE_M
-      ? { points, spot, name, note: `Je bent ${Math.round(points[0].walkM)} m van de piste; de route begint bij het dichtstbijzijnde punt.` }
+      ? {
+          points,
+          spot,
+          name,
+          note: `Je bent ${Math.round(points[0].walkM)} m van de piste; de route begint bij het dichtstbijzijnde punt.`,
+        }
       : { points, spot, name };
   }
   if (value.startsWith('node:')) {
     // Several ids when one lift is drawn as more than one node (e.g. the conveyor belts).
-    const points = value.slice(5).split('|').flatMap((id) =>
-      // Standing at a stop you can board there, or walk off from it.
-      id.startsWith(stopNode('')) ? [{ nodeId: id, walkM: 0 }, { nodeId: `off:${id.slice(4)}`, walkM: 0 }] : [{ nodeId: id, walkM: 0 }],
-    );
+    const points = value
+      .slice(5)
+      .split('|')
+      .flatMap((id) =>
+        // Standing at a stop you can board there, or walk off from it.
+        id.startsWith(stopNode(''))
+          ? [
+              { nodeId: id, walkM: 0 },
+              { nodeId: `off:${id.slice(4)}`, walkM: 0 },
+            ]
+          : [{ nodeId: id, walkM: 0 }],
+      );
     const node = p.graph.nodes.find((n) => n.id === points[0]?.nodeId);
     if (!node) return { error: 'Die plek bestaat niet meer.' };
-    return { points, spot: node, name: p.names?.[value] ?? node.label?.replace(/ \((dal|berg)\)$/, '').replace(/^Halte /, 'halte ') ?? 'de lift' };
+    return {
+      points,
+      spot: node,
+      name: p.names?.[value] ?? node.label?.replace(/ \((dal|berg)\)$/, '').replace(/^Halte /, 'halte ') ?? 'de lift',
+    };
   }
   if (value.startsWith('area:')) {
     // A whole mountain: its valley station.
     const area = AREAS.find((a) => a.key === value.slice(5));
     const station = p.graph.nodes.filter((n) => area && n.area === area.key && n.label === `${area.anchorLift} (dal)`);
     return station.length
-      ? { points: station.map((n) => ({ nodeId: n.id, walkM: 0 })), spot: station[0], name: `dalstation ${area!.anchorLift}` }
+      ? {
+          points: station.map((n) => ({ nodeId: n.id, walkM: 0 })),
+          spot: station[0],
+          name: `dalstation ${area!.anchorLift}`,
+        }
       : { error: 'Van die berg is geen dalstation bekend.' };
   }
   if (value.startsWith('person:')) {
     const person = p.people.find((x) => x.id === value.slice(7));
-    if (!person || person.lat == null || person.lng == null) return { error: 'Van die persoon is geen locatie bekend.' };
-    return { points: accessPoints(p.graph, person.lat, person.lng), spot: { lat: person.lat, lng: person.lng }, name: person.name };
+    if (!person || person.lat == null || person.lng == null)
+      return { error: 'Van die persoon is geen locatie bekend.' };
+    return {
+      points: accessPoints(p.graph, person.lat, person.lng),
+      spot: { lat: person.lat, lng: person.lng },
+      name: person.name,
+    };
   }
   const place = p.places.find((x) => x.id === value);
   if (!place) return { error: 'Kies een bestemming.' };
@@ -186,8 +221,11 @@ export function planRoute(p: PlanInput): Plan {
   if ('error' in b) return { error: b.error };
   const opts = { maxDifficulty: p.maxDifficulty, closedStatusIds: p.closedStatusIds };
   const destination = places.find((x) => x.id === to);
-  const straight = (x: LatLng, y: LatLng): [number, number][] => [[x.lat, x.lng], [y.lat, y.lng]];
-  const streetPath = (x?: LatLng, y?: LatLng) => (x && y ? p.streets?.path(x, y) ?? null : null);
+  const straight = (x: LatLng, y: LatLng): [number, number][] => [
+    [x.lat, x.lng],
+    [y.lat, y.lng],
+  ];
+  const streetPath = (x?: LatLng, y?: LatLng) => (x && y ? (p.streets?.path(x, y) ?? null) : null);
 
   let r: RouteResult | null = a.points.length && b.points.length ? findRoute(graph, a.points, b.points, opts) : null;
   let g = graph;
@@ -196,22 +234,41 @@ export function planRoute(p: PlanInput): Plan {
     // No ordinary route: still only open lifts and pistes within the level, but with any walk or bus ride
     // through the valley to reach them.
     g = p.fallbackGraph();
-    const fb = findFallbackRoute(g, fallbackAccess(g, a.spot, a.points, 'from'), fallbackAccess(g, b.spot, b.points, 'to'), opts);
+    const fb = findFallbackRoute(
+      g,
+      fallbackAccess(g, a.spot, a.points, 'from'),
+      fallbackAccess(g, b.spot, b.points, 'to'),
+      opts,
+    );
     const direct = directWalk(g, a.spot, b.spot);
     if (direct && (!fb.ok || !fb.edges.length || direct.costS < (fb.costS ?? Infinity))) {
       // Simply walk there, through the village.
       const street = streetPath(a.spot, b.spot);
       const walkM = Math.round(street?.lengthM ?? direct.walkM);
       const minutes = Math.round((direct.seconds * walkM) / direct.walkM / 60);
-      const drawn: GEdge[] = [{ id: 'S:direct', from: 'S:direct', to: 'S:direct', kind: 'link', lengthM: walkM, geometry: street?.geometry ?? straight(a.spot, b.spot) }];
-      const walkStep = { text: `Loop ongeveer ${Math.round(walkM / 10) * 10} m naar ${b.name}`, kind: 'walk' as const, at: 0 };
+      const drawn: GEdge[] = [
+        {
+          id: 'S:direct',
+          from: 'S:direct',
+          to: 'S:direct',
+          kind: 'link',
+          lengthM: walkM,
+          geometry: street?.geometry ?? straight(a.spot, b.spot),
+        },
+      ];
+      const walkStep = {
+        text: `Loop ongeveer ${Math.round(walkM / 10) * 10} m naar ${b.name}`,
+        kind: 'walk' as const,
+        at: 0,
+      };
       const steps = walkM < 30 ? [] : [walkStep.text];
       const guide = buildGuide(drawn, walkM < 30 ? [] : [walkStep], 0);
       return { route: { totalM: walkM, minutes }, drawn, usesBus: false, steps, guide, notes: [], note: a.note };
     }
     if (!fb.ok) return { error: failure(fb, p.hasBus) };
     r = fb;
-    if (!useBus && fb.edges.some((e) => e.busRole === 'board')) notes.push('Lopen duurt hier te lang, daarom gaat deze route met de bus.');
+    if (!useBus && fb.edges.some((e) => e.busRole === 'board'))
+      notes.push('Lopen duurt hier te lang, daarom gaat deze route met de bus.');
   }
   // Long valley walks of the fallback follow the streets where they lead.
   let extraM = 0;
@@ -233,11 +290,29 @@ export function planRoute(p: PlanInput): Plan {
   const startWalkM = startWalk ? Math.round(startWalk.lengthM) : r.startWalkM;
   const endWalkM = endWalk ? Math.round(endWalk.lengthM) : r.endWalkM;
   extraM += startWalkM - r.startWalkM + (endWalkM - r.endWalkM);
-  const walkEdge = (id: string, w: { lengthM: number; geometry: [number, number][] }): GEdge => ({ id, from: id, to: id, kind: 'link', lengthM: w.lengthM, geometry: w.geometry });
-  const drawn = [...(startWalk ? [walkEdge('S:start', startWalk)] : []), ...edges, ...(endWalk ? [walkEdge('S:end', endWalk)] : [])];
+  const walkEdge = (id: string, w: { lengthM: number; geometry: [number, number][] }): GEdge => ({
+    id,
+    from: id,
+    to: id,
+    kind: 'link',
+    lengthM: w.lengthM,
+    geometry: w.geometry,
+  });
+  const drawn = [
+    ...(startWalk ? [walkEdge('S:start', startWalk)] : []),
+    ...edges,
+    ...(endWalk ? [walkEdge('S:end', endWalk)] : []),
+  ];
   const route = { totalM: Math.round(r.totalM + extraM), minutes: Math.round(r.minutes + extraM / WALK_MPS / 60) };
   const usesBus = edges.some((x) => x.kind === 'bus');
-  const routeSteps = describeRouteSteps(edges, { graph: g, destination, destinationName: b.name, notes: p.notes, startWalkM, endWalkM });
+  const routeSteps = describeRouteSteps(edges, {
+    graph: g,
+    destination,
+    destinationName: b.name,
+    notes: p.notes,
+    startWalkM,
+    endWalkM,
+  });
   const guide = buildGuide(drawn, routeSteps, startWalk ? 1 : 0);
   return { route, drawn, usesBus, steps: routeSteps.map((s) => s.text), guide, notes, note: a.note };
 }

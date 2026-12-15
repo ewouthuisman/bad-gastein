@@ -5,7 +5,9 @@ import type { Guide, GuideStep } from './plan';
 export function cumulative(line: [number, number][]): number[] {
   const out = [0];
   for (let i = 1; i < line.length; i++) {
-    out.push(out[i - 1] + haversineM({ lat: line[i - 1][0], lng: line[i - 1][1] }, { lat: line[i][0], lng: line[i][1] }));
+    out.push(
+      out[i - 1] + haversineM({ lat: line[i - 1][0], lng: line[i - 1][1] }, { lat: line[i][0], lng: line[i][1] }),
+    );
   }
   return out;
 }
@@ -14,8 +16,10 @@ export function cumulative(line: [number, number][]): number[] {
 export function bearing(a: LatLng, b: LatLng): number {
   const r = Math.PI / 180;
   const y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r);
-  const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
-  return ((Math.atan2(y, x) / r) + 360) % 360;
+  const x =
+    Math.cos(a.lat * r) * Math.sin(b.lat * r) -
+    Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
+  return (Math.atan2(y, x) / r + 360) % 360;
 }
 
 /** The point `m` metres along the line. */
@@ -44,7 +48,8 @@ export interface Progress {
  * line when you are far from that stretch.
  */
 export function progressOn(line: [number, number][], cum: number[], pos: LatLng, fromM = 0): Progress {
-  if (line.length < 2) return { alongM: 0, offM: line[0] ? haversineM(pos, { lat: line[0][0], lng: line[0][1] }) : Infinity };
+  if (line.length < 2)
+    return { alongM: 0, offM: line[0] ? haversineM(pos, { lat: line[0][0], lng: line[0][1] }) : Infinity };
   const k = Math.cos((pos.lat * Math.PI) / 180);
   const best = (lo: number, hi: number): Progress => {
     let res: Progress = { alongM: 0, offM: Infinity };
@@ -91,7 +96,14 @@ export function guidanceAt(guide: Guide, alongM: number): Guidance {
   const current = steps[index] ?? null;
   const next = steps[index + 1] ?? null;
   const remainingM = Math.max(0, lengthM - alongM);
-  return { index, current, next, toNextM: Math.max(0, (next?.startM ?? lengthM) - alongM), remainingM, arrived: remainingM <= ARRIVED_M };
+  return {
+    index,
+    current,
+    next,
+    toNextM: Math.max(0, (next?.startM ?? lengthM) - alongM),
+    remainingM,
+    arrived: remainingM <= ARRIVED_M,
+  };
 }
 
 /** "350 m", "1,2 km": rounded the way a navigator says it. */
@@ -101,4 +113,10 @@ export function distanceLabel(m: number): string {
   return `${Math.max(10, Math.round(m / 10) * 10)} m`;
 }
 
-export const STEP_ICON: Record<GuideStep['kind'], string> = { walk: '🚶', lift: '🚡', piste: '⛷️', bus: '🚌', arrive: '🏁' };
+export const STEP_ICON: Record<GuideStep['kind'], string> = {
+  walk: '🚶',
+  lift: '🚡',
+  piste: '⛷️',
+  bus: '🚌',
+  arrive: '🏁',
+};

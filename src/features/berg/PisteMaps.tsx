@@ -19,11 +19,22 @@ export function PisteMaps() {
   return (
     <div className="card">
       <h2 style={{ marginTop: 0 }}>Pistekaarten</h2>
-      <p className="muted">De kaart op de tab <em>Kaart</em> (uit OpenStreetMap) werkt ook zonder bereik; tik daar op een piste of lift voor de route.</p>
+      <p className="muted">
+        De kaart op de tab <em>Kaart</em> (uit OpenStreetMap) werkt ook zonder bereik; tik daar op een piste of lift
+        voor de route.
+      </p>
       <div className="row">
-        {pdf && <a className="btn small primary" href={pdf} target="_blank" rel="noreferrer">Officiële pistekaart (PDF)</a>}
-        <a className="btn small" href={DOWNLOADS} target="_blank" rel="noreferrer">Skigastein downloads</a>
-        <a className="btn small" href={SKI_AMADE} target="_blank" rel="noreferrer">Ski amadé kaart</a>
+        {pdf && (
+          <a className="btn small primary" href={pdf} target="_blank" rel="noreferrer">
+            Officiële pistekaart (PDF)
+          </a>
+        )}
+        <a className="btn small" href={DOWNLOADS} target="_blank" rel="noreferrer">
+          Skigastein downloads
+        </a>
+        <a className="btn small" href={SKI_AMADE} target="_blank" rel="noreferrer">
+          Ski amadé kaart
+        </a>
       </div>
     </div>
   );

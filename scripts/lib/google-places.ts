@@ -5,11 +5,27 @@ import type { GoogleInfo } from '../../src/features/nav/googleTypes';
 export const MATCH_RADIUS_M = 200;
 
 export const FIELD_MASK = [
-  'places.id', 'places.displayName', 'places.primaryType', 'places.location', 'places.rating', 'places.userRatingCount',
-  'places.priceLevel', 'places.googleMapsUri', 'places.editorialSummary', 'places.internationalPhoneNumber',
-  'places.regularOpeningHours.weekdayDescriptions', 'places.businessStatus',
-  'places.outdoorSeating', 'places.liveMusic', 'places.servesBeer', 'places.servesCocktails', 'places.servesVegetarianFood',
-  'places.reservable', 'places.goodForGroups', 'places.menuForChildren', 'places.allowsDogs',
+  'places.id',
+  'places.displayName',
+  'places.primaryType',
+  'places.location',
+  'places.rating',
+  'places.userRatingCount',
+  'places.priceLevel',
+  'places.googleMapsUri',
+  'places.editorialSummary',
+  'places.internationalPhoneNumber',
+  'places.regularOpeningHours.weekdayDescriptions',
+  'places.businessStatus',
+  'places.outdoorSeating',
+  'places.liveMusic',
+  'places.servesBeer',
+  'places.servesCocktails',
+  'places.servesVegetarianFood',
+  'places.reservable',
+  'places.goodForGroups',
+  'places.menuForChildren',
+  'places.allowsDogs',
 ].join(',');
 
 export interface GooglePlace {
@@ -55,11 +71,22 @@ const TAGS: [keyof GooglePlace, string][] = [
   ['allowsDogs', 'Honden welkom'],
 ];
 
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 
 /** True when the two names share a word of 4+ letters (so "Alm" or "Bar" alone never match). */
 export function namesOverlap(a: string, b: string): boolean {
-  const words = (s: string) => new Set(norm(s).split(' ').filter((w) => w.length >= 4));
+  const words = (s: string) =>
+    new Set(
+      norm(s)
+        .split(' ')
+        .filter((w) => w.length >= 4),
+    );
   const wb = words(b);
   return [...words(a)].some((w) => wb.has(w));
 }
@@ -68,7 +95,10 @@ export function namesOverlap(a: string, b: string): boolean {
 export function pickMatch(osm: { name: string; lat: number; lng: number }, hits: GooglePlace[]): GooglePlace | null {
   const near = hits
     .filter((h) => h.location && h.businessStatus !== 'CLOSED_TEMPORARILY')
-    .map((h) => ({ h, d: haversineM({ lat: osm.lat, lng: osm.lng }, { lat: h.location!.latitude, lng: h.location!.longitude }) }))
+    .map((h) => ({
+      h,
+      d: haversineM({ lat: osm.lat, lng: osm.lng }, { lat: h.location!.latitude, lng: h.location!.longitude }),
+    }))
     .filter((x) => x.d <= MATCH_RADIUS_M)
     .sort((x, y) => x.d - y.d);
   const named = near.find((x) => namesOverlap(osm.name, x.h.displayName?.text ?? ''));

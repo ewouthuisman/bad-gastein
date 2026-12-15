@@ -11,9 +11,12 @@ export function endpointByName(name: string, places: Pick<Place, 'id' | 'name' |
   const n = norm(name);
   if (!n) return undefined;
   if (['hier', 'huidige locatie', 'mijn locatie', 'here'].includes(n)) return 'here';
-  if (['huis', 'het huis', 'schillerhof', 'das schiller', 'chalet'].includes(n)) return places.find((p) => p.kind === 'house')?.id;
+  if (['huis', 'het huis', 'schillerhof', 'das schiller', 'chalet'].includes(n))
+    return places.find((p) => p.kind === 'house')?.id;
   const area = AREAS.find((a) => norm(a.label).includes(n) || n.includes(norm(a.label.split(' ')[0])));
-  const place = places.find((p) => norm(p.name) === n) ?? places.find((p) => norm(p.name).includes(n) || (n.length > 4 && n.includes(norm(p.name))));
+  const place =
+    places.find((p) => norm(p.name) === n) ??
+    places.find((p) => norm(p.name).includes(n) || (n.length > 4 && n.includes(norm(p.name))));
   // A place wins over a mountain only when it matches the name exactly.
   if (place && norm(place.name) === n) return place.id;
   if (area) return `area:${area.key}`;

@@ -18,10 +18,14 @@ if (!key) {
 const refresh = process.argv.includes('--refresh');
 const OUT = 'public/data/place-ratings.json';
 
-const places = (JSON.parse(readFileSync('public/data/places.json', 'utf8')) as Place[]).filter((p) => p.kind !== 'house');
+const places = (JSON.parse(readFileSync('public/data/places.json', 'utf8')) as Place[]).filter(
+  (p) => p.kind !== 'house',
+);
 const ratings: Record<string, GoogleInfo> = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : {};
 
-let ok = 0, missed = 0, skipped = 0;
+let ok = 0,
+  missed = 0,
+  skipped = 0;
 for (const p of places) {
   if (ratings[p.id] && !refresh) {
     skipped++;

@@ -41,9 +41,13 @@ export function useLocationSharing(): LocationSharing {
       const sentAt = Date.now();
       last.current = { pos, sentAt };
       setLastSent(new Date(sentAt));
-      const { error: err } = await supabase
-        .from('locations')
-        .upsert({ user_id: userId, lat: pos.lat, lng: pos.lng, accuracy_m: pos.accuracy, updated_at: new Date(sentAt).toISOString() });
+      const { error: err } = await supabase.from('locations').upsert({
+        user_id: userId,
+        lat: pos.lat,
+        lng: pos.lng,
+        accuracy_m: pos.accuracy,
+        updated_at: new Date(sentAt).toISOString(),
+      });
       setError(err ? 'Locatie delen mislukt' : null);
       return !err;
     },
@@ -56,7 +60,8 @@ export function useLocationSharing(): LocationSharing {
       latest.current = pos;
       setPosition(pos);
       const prev = last.current;
-      if (!prev || Date.now() - prev.sentAt >= SEND_EVERY_MS || haversineM(prev.pos, pos) >= SEND_AFTER_MOVE_M) void send(pos);
+      if (!prev || Date.now() - prev.sentAt >= SEND_EVERY_MS || haversineM(prev.pos, pos) >= SEND_AFTER_MOVE_M)
+        void send(pos);
     },
     [send],
   );
@@ -82,7 +87,8 @@ export function useLocationSharing(): LocationSharing {
     const onError = (e: GeolocationPositionError) =>
       setError(e.code === e.PERMISSION_DENIED ? 'Geen toestemming voor locatie' : 'Locatie niet beschikbaar');
     const start = () => {
-      if (watchId === null) watchId = navigator.geolocation.watchPosition(onFix, onError, { enableHighAccuracy: true, maximumAge: 10_000 });
+      if (watchId === null)
+        watchId = navigator.geolocation.watchPosition(onFix, onError, { enableHighAccuracy: true, maximumAge: 10_000 });
     };
     const stop = () => {
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
@@ -93,7 +99,8 @@ export function useLocationSharing(): LocationSharing {
     document.addEventListener('visibilitychange', onVisibility);
     const timer = setInterval(() => {
       const prev = last.current;
-      if (watchId !== null && latest.current && prev && Date.now() - prev.sentAt >= SEND_EVERY_MS) void send(latest.current);
+      if (watchId !== null && latest.current && prev && Date.now() - prev.sentAt >= SEND_EVERY_MS)
+        void send(latest.current);
     }, 5_000);
     return () => {
       stop();
@@ -108,14 +115,18 @@ export function useLocationSharing(): LocationSharing {
       return false;
     }
     const getFix = (opts: PositionOptions) =>
-      new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, opts));
+      new Promise<GeolocationPosition>((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, opts),
+      );
     let fix: GeolocationPosition;
     try {
       // A cold GPS fix can take long (indoors, in a PWA); fall back to a coarse or cached fix.
-      fix = await getFix({ enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 }).catch((e: GeolocationPositionError) => {
-        if (e.code === e.PERMISSION_DENIED) throw e;
-        return getFix({ enableHighAccuracy: false, timeout: 15_000, maximumAge: 5 * 60_000 });
-      });
+      fix = await getFix({ enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 }).catch(
+        (e: GeolocationPositionError) => {
+          if (e.code === e.PERMISSION_DENIED) throw e;
+          return getFix({ enableHighAccuracy: false, timeout: 15_000, maximumAge: 5 * 60_000 });
+        },
+      );
     } catch (e) {
       const err = e as GeolocationPositionError;
       markLocationAsked();

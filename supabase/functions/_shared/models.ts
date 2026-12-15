@@ -65,23 +65,52 @@ export function cooldownsFromLog(rows: RecentAttempt[]): Map<string, number> {
   const until = new Map<string, number>();
   for (const r of [...rows].sort((a, b) => a.at - b.at)) {
     if (r.ok) until.delete(r.model);
-    else until.set(r.model, r.at + (r.status === 429 ? QUOTA_COOLDOWN_MS : r.status === 404 || r.status === 400 ? 60 * 60_000 : BUSY_COOLDOWN_MS));
+    else
+      until.set(
+        r.model,
+        r.at +
+          (r.status === 429
+            ? QUOTA_COOLDOWN_MS
+            : r.status === 404 || r.status === 400
+              ? 60 * 60_000
+              : BUSY_COOLDOWN_MS),
+      );
   }
   return until;
 }
 
 /** Models that recently answered for this source, most recent first: they go to the front of the queue. */
 export function provenModels(rows: RecentAttempt[], source: string, since: number): string[] {
-  return [...new Set(rows.filter((r) => r.ok && r.source === source && r.at >= since).sort((a, b) => b.at - a.at).map((r) => r.model))];
+  return [
+    ...new Set(
+      rows
+        .filter((r) => r.ok && r.source === source && r.at >= since)
+        .sort((a, b) => b.at - a.at)
+        .map((r) => r.model),
+    ),
+  ];
 }
 
 /**
  * Orders models for one call. 'cheap' (background jobs) starts at the end of the list, so it leaves the best quota to the chat.
  * Models that answered recently go first; models still cooling down go last instead of being skipped: they may be back.
  */
-export function orderModels(models: string[], prefer: Prefer, coolingUntil: Map<string, number>, now = Date.now(), proven: string[] = []): string[] {
+export function orderModels(
+  models: string[],
+  prefer: Prefer,
+  coolingUntil: Map<string, number>,
+  now = Date.now(),
+  proven: string[] = [],
+): string[] {
   const gemma = models.filter(isGemma);
-  const base = prefer === 'gemma' ? (gemma.length ? gemma : GEMMA_FALLBACK) : prefer === 'cheap' ? [...models].reverse() : [...models];
+  const base =
+    prefer === 'gemma'
+      ? gemma.length
+        ? gemma
+        : GEMMA_FALLBACK
+      : prefer === 'cheap'
+        ? [...models].reverse()
+        : [...models];
   const list = [...new Set([...proven.filter((m) => base.includes(m)), ...base])];
   const cooling = (m: string) => (coolingUntil.get(m) ?? 0) > now;
   return [...list.filter((m) => !cooling(m)), ...list.filter(cooling)];
@@ -89,19 +118,27 @@ export function orderModels(models: string[], prefer: Prefer, coolingUntil: Map<
 
 /** Builds the generateContent body. Gemma accepts no system instruction and no thinking config, so the system text goes into the first user turn. */
 export function geminiBody(model: string, messages: ChatMessage[], maxTokens: number, noThinking: boolean) {
-  const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+  const system = messages
+    .filter((m) => m.role === 'system')
+    .map((m) => m.content)
+    .join('\n\n');
   const contents = messages
     .filter((m) => m.role !== 'system')
     .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
   const gemma = isGemma(model);
   if (gemma && system) {
-    if (contents[0]?.role === 'user') contents[0] = { role: 'user', parts: [{ text: `${system}\n\n${contents[0].parts[0].text}` }] };
+    if (contents[0]?.role === 'user')
+      contents[0] = { role: 'user', parts: [{ text: `${system}\n\n${contents[0].parts[0].text}` }] };
     else contents.unshift({ role: 'user', parts: [{ text: system }] });
   }
   return {
     systemInstruction: system && !gemma ? { parts: [{ text: system }] } : undefined,
     contents,
     // Thinking tokens count against maxOutputTokens: they made replies slow and cut them off mid-sentence.
-    generationConfig: { maxOutputTokens: maxTokens, temperature: 0.9, ...(noThinking && !gemma ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
+    generationConfig: {
+      maxOutputTokens: maxTokens,
+      temperature: 0.9,
+      ...(noThinking && !gemma ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+    },
   };
 }

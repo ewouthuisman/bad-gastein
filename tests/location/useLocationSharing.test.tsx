@@ -8,8 +8,16 @@ vi.mock('../../src/lib/supabase', () => ({ supabase: { from: () => ({ upsert }) 
 import { useLocationSharing } from '../../src/features/location/useLocationSharing';
 import { AuthContext, type AuthState } from '../../src/auth/AuthProvider';
 
-const auth = { session: { user: { id: 'u1' } }, profile: null, isAdmin: false, loading: false, refreshProfile: async () => {} } as unknown as AuthState;
-const wrapper = ({ children }: { children: ReactNode }) => <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
+const auth = {
+  session: { user: { id: 'u1' } },
+  profile: null,
+  isAdmin: false,
+  loading: false,
+  refreshProfile: async () => {},
+} as unknown as AuthState;
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>
+);
 
 let onFix: ((p: GeolocationPosition) => void) | null = null;
 const watchPosition = vi.fn((cb: (p: GeolocationPosition) => void) => {
@@ -18,7 +26,9 @@ const watchPosition = vi.fn((cb: (p: GeolocationPosition) => void) => {
 });
 const clearWatch = vi.fn();
 const fix = (lat: number, lng: number) =>
-  act(() => onFix!({ coords: { latitude: lat, longitude: lng, accuracy: 8 }, timestamp: Date.now() } as GeolocationPosition));
+  act(() =>
+    onFix!({ coords: { latitude: lat, longitude: lng, accuracy: 8 }, timestamp: Date.now() } as GeolocationPosition),
+  );
 const setVisibility = (v: 'visible' | 'hidden') => {
   Object.defineProperty(document, 'visibilityState', { value: v, configurable: true });
   act(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -32,7 +42,10 @@ describe('useLocationSharing', () => {
     watchPosition.mockClear();
     clearWatch.mockClear();
     localStorage.setItem('perm-location-asked', '1');
-    Object.defineProperty(navigator, 'geolocation', { value: { watchPosition, clearWatch, getCurrentPosition: vi.fn() }, configurable: true });
+    Object.defineProperty(navigator, 'geolocation', {
+      value: { watchPosition, clearWatch, getCurrentPosition: vi.fn() },
+      configurable: true,
+    });
     setVisibility('visible');
   });
   afterEach(() => vi.useRealTimers());
@@ -79,8 +92,12 @@ describe('useLocationSharing', () => {
   it('waits for the welcome question before watching, then remembers the answer', async () => {
     localStorage.clear();
     const getCurrentPosition = vi.fn((ok: (p: GeolocationPosition) => void) =>
-      ok({ coords: { latitude: 47.1, longitude: 13.1, accuracy: 8 }, timestamp: Date.now() } as GeolocationPosition));
-    Object.defineProperty(navigator, 'geolocation', { value: { watchPosition, clearWatch, getCurrentPosition }, configurable: true });
+      ok({ coords: { latitude: 47.1, longitude: 13.1, accuracy: 8 }, timestamp: Date.now() } as GeolocationPosition),
+    );
+    Object.defineProperty(navigator, 'geolocation', {
+      value: { watchPosition, clearWatch, getCurrentPosition },
+      configurable: true,
+    });
     const { result } = renderHook(() => useLocationSharing(), { wrapper });
     expect(watchPosition).not.toHaveBeenCalled();
     await act(async () => {

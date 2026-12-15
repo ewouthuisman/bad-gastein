@@ -12,7 +12,14 @@ function installPushApis(permission: NotificationPermission) {
   g.PushManager = function PushManager() {};
   g.Notification = { requestPermission: vi.fn(() => Promise.resolve(permission)), permission: 'default' };
   Object.defineProperty(navigator, 'serviceWorker', {
-    value: { ready: Promise.resolve({ pushManager: { subscribe: vi.fn(() => Promise.resolve(subscription)), getSubscription: () => Promise.resolve(null) } }) },
+    value: {
+      ready: Promise.resolve({
+        pushManager: {
+          subscribe: vi.fn(() => Promise.resolve(subscription)),
+          getSubscription: () => Promise.resolve(null),
+        },
+      }),
+    },
     configurable: true,
   });
 }
@@ -45,7 +52,9 @@ describe('subscribePush', () => {
     installPushApis('granted');
     (g.Notification as { permission: string }).permission = 'granted';
     expect(await subscribePush({ prompt: false })).toEqual({ ok: true });
-    expect((g.Notification as { requestPermission: ReturnType<typeof vi.fn> }).requestPermission).not.toHaveBeenCalled();
+    expect(
+      (g.Notification as { requestPermission: ReturnType<typeof vi.fn> }).requestPermission,
+    ).not.toHaveBeenCalled();
     expect(upsert).toHaveBeenCalled();
   });
 

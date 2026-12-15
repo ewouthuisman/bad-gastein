@@ -10,5 +10,8 @@ export function closedStatus(rows: LiftStatusRow[], now: Date): { closed: Set<st
   if (!rows.length) return { closed: new Set(), stale: false };
   const newest = Math.max(...rows.map((r) => new Date(r.updated_at).getTime()));
   if (now.getTime() - newest > STALE_MS) return { closed: new Set(), stale: true };
-  return { closed: new Set(rows.filter((r) => !r.is_open).map((r) => r.id.replace(/^(lift|piste):/, ''))), stale: false };
+  return {
+    closed: new Set(rows.filter((r) => !r.is_open).map((r) => r.id.replace(/^(lift|piste):/, ''))),
+    stale: false,
+  };
 }

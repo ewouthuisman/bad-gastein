@@ -19,4 +19,6 @@ writeFileSync('public/data/ski-graph.json', JSON.stringify(encodeSkiGraph(graph)
 writeFileSync('public/data/places.json', JSON.stringify(places, null, 1));
 writeFileSync('public/data/bus.json', JSON.stringify(bus));
 const eles = graph.nodes.map((n) => n.ele!);
-console.log(`nodes ${graph.nodes.length} (${Math.min(...eles)}–${Math.max(...eles)} m), places ${places.length}, stops ${bus.stops.length}`);
+console.log(
+  `nodes ${graph.nodes.length} (${Math.min(...eles)}–${Math.max(...eles)} m), places ${places.length}, stops ${bus.stops.length}`,
+);

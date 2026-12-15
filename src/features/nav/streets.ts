@@ -168,10 +168,17 @@ export class StreetRouter {
     if (!found) return null;
     const nodes = [t.node];
     while (nodes[0] !== s.node) nodes.unshift(via.get(nodes[0])!);
-    const geometry: [number, number][] = [[a.lat, a.lng], ...nodes.map((i): [number, number] => [this.lat[i], this.lng[i]]), [b.lat, b.lng]];
+    const geometry: [number, number][] = [
+      [a.lat, a.lng],
+      ...nodes.map((i): [number, number] => [this.lat[i], this.lng[i]]),
+      [b.lat, b.lng],
+    ];
     let lengthM = 0;
     for (let i = 1; i < geometry.length; i++) {
-      lengthM += haversineM({ lat: geometry[i - 1][0], lng: geometry[i - 1][1] }, { lat: geometry[i][0], lng: geometry[i][1] });
+      lengthM += haversineM(
+        { lat: geometry[i - 1][0], lng: geometry[i - 1][1] },
+        { lat: geometry[i][0], lng: geometry[i][1] },
+      );
     }
     if (lengthM > limit) return null;
     return { lengthM, geometry };

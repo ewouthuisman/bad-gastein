@@ -70,7 +70,9 @@ export function NavSheet(p: NavSheetProps) {
   return (
     <>
       <div className="sheet nav-sheet" role="dialog" aria-label="Route" hidden={p.hidden}>
-        <button type="button" className="sheet-close" aria-label="Route sluiten" onClick={p.onClose}>×</button>
+        <button type="button" className="sheet-close" aria-label="Route sluiten" onClick={p.onClose}>
+          ×
+        </button>
         <h2 style={{ marginTop: 0 }}>🧭 Route</h2>
         {p.graph ? (
           <NavPanel

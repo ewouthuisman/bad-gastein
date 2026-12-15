@@ -20,7 +20,13 @@ interface Block {
 
 const BLOCKS: Block[] = [
   { key: 'ski', title: 'Skiën', icon: '⛷️', kinds: ['ski_area', 'ski_time'], group: { decidable: ['ski_area'] } },
-  { key: 'lunch', title: 'Lunch op de berg', icon: '🍲', kinds: ['lunch_place', 'lunch_time'], group: { decidable: ['lunch_place', 'lunch_time'] } },
+  {
+    key: 'lunch',
+    title: 'Lunch op de berg',
+    icon: '🍲',
+    kinds: ['lunch_place', 'lunch_time'],
+    group: { decidable: ['lunch_place', 'lunch_time'] },
+  },
   { key: 'apres', title: 'Après-ski', icon: '🍻', kinds: ['apres_or_spa', 'apres_place'] },
   { key: 'dinner', title: 'Avondeten', icon: '🍝', kinds: ['dinner_place'] },
 ];
@@ -50,8 +56,14 @@ export function PlanningTab() {
   const areaPoll = byKind.get('ski_area');
   // The decided mountain, or while undecided the one with the most votes.
   const areaOptions = planning.options.filter((o) => (o as { poll_id?: string }).poll_id === areaPoll?.id);
-  const areaLeader = tally(areaOptions, planning.votes.filter((v) => v.poll_id === areaPoll?.id), planning.names)[0];
-  const areaValue = areaOptions.find((o) => o.id === (areaPoll?.decided_option_id ?? (areaLeader?.count ? areaLeader.optionId : null)))?.value;
+  const areaLeader = tally(
+    areaOptions,
+    planning.votes.filter((v) => v.poll_id === areaPoll?.id),
+    planning.names,
+  )[0];
+  const areaValue = areaOptions.find(
+    (o) => o.id === (areaPoll?.decided_option_id ?? (areaLeader?.count ? areaLeader.optionId : null)),
+  )?.value;
   const area = isAreaKey(areaValue) ? areaValue : null;
 
   const allowed = (b: Block) => current.isSkiDay || (QUIET_BLOCKS[day] ?? []).includes(b.key);
@@ -88,7 +100,14 @@ export function PlanningTab() {
       <h1>Planning</h1>
       <div className="day-strip" role="tablist" aria-label="Dagen">
         {days.map((d) => (
-          <button key={d.date} type="button" role="tab" aria-selected={d.date === day} className={`chip ${d.date === day ? 'on' : ''}`} onClick={() => setDay(d.date)}>
+          <button
+            key={d.date}
+            type="button"
+            role="tab"
+            aria-selected={d.date === day}
+            className={`chip ${d.date === day ? 'on' : ''}`}
+            onClick={() => setDay(d.date)}
+          >
             {d.label}
           </button>
         ))}
@@ -107,8 +126,16 @@ export function PlanningTab() {
           if (current.isSkiDay || !isAdmin) return null;
           return (
             <div key={b.key} className="timeline-block muted">
-              <h2>{b.icon} {b.title}</h2>
-              <button type="button" className="btn small" onClick={() => b.kinds.forEach((k) => void planning.addPoll(day, k))}>Stemming toevoegen</button>
+              <h2>
+                {b.icon} {b.title}
+              </h2>
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => b.kinds.forEach((k) => void planning.addPoll(day, k))}
+              >
+                Stemming toevoegen
+              </button>
             </div>
           );
         }
@@ -139,7 +166,9 @@ export function PlanningTab() {
         }
         return (
           <div key={b.key} className="timeline-block">
-            <h2>{b.icon} {b.title}</h2>
+            <h2>
+              {b.icon} {b.title}
+            </h2>
             {polls.map(card)}
           </div>
         );
@@ -154,5 +183,13 @@ export function PlanningTab() {
 }
 
 function renderPlaceholders(text: string) {
-  return text.split(/(\[PLACEHOLDER\])/).map((part, i) => (part === '[PLACEHOLDER]' ? <span key={i} className="placeholder">{part}</span> : part));
+  return text.split(/(\[PLACEHOLDER\])/).map((part, i) =>
+    part === '[PLACEHOLDER]' ? (
+      <span key={i} className="placeholder">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
 }

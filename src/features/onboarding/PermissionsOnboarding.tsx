@@ -70,7 +70,9 @@ export function PermissionsOnboarding() {
         {loc === 'on' ? (
           <p>Locatie staat aan ✅</p>
         ) : loc === 'off' ? (
-          <p className="error">Geen locatie. Je kunt het later aanzetten via je profiel of de instellingen van je telefoon.</p>
+          <p className="error">
+            Geen locatie. Je kunt het later aanzetten via je profiel of de instellingen van je telefoon.
+          </p>
         ) : (
           <button type="button" className="btn primary" onClick={() => void askLocation()} disabled={loc === 'busy'}>
             {loc === 'busy' ? 'Locatie zoeken…' : 'Locatie delen'}
@@ -84,7 +86,9 @@ export function PermissionsOnboarding() {
         ) : push === 'on' ? (
           <p>Meldingen staan aan ✅</p>
         ) : push === 'off' ? (
-          <p className="error">Meldingen staan uit. Je kunt ze later aanzetten via je profiel of de instellingen van je telefoon.</p>
+          <p className="error">
+            Meldingen staan uit. Je kunt ze later aanzetten via je profiel of de instellingen van je telefoon.
+          </p>
         ) : (
           <button type="button" className="btn primary" onClick={() => void askPush()} disabled={push === 'busy'}>
             Meldingen aanzetten

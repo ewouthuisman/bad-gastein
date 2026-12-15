@@ -39,11 +39,16 @@ export function computeSnapshot(rows: SoipenRows, now: Date): SoipenSnapshot {
   const people = rows.profiles
     .map((p) => {
       const mine = rows.drinks.filter((d) => d.user_id === p.id && isToday(d.created_at));
-      const visits = rows.visits.filter((v) => v.user_id === p.id && isToday(v.started_at)).sort((a, b) => b.started_at.localeCompare(a.started_at));
+      const visits = rows.visits
+        .filter((v) => v.user_id === p.id && isToday(v.started_at))
+        .sort((a, b) => b.started_at.localeCompare(a.started_at));
       const score = personalScore(
         {
           drinks: mine.map((d) => ({ kind: d.kind as DrinkKind, at: new Date(d.created_at) })),
-          barMinutes: visits.map((v) => ({ start: new Date(v.started_at), end: v.ended_at ? new Date(v.ended_at) : null })),
+          barMinutes: visits.map((v) => ({
+            start: new Date(v.started_at),
+            end: v.ended_at ? new Date(v.ended_at) : null,
+          })),
         },
         now,
       );
@@ -59,7 +64,10 @@ export function computeSnapshot(rows: SoipenRows, now: Date): SoipenSnapshot {
 
   const group = groupScore(
     people.map((p) => p.score),
-    { apresShare: share('apres_or_spa', (v) => v === 'apres'), earlyShare: share('ski_time', (v) => !!v && v < '09:30') },
+    {
+      apresShare: share('apres_or_spa', (v) => v === 'apres'),
+      earlyShare: share('ski_time', (v) => !!v && v < '09:30'),
+    },
   );
   return { group, mode: soipenMode(group), people };
 }

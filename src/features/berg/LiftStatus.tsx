@@ -33,11 +33,18 @@ export function LiftStatus({ items, now, canSelect, onSelect }: { items: LiftSta
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Liften & pistes</h2>
         <p className="muted">Liftstatus onbekend — bekijk de officiële status.</p>
-        <a className="btn small" href={OFFICIAL_STATUS_URL} target="_blank" rel="noreferrer">Officiële status</a>
+        <a className="btn small" href={OFFICIAL_STATUS_URL} target="_blank" rel="noreferrer">
+          Officiële status
+        </a>
       </div>
     );
   }
-  const updated = new Date(items.map((i) => i.updated_at).sort().at(-1)!);
+  const updated = new Date(
+    items
+      .map((i) => i.updated_at)
+      .sort()
+      .at(-1)!,
+  );
   const stale = now.getTime() - updated.getTime() > STALE_MS;
 
   const byArea = new Map<string, LiftStatusRow[]>();
@@ -54,8 +61,11 @@ export function LiftStatus({ items, now, canSelect, onSelect }: { items: LiftSta
       <h2 style={{ marginTop: 0 }}>Liften & pistes</h2>
       {onSelect && <p className="muted">Tik op een lift of piste voor de route erheen.</p>}
       <p className="muted">
-        Bijgewerkt {formatAgo(updated, now)}{stale ? ' — verouderd, check de officiële status' : ''} ·{' '}
-        <a href={OFFICIAL_STATUS_URL} target="_blank" rel="noreferrer">Officiële status</a>
+        Bijgewerkt {formatAgo(updated, now)}
+        {stale ? ' — verouderd, check de officiële status' : ''} ·{' '}
+        <a href={OFFICIAL_STATUS_URL} target="_blank" rel="noreferrer">
+          Officiële status
+        </a>
       </p>
       {areas.map((area) => {
         const rows = byArea.get(area)!;
@@ -65,12 +75,19 @@ export function LiftStatus({ items, now, canSelect, onSelect }: { items: LiftSta
         return (
           <section key={area} className="status-area" aria-label={area}>
             <h3>
-              {area} {lifts.length > 0 && <span className="muted">· {openLifts}/{lifts.length} liften open</span>}
+              {area}{' '}
+              {lifts.length > 0 && (
+                <span className="muted">
+                  · {openLifts}/{lifts.length} liften open
+                </span>
+              )}
             </h3>
             {lifts.length > 0 && <StatusList rows={lifts} icon="🚡" canSelect={canSelect} onSelect={onSelect} />}
             {pistes.length > 0 && (
               <details>
-                <summary className="muted">Pistes ({pistes.filter((p) => p.is_open).length}/{pistes.length} open)</summary>
+                <summary className="muted">
+                  Pistes ({pistes.filter((p) => p.is_open).length}/{pistes.length} open)
+                </summary>
                 <StatusList rows={pistes} icon="⛷️" canSelect={canSelect} onSelect={onSelect} />
               </details>
             )}
@@ -91,7 +108,9 @@ function StatusList({ rows, icon, canSelect, onSelect }: { rows: LiftStatusRow[]
               {icon} {i.name}
             </button>
           ) : (
-            <>{icon} {i.name}</>
+            <>
+              {icon} {i.name}
+            </>
           )}
         </li>
       ))}

@@ -1,5 +1,11 @@
 import { Fragment, useEffect, useState } from 'react';
-import { fetchWeather, weatherText, WEATHER_POINTS, type DayForecast, type Weather } from '../../../supabase/functions/_shared/weather.ts';
+import {
+  fetchWeather,
+  weatherText,
+  WEATHER_POINTS,
+  type DayForecast,
+  type Weather,
+} from '../../../supabase/functions/_shared/weather.ts';
 
 const CACHE_KEY = 'weather-cache-v3';
 const CACHE_MS = 30 * 60_000;
@@ -18,8 +24,18 @@ function cached(): Weather | null {
   }
 }
 
-const DAY = new Intl.DateTimeFormat('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Vienna' });
-const DAY_LONG = new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Vienna' });
+const DAY = new Intl.DateTimeFormat('nl-NL', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'Europe/Vienna',
+});
+const DAY_LONG = new Intl.DateTimeFormat('nl-NL', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'Europe/Vienna',
+});
 const dayLabel = (d: DayForecast) => DAY.format(new Date(`${d.date}T12:00:00Z`));
 
 function Detail({ label, d }: { label: string; d: DayForecast }) {
@@ -28,12 +44,20 @@ function Detail({ label, d }: { label: string; d: DayForecast }) {
       <strong>{label}</strong>
       <div>{weatherText(d.code)}</div>
       <dl>
-        <dt>Temperatuur</dt><dd>{Math.round(d.tMin)}° tot {Math.round(d.tMax)}°</dd>
-        <dt>Sneeuwval</dt><dd>{Math.round(d.snowCm)} cm</dd>
-        <dt>Neerslag</dt><dd>{d.precipMm.toFixed(1)} mm</dd>
-        <dt>Wind</dt><dd>tot {Math.round(d.windMaxKmh)} km/u</dd>
-        <dt>Bewolking</dt><dd>{Math.round(d.cloudPct)}%</dd>
-        <dt>Zon</dt><dd>{d.sunHours.toFixed(1)} uur</dd>
+        <dt>Temperatuur</dt>
+        <dd>
+          {Math.round(d.tMin)}° tot {Math.round(d.tMax)}°
+        </dd>
+        <dt>Sneeuwval</dt>
+        <dd>{Math.round(d.snowCm)} cm</dd>
+        <dt>Neerslag</dt>
+        <dd>{d.precipMm.toFixed(1)} mm</dd>
+        <dt>Wind</dt>
+        <dd>tot {Math.round(d.windMaxKmh)} km/u</dd>
+        <dt>Bewolking</dt>
+        <dd>{Math.round(d.cloudPct)}%</dd>
+        <dt>Zon</dt>
+        <dd>{d.sunHours.toFixed(1)} uur</dd>
       </dl>
     </div>
   );
@@ -68,7 +92,11 @@ export function WeatherCard() {
         <>
           <table className="weather">
             <thead>
-              <tr><th /><th>{WEATHER_POINTS.valley.label}</th><th>{WEATHER_POINTS.summit.label}</th></tr>
+              <tr>
+                <th />
+                <th>{WEATHER_POINTS.valley.label}</th>
+                <th>{WEATHER_POINTS.summit.label}</th>
+              </tr>
             </thead>
             <tbody>
               {weather.valley.slice(0, all ? undefined : SHORT_DAYS).map((v, i) => {
@@ -78,13 +106,36 @@ export function WeatherCard() {
                   <Fragment key={v.date}>
                     <tr className={`weather-day ${isOpen ? 'open' : ''}`}>
                       <td>
-                        <button type="button" className="weather-toggle" aria-expanded={isOpen} aria-label={`Details ${dayLabel(v)}`}
-                          onClick={() => setOpen(isOpen ? null : v.date)}>
+                        <button
+                          type="button"
+                          className="weather-toggle"
+                          aria-expanded={isOpen}
+                          aria-label={`Details ${dayLabel(v)}`}
+                          onClick={() => setOpen(isOpen ? null : v.date)}
+                        >
                           {dayLabel(v)} <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                         </button>
                       </td>
-                      <td>{weatherText(v.code)}<br /><span className="muted">{Math.round(v.tMin)}/{Math.round(v.tMax)}° · ❄ {Math.round(v.snowCm)} cm</span></td>
-                      <td>{s ? <>{weatherText(s.code)}<br /><span className="muted">{Math.round(s.tMin)}/{Math.round(s.tMax)}° · ❄ {Math.round(s.snowCm)} cm</span></> : '–'}</td>
+                      <td>
+                        {weatherText(v.code)}
+                        <br />
+                        <span className="muted">
+                          {Math.round(v.tMin)}/{Math.round(v.tMax)}° · ❄ {Math.round(v.snowCm)} cm
+                        </span>
+                      </td>
+                      <td>
+                        {s ? (
+                          <>
+                            {weatherText(s.code)}
+                            <br />
+                            <span className="muted">
+                              {Math.round(s.tMin)}/{Math.round(s.tMax)}° · ❄ {Math.round(s.snowCm)} cm
+                            </span>
+                          </>
+                        ) : (
+                          '–'
+                        )}
+                      </td>
                     </tr>
                     {isOpen && (
                       <tr className="weather-detail">

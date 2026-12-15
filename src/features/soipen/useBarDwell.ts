@@ -41,11 +41,22 @@ async function ensurePlaceId(place: AppPlace, userId: string): Promise<string | 
   if (place.dbId) return place.dbId;
   const { data, error } = await supabase
     .from('places')
-    .insert({ name: place.name, kind: place.kind, lat: place.lat, lng: place.lng, osm_id: place.osmId ?? place.id.replace(/^osm:/, ''), created_by: userId })
+    .insert({
+      name: place.name,
+      kind: place.kind,
+      lat: place.lat,
+      lng: place.lng,
+      osm_id: place.osmId ?? place.id.replace(/^osm:/, ''),
+      created_by: userId,
+    })
     .select('id')
     .single();
   if (!error && data) return data.id as string;
-  const { data: existing } = await supabase.from('places').select('id').eq('osm_id', place.osmId ?? place.id.replace(/^osm:/, '')).maybeSingle();
+  const { data: existing } = await supabase
+    .from('places')
+    .select('id')
+    .eq('osm_id', place.osmId ?? place.id.replace(/^osm:/, ''))
+    .maybeSingle();
   return (existing?.id as string) ?? null;
 }
 
@@ -74,7 +85,10 @@ export function useBarDwell(position: MyPosition | null, places: AppPlace[], use
         // when the phone goes into a pocket and the app stops seeing positions.
         if (now - written >= PROVISIONAL_EVERY_MS) {
           v.lastWrittenAt = now;
-          void supabase.from('bar_visits').update({ ended_at: new Date(now).toISOString() }).eq('id', v.id);
+          void supabase
+            .from('bar_visits')
+            .update({ ended_at: new Date(now).toISOString() })
+            .eq('id', v.id);
         }
         persist(v);
         return;
@@ -112,7 +126,10 @@ export function useBarDwell(position: MyPosition | null, places: AppPlace[], use
       const gap = visit.firstAwayAt ? visit.firstAwayAt - visit.lastNearAt : 0;
       // Short gap: they left somewhere in between. Long gap (app was closed): assume they left soon after.
       const endedAt = gap > LONG_GAP_MS ? visit.lastNearAt + GRACE_MS : visit.lastNearAt + gap / 2;
-      await supabase.from('bar_visits').update({ ended_at: new Date(endedAt).toISOString() }).eq('id', visit.id);
+      await supabase
+        .from('bar_visits')
+        .update({ ended_at: new Date(endedAt).toISOString() })
+        .eq('id', visit.id);
     }
   }, [position, places, userId]);
 }

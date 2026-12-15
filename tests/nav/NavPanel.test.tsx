@@ -7,7 +7,16 @@ import type { BusData } from '../../src/features/nav/bus';
 import { StreetRouter } from '../../src/features/nav/streets';
 
 const e = (id: string, from: string, to: string, extra: Partial<GEdge>): GEdge => ({
-  id, from, to, kind: 'piste', lengthM: 500, geometry: [[47.1, 13.1], [47.09, 13.1]], ...extra,
+  id,
+  from,
+  to,
+  kind: 'piste',
+  lengthM: 500,
+  geometry: [
+    [47.1, 13.1],
+    [47.09, 13.1],
+  ],
+  ...extra,
 });
 
 const graph: SkiGraph = {
@@ -20,8 +29,22 @@ const graph: SkiGraph = {
   ],
   edges: [
     e('lift', 'B', 'T', { kind: 'lift', name: 'Testbahn', statusId: 'testbahn' }),
-    e('blue', 'T', 'H', { ref: '27', difficulty: 'easy', geometry: [[47.12, 13.1], [47.11, 13.1]] }),
-    e('black', 'T', 'B', { ref: '9', difficulty: 'advanced', geometry: [[47.12, 13.1], [47.1, 13.1]] }),
+    e('blue', 'T', 'H', {
+      ref: '27',
+      difficulty: 'easy',
+      geometry: [
+        [47.12, 13.1],
+        [47.11, 13.1],
+      ],
+    }),
+    e('black', 'T', 'B', {
+      ref: '9',
+      difficulty: 'advanced',
+      geometry: [
+        [47.12, 13.1],
+        [47.1, 13.1],
+      ],
+    }),
   ],
 };
 
@@ -78,7 +101,11 @@ describe('NavPanel', () => {
     const g: SkiGraph = {
       ...graph,
       nodes: [...graph.nodes, { id: 'K', lat: 47.11, lng: 13.10008 }],
-      edges: [...graph.edges, e('k-black', 'K', 'B', { ref: '9', difficulty: 'advanced' }), e('h-blue', 'H', 'B', { ref: '28', difficulty: 'easy' })],
+      edges: [
+        ...graph.edges,
+        e('k-black', 'K', 'B', { ref: '9', difficulty: 'advanced' }),
+        e('h-blue', 'H', 'B', { ref: '28', difficulty: 'easy' }),
+      ],
     };
     render(<NavPanel {...base} graph={g} initialFrom="hut" initialTo="house" maxDifficulty="easy" />);
     expect(screen.getByText('Neem piste 28 (blauw)')).toBeInTheDocument();
@@ -86,8 +113,18 @@ describe('NavPanel', () => {
   });
 
   it('explains when only harder pistes lead there', () => {
-    render(<NavPanel {...base} initialFrom="node:T" initialTo="node:B" maxDifficulty="easy" graph={{ ...graph, edges: graph.edges.filter((x) => x.id !== 'blue') }} />);
-    expect(screen.getByText('Geen route op dit niveau — wel op zwart. Of neem een lift naar beneden.')).toBeInTheDocument();
+    render(
+      <NavPanel
+        {...base}
+        initialFrom="node:T"
+        initialTo="node:B"
+        maxDifficulty="easy"
+        graph={{ ...graph, edges: graph.edges.filter((x) => x.id !== 'blue') }}
+      />,
+    );
+    expect(
+      screen.getByText('Geen route op dit niveau — wel op zwart. Of neem een lift naar beneden.'),
+    ).toBeInTheDocument();
   });
 
   it('says so when nothing leads there, not even on foot', () => {
@@ -118,7 +155,17 @@ describe('NavPanel', () => {
         { id: 'dal', name: 'Dorp', lat: 47.1, lng: 13.1004 },
         { id: 'ver', name: 'Veraf', lat: 47.2, lng: 13.2004 },
       ],
-      directions: [{ id: 'up', stops: ['dal', 'ver'], ride: [12], trips: [{ line: '550', we: false, t: { 0: 600, 1: 612 } }, { line: '550', we: false, t: { 0: 630, 1: 642 } }] }],
+      directions: [
+        {
+          id: 'up',
+          stops: ['dal', 'ver'],
+          ride: [12],
+          trips: [
+            { line: '550', we: false, t: { 0: 600, 1: 612 } },
+            { line: '550', we: false, t: { 0: 630, 1: 642 } },
+          ],
+        },
+      ],
     };
     const wednesday = new Date(2027, 1, 17, 9, 0);
     const props = { ...base, bus, now: wednesday, initialTo: 'far' };
@@ -135,7 +182,9 @@ describe('NavPanel', () => {
       expect(screen.getByText(/Neem bus 550 van halte Dorp naar halte Veraf/)).toBeInTheDocument();
       expect(screen.getByText('Lopen duurt hier te lang, daarom gaat deze route met de bus.')).toBeInTheDocument();
       await userEvent.click(screen.getByLabelText(/Met de bus/));
-      expect(screen.getByText(/Neem bus 550 van halte Dorp naar halte Veraf \(± 12 min, vertrekt o.a. 10:00, 10:30\)/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Neem bus 550 van halte Dorp naar halte Veraf \(± 12 min, vertrekt o.a. 10:00, 10:30\)/),
+      ).toBeInTheDocument();
       expect(screen.queryByText(/Lopen duurt hier te lang/)).not.toBeInTheDocument();
       expect(screen.getByText(/Testlijn/)).toBeInTheDocument();
       expect(localStorage.getItem('nav-bus')).toBe('1');
@@ -159,7 +208,10 @@ describe('NavPanel', () => {
   it('lists a lift drawn as several nodes once', () => {
     const g: SkiGraph = {
       ...graph,
-      nodes: [...graph.nodes, { id: 'B2', lat: 47.1, lng: 13.1005, label: 'Testbahn (dal)' }].map((n) => ({ ...n, area: 'graukogel' as const })),
+      nodes: [...graph.nodes, { id: 'B2', lat: 47.1, lng: 13.1005, label: 'Testbahn (dal)' }].map((n) => ({
+        ...n,
+        area: 'graukogel' as const,
+      })),
     };
     render(<NavPanel {...base} graph={g} initialFrom="node:B" initialTo="node:T" />);
     expect(screen.getAllByRole('option', { name: 'Testbahn (dal)' })).toHaveLength(2); // once in Van, once in Naar
@@ -167,8 +219,18 @@ describe('NavPanel', () => {
 
   it('shows a picked piste end by its own label and routes there', () => {
     const g: SkiGraph = { ...graph, nodes: graph.nodes.map((n) => ({ ...n, area: 'graukogel' as const })) };
-    render(<NavPanel {...base} graph={g} initialTo="node:H" toLabel="Piste 27: einde (dal)" names={{ 'node:H': 'het einde van piste 27' }} />);
-    expect((screen.getByLabelText('Naar: plek') as HTMLSelectElement).selectedOptions[0]).toHaveTextContent('Piste 27: einde (dal)');
+    render(
+      <NavPanel
+        {...base}
+        graph={g}
+        initialTo="node:H"
+        toLabel="Piste 27: einde (dal)"
+        names={{ 'node:H': 'het einde van piste 27' }}
+      />,
+    );
+    expect((screen.getByLabelText('Naar: plek') as HTMLSelectElement).selectedOptions[0]).toHaveTextContent(
+      'Piste 27: einde (dal)',
+    );
     expect(screen.getByRole('list', { name: 'Route' })).toHaveTextContent('Neem piste 27');
   });
 
@@ -181,10 +243,17 @@ describe('NavPanel', () => {
     // Two mountains: the test lift and hut on the Graukogel, another hut on the Stubnerkogel.
     const g: SkiGraph = {
       ...graph,
-      nodes: graph.nodes.map((n) => (n.id === 'X' ? { ...n, area: 'stubnerkogel' as const } : { ...n, area: 'graukogel' as const }))
+      nodes: graph.nodes
+        .map((n) => (n.id === 'X' ? { ...n, area: 'stubnerkogel' as const } : { ...n, area: 'graukogel' as const }))
         .concat({ id: 'S', lat: 47.2, lng: 13.2001, label: 'Stubnerkogelbahn I (dal)', area: 'stubnerkogel' }),
     };
-    const places = base.places.map((p) => (p.id === 'hut' ? { ...p, area: 'graukogel' as const } : p.id === 'far' ? { ...p, area: 'stubnerkogel' as const } : p));
+    const places = base.places.map((p) =>
+      p.id === 'hut'
+        ? { ...p, area: 'graukogel' as const }
+        : p.id === 'far'
+          ? { ...p, area: 'stubnerkogel' as const }
+          : p,
+    );
     const props = { ...base, graph: g, places };
 
     it('starts from your location without a second list', () => {
@@ -231,8 +300,21 @@ describe('NavPanel', () => {
   it('draws the walk from your spot along the streets when they lead there', () => {
     const onRoute = vi.fn();
     // A street from just beside you, round a corner, to the valley station.
-    const streets = new StreetRouter({ version: 't', source: 't', n: [4710010, 1310000, 4710010, 1310100, 4710000, 1310100, 4710000, 1310000], w: [[0, 0, 1, 2, 3]] });
-    render(<NavPanel {...base} position={{ lat: 47.1012, lng: 13.1, accuracy: 10, at: new Date() }} streets={streets} initialTo="hut" onRoute={onRoute} />);
+    const streets = new StreetRouter({
+      version: 't',
+      source: 't',
+      n: [4710010, 1310000, 4710010, 1310100, 4710000, 1310100, 4710000, 1310000],
+      w: [[0, 0, 1, 2, 3]],
+    });
+    render(
+      <NavPanel
+        {...base}
+        position={{ lat: 47.1012, lng: 13.1, accuracy: 10, at: new Date() }}
+        streets={streets}
+        initialTo="hut"
+        onRoute={onRoute}
+      />,
+    );
     const drawn = onRoute.mock.calls.at(-1)![0] as GEdge[];
     expect(drawn[0].id).toBe('S:start');
     expect(drawn[0].geometry.length).toBeGreaterThan(3);

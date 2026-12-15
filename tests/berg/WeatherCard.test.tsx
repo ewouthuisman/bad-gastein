@@ -9,8 +9,15 @@ const daily = () => {
   const fill = (v: number) => time.map(() => v);
   return {
     daily: {
-      time, temperature_2m_min: fill(-5), temperature_2m_max: fill(2), snowfall_sum: fill(1), wind_speed_10m_max: fill(20),
-      cloud_cover_mean: fill(50), precipitation_sum: fill(1), sunshine_duration: fill(3600), weather_code: fill(3),
+      time,
+      temperature_2m_min: fill(-5),
+      temperature_2m_max: fill(2),
+      snowfall_sum: fill(1),
+      wind_speed_10m_max: fill(20),
+      cloud_cover_mean: fill(50),
+      precipitation_sum: fill(1),
+      sunshine_duration: fill(3600),
+      weather_code: fill(3),
     },
   };
 };

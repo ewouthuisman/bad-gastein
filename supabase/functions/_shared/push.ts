@@ -20,7 +20,11 @@ async function configure() {
 }
 
 /** Sends a notification to every device of the given users; prunes expired subscriptions. */
-export async function sendPush(db: SupabaseClient, userIds: string[] | 'all', payload: PushPayload): Promise<{ sent: number; failed: number }> {
+export async function sendPush(
+  db: SupabaseClient,
+  userIds: string[] | 'all',
+  payload: PushPayload,
+): Promise<{ sent: number; failed: number }> {
   await configure();
   let q = db.from('push_subscriptions').select('endpoint, p256dh, auth, user_id');
   if (userIds !== 'all') {
@@ -34,7 +38,11 @@ export async function sendPush(db: SupabaseClient, userIds: string[] | 'all', pa
   await Promise.all(
     subs.map(async (s) => {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 3600 });
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          JSON.stringify(payload),
+          { TTL: 3600 },
+        );
         sent++;
       } catch (e) {
         failed++;

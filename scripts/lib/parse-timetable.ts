@@ -34,7 +34,9 @@ export function parseWords(html: string): Word[][] {
   const pages: Word[][] = [];
   for (const page of html.split('<page ').slice(1)) {
     const words: Word[] = [];
-    for (const m of page.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)<\/word>/g)) {
+    for (const m of page.matchAll(
+      /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)<\/word>/g,
+    )) {
       words.push({ x0: +m[1], y: +m[2], x1: +m[3], text: m[4].replace(/&amp;/g, '&') });
     }
     pages.push(words);
@@ -54,7 +56,8 @@ function rowsOf(words: Word[]): Word[][] {
 }
 
 const centre = (w: Word) => (w.x0 + w.x1) / 2;
-const nearest = (cols: { x: number }[], w: Word) => cols.reduce((b, c, i) => (Math.abs(c.x - centre(w)) < Math.abs(cols[b].x - centre(w)) ? i : b), 0);
+const nearest = (cols: { x: number }[], w: Word) =>
+  cols.reduce((b, c, i) => (Math.abs(c.x - centre(w)) < Math.abs(cols[b].x - centre(w)) ? i : b), 0);
 const minutes = (t: string) => {
   const m = TIME.exec(t)!;
   return +m[1] * 60 + +m[2];
@@ -69,15 +72,23 @@ export function parsePage(words: Word[]): ParsedPage | null {
   const weekend = rows.slice(0, linie + 1).some((r) => r.some((w) => /^Samstag,/.test(w.text)));
   // The label column ends where the word "Linie" ends; layouts differ between PDFs.
   const labelMax = rows[linie].find((w) => w.text === 'Linie')!.x1 + 3;
-  const cols = rows[linie].filter((w) => /^55\d$/.test(w.text) && w.x0 > labelMax).map((w) => ({ x: centre(w), line: w.text, codes: [] as string[] }));
+  const cols = rows[linie]
+    .filter((w) => /^55\d$/.test(w.text) && w.x0 > labelMax)
+    .map((w) => ({ x: centre(w), line: w.text, codes: [] as string[] }));
 
   // The restriction row sits between the header and the stop rows.
   const stopStart = rows.findIndex((r, i) => i > linie && r.some((w) => w.text === 'Hinweise'));
   for (let i = linie + 1; i < stopStart; i++) {
-    for (const w of rows[i]) if (w.x0 > labelMax && /^(S|F|SA|SoF|\d\d)$/.test(w.text)) cols[nearest(cols, w)].codes.push(w.text);
+    for (const w of rows[i])
+      if (w.x0 > labelMax && /^(S|F|SA|SoF|\d\d)$/.test(w.text)) cols[nearest(cols, w)].codes.push(w.text);
   }
 
-  const trips: ParsedTrip[] = cols.map((c) => ({ line: c.line, codes: c.codes, times: new Map(), arrivals: new Map() }));
+  const trips: ParsedTrip[] = cols.map((c) => ({
+    line: c.line,
+    codes: c.codes,
+    times: new Map(),
+    arrivals: new Map(),
+  }));
   const stops: string[] = [];
   for (const row of rows.slice(stopStart + 1)) {
     // 'h' and 't' are footnote marks printed before a time, not part of the stop name.

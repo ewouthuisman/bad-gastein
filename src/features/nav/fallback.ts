@@ -40,8 +40,19 @@ export function withValleyWalks(g: SkiGraph): SkiGraph {
     for (const b of valley) {
       if (a.id === b.id) continue;
       const lengthM = haversineM(a, b) * DETOUR;
-      const penaltyS = lengthM > WIDE_ACCESS_M ? (walkTime(a, b, lengthM) * (LONG_WALK_COST - 1)) : 0;
-      edges.push({ id: `F:${a.id}:${b.id}`, from: leaveId(a), to: b.id, kind: 'link', lengthM, penaltyS, geometry: [[a.lat, a.lng], [b.lat, b.lng]] });
+      const penaltyS = lengthM > WIDE_ACCESS_M ? walkTime(a, b, lengthM) * (LONG_WALK_COST - 1) : 0;
+      edges.push({
+        id: `F:${a.id}:${b.id}`,
+        from: leaveId(a),
+        to: b.id,
+        kind: 'link',
+        lengthM,
+        penaltyS,
+        geometry: [
+          [a.lat, a.lng],
+          [b.lat, b.lng],
+        ],
+      });
     }
   }
   return { ...g, edges: [...g.edges, ...edges] };
@@ -49,7 +60,10 @@ export function withValleyWalks(g: SkiGraph): SkiGraph {
 
 /** With the bus switched off it is still there, but only when it beats walking by a long way. */
 export function avoidingBus(g: SkiGraph): SkiGraph {
-  return { ...g, edges: g.edges.map((e) => (e.busRole === 'board' ? { ...e, penaltyS: (e.penaltyS ?? 0) + BUS_AVOID_S } : e)) };
+  return {
+    ...g,
+    edges: g.edges.map((e) => (e.busRole === 'board' ? { ...e, penaltyS: (e.penaltyS ?? 0) + BUS_AVOID_S } : e)),
+  };
 }
 
 /** Is a spot down in the valley (by a valley station or a bus stop, or away from every piste)? */

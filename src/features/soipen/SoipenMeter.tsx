@@ -19,10 +19,18 @@ function Gauge({ value }: { value: number }) {
         </linearGradient>
       </defs>
       <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#ffffff22" strokeWidth="16" strokeLinecap="round" />
-      <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="url(#soipen-grad)" strokeWidth="16" strokeLinecap="round"
-        strokeDasharray={`${(value / 100) * 251.3} 999`} />
+      <path
+        d="M20 100 A80 80 0 0 1 180 100"
+        fill="none"
+        stroke="url(#soipen-grad)"
+        strokeWidth="16"
+        strokeLinecap="round"
+        strokeDasharray={`${(value / 100) * 251.3} 999`}
+      />
       <circle cx={x} cy={y} r="9" fill="#fff" />
-      <text x="100" y="92" textAnchor="middle" fontSize="30" fontWeight="800" fill="currentColor">{value}%</text>
+      <text x="100" y="92" textAnchor="middle" fontSize="30" fontWeight="800" fill="currentColor">
+        {value}%
+      </text>
     </svg>
   );
 }
@@ -41,7 +49,9 @@ export function SoipenMeter() {
 
   return (
     <div className="card soipen">
-      <p className="muted" style={{ margin: 0 }}>Huidige groepsstatus</p>
+      <p className="muted" style={{ margin: 0 }}>
+        Huidige groepsstatus
+      </p>
       <h2 style={{ marginTop: 4 }}>{snapshot.mode.label}</h2>
       <Gauge value={snapshot.group} />
       <p className="soipen-line">“{groupLine}”</p>

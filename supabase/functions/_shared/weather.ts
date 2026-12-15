@@ -55,7 +55,8 @@ function parse(r: OpenMeteoDaily): DayForecast[] {
 export async function fetchWeather(fetchFn: typeof fetch = fetch, days = 5): Promise<Weather> {
   const { valley, summit } = WEATHER_POINTS;
   const params = new URLSearchParams({
-    daily: 'temperature_2m_max,temperature_2m_min,snowfall_sum,wind_speed_10m_max,cloud_cover_mean,precipitation_sum,sunshine_duration,weather_code',
+    daily:
+      'temperature_2m_max,temperature_2m_min,snowfall_sum,wind_speed_10m_max,cloud_cover_mean,precipitation_sum,sunshine_duration,weather_code',
     timezone: 'Europe/Vienna',
     forecast_days: String(days),
   });

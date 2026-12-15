@@ -8,7 +8,10 @@ import Module from 'node:module';
 const require = createRequire(import.meta.url);
 const ts6 = require.resolve('typescript-eslint-ts');
 const resolve = /** @type {any} */ (Module)._resolveFilename;
-/** @type {any} */ (Module)._resolveFilename = function (/** @type {string} */ request, /** @type {unknown[]} */ ...rest) {
+/** @type {any} */ (Module)._resolveFilename = function (
+  /** @type {string} */ request,
+  /** @type {unknown[]} */ ...rest
+) {
   return request === 'typescript' ? ts6 : resolve.call(this, request, ...rest);
 };
 
@@ -25,7 +28,10 @@ export default tseslint.config(
   {
     languageOptions: { ecmaVersion: 2022, globals: { ...globals.browser } },
     rules: {
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' },
+      ],
     },
   },
   {
