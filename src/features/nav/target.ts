@@ -76,8 +76,12 @@ export function targetForEdge(graph: SkiGraph, edgeId: string): NavTarget | null
   return build(graph, graph.edges.filter(same));
 }
 
-/** The lift or piste behind a row of the lift status list, on the mountain where most of it lies. */
-export function targetForStatus(graph: SkiGraph, statusId: string): NavTarget | null {
+/**
+ * The lift or piste behind a row of the lift status list, on the mountain where most of it lies. Row ids carry a
+ * "lift:" or "piste:" prefix that the graph's status ids do not.
+ */
+export function targetForStatus(graph: SkiGraph, rowId: string): NavTarget | null {
+  const statusId = rowId.replace(/^(lift|piste):/, '');
   const edges = graph.edges.filter((x) => x.statusId === statusId && (x.kind === 'lift' || x.kind === 'piste'));
   if (!edges.length) return null;
   const count = new Map<string | undefined, number>();

@@ -48,6 +48,9 @@ describe('nav targets', () => {
     expect(targetForStatus(graph, '3')!.ends.dal.value).toBe('node:D');
     expect(targetForStatus(graph, 'testbahn')!.kind).toBe('lift');
     expect(targetForStatus(graph, 'nope')).toBeNull();
+    // As the lift status table names them.
+    expect(targetForStatus(graph, 'lift:testbahn')!.title).toBe('Testbahn');
+    expect(targetForStatus(graph, 'piste:3')!.kind).toBe('piste');
   });
 
   it('links to the map with the chosen end', () => {
