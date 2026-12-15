@@ -35,10 +35,11 @@ pas na ✅ gebeurt het. Een kaart die je 30 minuten laat liggen verloopt.
 - **Huisinfo aanvullen:** Soipie-tab → onderaan *Het huis* openklappen → *Bewerken* bij een blok. Alles met `[PLACEHOLDER]` moet nog ingevuld worden.
   Zet de Booking-link in het blok *Boeking*; dan verschijnt de knop *Open in Booking*.
 - **Crazy 88 beoordelen:** Crazy 88-tab → *Beoordelen*. Daar kies je ook hoe er beoordeeld wordt:
-  *Handmatig* (standaard: een admin keurt elke foto goed of af; admins krijgen een melding bij elke nieuwe foto),
-  *AI* (Gemini bekijkt de foto; is hij zeker van zijn zaak, dan telt hij meteen, anders komt hij bij jullie terecht met de
-  uitleg van de AI erbij — de AI keurt nooit zelf af) of *Vertrouwen* (telt meteen, jullie keuren achteraf af wat niet klopt).
+  *AI* (standaard: Gemini bekijkt de foto; is hij zeker van zijn zaak, dan telt hij meteen, anders komt hij bij jullie
+  terecht met de uitleg van de AI erbij, met een melding — de AI keurt nooit zelf af), *Handmatig* (een admin keurt elke
+  foto goed of af; admins krijgen een melding bij elke nieuwe foto) of *Vertrouwen* (telt meteen, jullie keuren achteraf af wat niet klopt).
   Wisselen kan op elk moment. Opdrachten (titel, punten, minimum aantal mensen) pas je aan via *Bewerken* in een opdracht.
+  Zonder `GEMINI_API_KEY` (of als Gemini niet antwoordt) komt elke foto gewoon bij de admins terecht.
   De AI-check draait in de edge function `crazy88` (database-trigger, net als de besluit-meldingen) en gebruikt
   `GEMINI_API_KEY`; optioneel kies je met `CRAZY88_MODEL` een ander model. Zijn pogingen staan in het LLM-log onder `crazy88`.
 - **Besluiten:** in Planning bij een stemming op *Besluit* drukken. Iedereen krijgt een melding.

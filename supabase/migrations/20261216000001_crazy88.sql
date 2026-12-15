@@ -2,7 +2,7 @@
 -- punten van de opdracht; daaruit volgt het klassement. Hoe er beoordeeld wordt, kiest een admin in de app
 -- (app_config 'crazy88_review'):
 --   manual  een admin keurt elke inzending goed of af;
---   ai      de edge function crazy88 laat Gemini de foto bekijken: is die overtuigd, dan is hij goedgekeurd,
+--   ai      (standaard) de edge function crazy88 laat Gemini de foto bekijken: is die overtuigd, dan is hij goedgekeurd,
 --           anders blijft hij staan voor een admin (de AI keurt nooit af);
 --   trust   meteen goedgekeurd; een admin kan achteraf afkeuren.
 
@@ -42,7 +42,7 @@ create index on public.crazy88_submissions (task_id);
 create index on public.crazy88_submissions (status, created_at);
 create index on public.crazy88_participants (user_id);
 
-insert into public.app_config (key, value) values ('crazy88_review', 'manual') on conflict (key) do nothing;
+insert into public.app_config (key, value) values ('crazy88_review', 'ai') on conflict (key) do nothing;
 
 alter table public.crazy88_tasks enable row level security;
 alter table public.crazy88_submissions enable row level security;

@@ -13,7 +13,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000c3';
 
 select is((select count(*)::int from public.crazy88_tasks), 88, 'there are 88 tasks');
-select is((select value from public.app_config where key = 'crazy88_review'), 'manual', 'review is manual by default');
+select is((select value from public.app_config where key = 'crazy88_review'), 'ai', 'review is AI by default');
 
 -- As Anna (member) ----------------------------------------------------------------
 set local role authenticated;
