@@ -6,6 +6,7 @@ import { DIFFICULTY_LABELS, type Profile } from '../lib/types';
 import { NotificationsCard } from '../features/push/InstallGuide';
 import { screenReport } from '../lib/screenFit';
 import { ShareLocationCard } from '../features/location/ShareLocationCard';
+import { signOut } from './signOut';
 
 export const PALETTE = [
   '#ff6b6b',
@@ -101,7 +102,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
             Beheer
           </Link>
         )}
-        <button className="btn" type="button" onClick={() => supabase.auth.signOut()}>
+        <button className="btn" type="button" onClick={() => void signOut()}>
           Uitloggen
         </button>
       </div>
