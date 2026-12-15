@@ -22,6 +22,11 @@ function setPermissions(location: PermissionState, notification: NotificationPer
   g.Notification = { permission: notification };
 }
 
+/** The three tour screens come first; "Overslaan" goes straight to the questions. */
+async function skipTour() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Overslaan' }));
+}
+
 describe('PermissionsOnboarding', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -39,6 +44,7 @@ describe('PermissionsOnboarding', () => {
     shareNow.mockResolvedValue(true);
     subscribePush.mockResolvedValue({ ok: true });
     render(<PermissionsOnboarding />);
+    await skipTour();
     await userEvent.click(await screen.findByRole('button', { name: 'Locatie delen' }));
     expect(await screen.findByText('Locatie staat aan ✅')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Meldingen aanzetten' }));
@@ -66,6 +72,7 @@ describe('PermissionsOnboarding', () => {
   it('remembers "Later" too', async () => {
     setPermissions('prompt', 'default');
     render(<PermissionsOnboarding />);
+    await skipTour();
     await userEvent.click(await screen.findByRole('button', { name: 'Later' }));
     expect(localStorage.getItem('perm-onboarding-done')).toBe('1');
   });
@@ -74,6 +81,25 @@ describe('PermissionsOnboarding', () => {
     supported = false;
     setPermissions('prompt', 'default');
     render(<PermissionsOnboarding />);
+    await skipTour();
     expect(await screen.findByText(/op je beginscherm staat/)).toBeInTheDocument();
+  });
+
+  it('starts with a three-screen tour of the tabs, then asks the questions', async () => {
+    setPermissions('prompt', 'default');
+    render(<PermissionsOnboarding />);
+    expect(await screen.findByRole('heading', { name: 'Dit is de Kaart' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Volgende' }));
+    expect(screen.getByRole('heading', { name: 'Dit is Berg' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Terug' }));
+    expect(screen.getByRole('heading', { name: 'Dit is de Kaart' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Volgende' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Volgende' }));
+    expect(screen.getByRole('heading', { name: 'Dit is Soipie' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Scherm 3 van 3' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Aan de slag' }));
+    expect(await screen.findByRole('button', { name: 'Locatie delen' })).toBeInTheDocument();
+    // Not done until the questions are answered or put off.
+    expect(localStorage.getItem('perm-onboarding-done')).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { Suspense, useState, type ReactElement } from 'react';
-import { HashRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { TabBar } from './tabs/TabBar';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { LoginPage } from './auth/LoginPage';
@@ -42,12 +42,14 @@ function SignedInShell() {
   const { session, profile, loading } = useAuth();
   const [showProfile, setShowProfile] = useState(false);
   const [installOpen, setInstallOpen] = useState(shouldShowInstallBanner);
+  const { pathname } = useLocation();
   if (loading) return <div className="page muted">Laden…</div>;
   if (!session) return <Navigate to="/login" replace />;
   return (
     <LocationProvider>
       <div className="shell">
-        <main className="content">
+        {/* A fresh <main> per tab: the new tab fades in and starts at the top, not at the last tab's scroll. */}
+        <main className="content tab-view" key={pathname}>
           <Outlet />
         </main>
         <TabBar />

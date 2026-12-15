@@ -3,17 +3,19 @@ import { useMyLocation } from '../location/LocationProvider';
 import { pushSupported, subscribePush } from '../push/subscribe';
 import { locationPermission, markOnboardingDone, notificationPermission, onboardingDone } from './prefs';
 import { Overlay } from '../../lib/Overlay';
+import { OnboardingTour } from './OnboardingTour';
 
 type Step = 'todo' | 'busy' | 'on' | 'off';
 
 /**
- * Asked once, at the first start: share location and allow notifications. Browsers only show their own
+ * Shown once, at the first start: a short tour of the tabs, then share location and allow notifications. Browsers only show their own
  * permission prompt after a tap, so each is a button. The answers are remembered on this device and the
  * screen never comes back, also not after an update.
  */
 export function PermissionsOnboarding() {
   const { shareNow } = useMyLocation();
   const [open, setOpen] = useState(false);
+  const [touring, setTouring] = useState(true);
   const [loc, setLoc] = useState<Step>('todo');
   const [push, setPush] = useState<Step>('todo');
   const canPush = pushSupported();
@@ -24,7 +26,8 @@ export function PermissionsOnboarding() {
     void locationPermission().then((l) => {
       if (!live) return;
       const n = notificationPermission();
-      // Both already decided (an earlier version, or set in the phone's settings): nothing to ask.
+      // Both already decided: almost always someone who used the app before this screen existed. They know the
+      // tabs already, so no tour either.
       if (l !== 'prompt' && l !== 'unknown' && n !== 'default') {
         markOnboardingDone();
         return;
@@ -46,6 +49,13 @@ export function PermissionsOnboarding() {
     markOnboardingDone();
     setOpen(false);
   }
+
+  if (touring)
+    return (
+      <Overlay>
+        <OnboardingTour onDone={() => setTouring(false)} />
+      </Overlay>
+    );
 
   async function askLocation() {
     setLoc('busy');
