@@ -53,12 +53,15 @@ export function LiftStatus({
   now,
   graph,
   onRoute,
+  onShowDescent,
 }: {
   items: LiftStatusRow[];
   now: Date;
   graph?: SkiGraph | null;
   /** Called with a lift or piste to route to (tap the route icon, or press and hold its row). */
   onRoute?: (target: NavTarget, open: Open) => void;
+  /** Called with a descent that was tapped, to show the whole way down on a map. */
+  onShowDescent?: (descent: Descent, title: string) => void;
 }) {
   const table = useMemo(() => (graph ? buildLiftTable(graph) : []), [graph]);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -137,7 +140,7 @@ export function LiftStatus({
   for (const r of rows) byArea.set(r.area, [...(byArea.get(r.area) ?? []), r]);
   const areas = [...byArea.keys()].sort((a, b) => areaRank(a) - areaRank(b) || a.localeCompare(b, 'nl'));
 
-  const ctx: Ctx = { graph: graph ?? null, onRoute, pisteOpen, descentOpen, openOf, statusName };
+  const ctx: Ctx = { graph: graph ?? null, onRoute, onShowDescent, pisteOpen, descentOpen, openOf, statusName };
 
   return (
     <div className="card">
@@ -158,6 +161,7 @@ export function LiftStatus({
       {table.length > 0 && (
         <p className="muted lift-hint">
           Tik op een lift voor de afdalingen vanaf boven. Langste afdaling: de langste die nu open is.
+          {onShowDescent && ' Tik op een afdaling om hem op de kaart te zien.'}
           {onRoute && ' Route erheen: het pijltje, of houd de rij vast.'}
         </p>
       )}
@@ -212,6 +216,7 @@ export function LiftStatus({
 interface Ctx {
   graph: SkiGraph | null;
   onRoute?: (target: NavTarget, open: Open) => void;
+  onShowDescent?: (descent: Descent, title: string) => void;
   pisteOpen: (leg: Leg) => Open;
   descentOpen: (d: Descent) => Open;
   openOf: (id: string) => Open;
@@ -283,7 +288,7 @@ function LiftTableRow({
       {expanded && lift && (
         <tr className="descents-row">
           <td colSpan={7}>
-            <Descents lift={lift} ctx={ctx} />
+            <Descents lift={lift} liftName={row.name} ctx={ctx} />
           </td>
         </tr>
       )}
@@ -291,7 +296,7 @@ function LiftTableRow({
   );
 }
 
-function Descents({ lift, ctx }: { lift: LiftRow; ctx: Ctx }) {
+function Descents({ lift, liftName, ctx }: { lift: LiftRow; liftName: string; ctx: Ctx }) {
   const [all, setAll] = useState(false);
   const list = all ? lift.descents : lift.descents.slice(0, FIRST_DESCENTS);
   return (
@@ -299,8 +304,9 @@ function Descents({ lift, ctx }: { lift: LiftRow; ctx: Ctx }) {
       {list.map((d, i) => (
         <table
           key={i}
-          className={`descent ${accent(ctx.descentOpen(d))}`}
+          className={`descent ${accent(ctx.descentOpen(d))}${ctx.onShowDescent ? ' can-show' : ''}`}
           aria-label={`Afdaling naar ${destText(d.to, ctx)}`}
+          onClick={() => ctx.onShowDescent?.(d, `${liftName} → ${destText(d.to, ctx)}`)}
         >
           <colgroup>
             <col className="c-piste" />
@@ -355,7 +361,12 @@ function LegRow({ leg, next, to, ctx }: { leg: Leg; next?: Leg; to: Destination;
   const route = target ? () => ctx.onRoute!(target, open) : null;
   const press = useLongPress(() => route?.());
   return (
-    <tr className={`leg-row ${accent(open)}`} {...(route ? press.handlers : {})}>
+    <tr
+      className={`leg-row ${accent(open)}`}
+      {...(route ? press.handlers : {})}
+      // A long press routes to this piste; it is no tap on the descent.
+      onClickCapture={(e) => press.fired() && e.stopPropagation()}
+    >
       <td className="leg-piste">
         <PisteSign leg={leg} open={open} />
         {leg.name && leg.name !== leg.ref && <span className="leg-name">{leg.name}</span>}

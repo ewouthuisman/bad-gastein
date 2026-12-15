@@ -104,6 +104,27 @@ describe('LiftStatus', () => {
     vi.useRealTimers();
   });
 
+  it('shows a tapped descent on the map: all its edges, top to bottom', async () => {
+    const onShowDescent = vi.fn();
+    const onRoute = vi.fn();
+    render(<LiftStatus now={now} items={items} graph={graph} onRoute={onRoute} onShowDescent={onShowDescent} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Hohe Scharte Bahn' }));
+    const first = screen.getAllByRole('table', { name: /^Afdaling naar/ })[0];
+    await userEvent.click(within(first).getByText('Totaal'));
+    expect(onShowDescent).toHaveBeenCalledTimes(1);
+    const [descent, title] = onShowDescent.mock.calls[0];
+    expect(title).toMatch(/^Hohe Scharte Bahn → /);
+    const byId = new Map(graph.edges.map((e) => [e.id, e]));
+    const edges = descent.edgeIds.map((id: string) => byId.get(id)!);
+    expect(edges.every(Boolean)).toBe(true);
+    // One unbroken way down: each edge starts where the one before it ends.
+    for (let i = 1; i < edges.length; i++) expect(edges[i].from).toBe(edges[i - 1].to);
+    // The route arrow on a piste routes there, without also opening the map.
+    fireEvent.click(within(first).getAllByRole('button', { name: /^Route naar piste/ })[0]);
+    expect(onRoute).toHaveBeenCalled();
+    expect(onShowDescent).toHaveBeenCalledTimes(1);
+  });
+
   it('says the status is unknown without data', () => {
     render(<LiftStatus now={now} items={[]} />);
     expect(screen.getByText('Liftstatus onbekend — bekijk de officiële status.')).toBeInTheDocument();
