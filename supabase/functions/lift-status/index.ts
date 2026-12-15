@@ -1,13 +1,13 @@
-// Every 15 minutes during lift hours, only from the day before the trip until its last day: read the open/closed lifts and slopes from gastein.com's piste-map page.
+// Every 15 minutes during lift hours, from now until the last trip day (so the Berg tab is live before the trip too): read the open/closed lifts and slopes from gastein.com's piste-map page.
 import { adminClient, isInternal, json } from '../_shared/supabase.ts';
-import { inTrip, viennaTime } from '../_shared/time.ts';
+import { tripDays, viennaDate, viennaTime } from '../_shared/time.ts';
 import { parseLiftStatus, STATUS_PAGE } from './parse.ts';
 
 Deno.serve(async (req) => {
   if (!(await isInternal(req))) return json({ error: 'forbidden' }, 403);
   const force = new URL(req.url).searchParams.get('force') === '1';
-  // Outside the trip nobody looks at the Berg tab: do not scrape gastein.com all season. `force=1` still works for a test.
-  if (!force && !inTrip(new Date(), { before: 1 })) return json({ skipped: 'outside the trip' });
+  // After the trip nobody looks at the Berg tab: stop scraping gastein.com. `force=1` still works for a test.
+  if (!force && viennaDate(new Date()) > tripDays().at(-1)!.date) return json({ skipped: 'after the trip' });
   const { h, m } = viennaTime(new Date());
   const minutes = h * 60 + m;
   if (!force && (minutes < 7 * 60 + 30 || minutes > 17 * 60 + 30)) return json({ skipped: 'outside lift hours' });

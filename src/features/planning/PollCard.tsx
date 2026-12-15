@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { tally, type TallyVote } from './tally';
 import type { AppPlace } from '../map/places';
 import type { PlaceKind } from '../nav/types';
@@ -57,6 +57,39 @@ export const POLL_TITLE: Record<PollKind, string> = {
   dinner_place: 'Waar eten we vanavond?',
 };
 
+const LONG_PRESS_MS = 500;
+
+/** The page a long press on a place offers to open: its own website, else its Google Maps page. */
+export const placeSite = (p: AppPlace): string | undefined => safeUrl(p.website) ?? safeUrl(p.google?.mapsUri);
+
+/**
+ * Tap proposes a place; holding it ~half a second asks to open its website instead. Moving the finger (scrolling
+ * the list) cancels the press, and the click that follows a long press is swallowed so it does not also propose.
+ */
+function useLongPress(onLong: (p: AppPlace) => void) {
+  const timer = useRef<number | undefined>(undefined);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const fired = useRef(false);
+  const cancel = () => { window.clearTimeout(timer.current); start.current = null; };
+  return (p: AppPlace) => ({
+    onPointerDown: (e: PointerEvent) => {
+      fired.current = false;
+      start.current = { x: e.clientX, y: e.clientY };
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => { fired.current = true; start.current = null; onLong(p); }, LONG_PRESS_MS);
+    },
+    onPointerMove: (e: PointerEvent) => {
+      if (start.current && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 10) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerLeave: cancel,
+    onPointerCancel: cancel,
+    onContextMenu: (e: MouseEvent) => e.preventDefault(),
+    /** True when this click ends a long press and must be ignored. */
+    wasLong: () => { const f = fired.current; fired.current = false; return f; },
+  });
+}
+
 const PLACE_KIND: Partial<Record<PollKind, PlaceKind>> = {
   lunch_place: 'restaurant',
   apres_place: 'apres',
@@ -70,6 +103,8 @@ export function PollCard(props: PollCardProps) {
   const [newName, setNewName] = useState('');
   const [link, setLink] = useState('');
   const [query, setQuery] = useState('');
+  const [siteOf, setSiteOf] = useState<AppPlace | null>(null);
+  const press = useLongPress((p) => setSiteOf(p));
   const placeKind = PLACE_KIND[poll.kind];
   const rows = tally(options, votes, names);
   const resetBtn = isAdmin && !embedded && (
@@ -172,18 +207,22 @@ export function PollCard(props: PollCardProps) {
               {groups.map((g) => (
                 <section key={g.cuisine} aria-label={g.cuisine}>
                   <h3>{g.cuisine}</h3>
-                  {g.places.map(({ place: p, walk }) => (
-                    <button key={p.id} type="button" className="place-row" aria-label={p.name}
-                      onClick={() => { props.onPropose({ place: p }); setPicking(false); }}>
+                  {g.places.map(({ place: p, walk }) => {
+                    const { wasLong, ...handlers } = press(p);
+                    return (
+                    <button key={p.id} type="button" className="place-row" aria-label={p.name} {...handlers}
+                      onClick={() => { if (wasLong()) return; props.onPropose({ place: p }); setPicking(false); }}>
                       <span className="name">{p.name}</span>
                       <span className="rating">{formatRating(p)}</span>
                       <span className="walk">{walk ? formatWalk(walk) : '–'}</span>
                     </button>
-                  ))}
+                    );
+                  })}
                 </section>
               ))}
               {!groups.length && <p className="muted">Geen plekken gevonden.</p>}
             </div>
+            {groups.length > 0 && <p className="muted small-hint">Tik om voor te stellen, houd vast voor de website.</p>}
             <label className="field">Nieuwe plek<input value={newName} onChange={(e) => setNewName(e.target.value)} /></label>
             <label className="field">Link (optioneel)<input value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" /></label>
             <div className="row">
@@ -193,6 +232,30 @@ export function PollCard(props: PollCardProps) {
               </button>
               <button type="button" className="btn" onClick={() => setPicking(false)}>Annuleren</button>
             </div>
+          </div>
+        </Overlay>
+      )}
+
+      {siteOf && (
+        <Overlay onClose={() => setSiteOf(null)}>
+          <div className="card" role="dialog" aria-label="Naar de website">
+            <h2>{siteOf.name}</h2>
+            {placeSite(siteOf) ? (
+              <>
+                <p>{safeUrl(siteOf.website) ? 'Wil je naar de website?' : 'Geen eigen website bekend. Wil je naar Google Maps?'}</p>
+                <div className="row">
+                  <a className="btn primary" href={placeSite(siteOf)} target="_blank" rel="noreferrer" onClick={() => setSiteOf(null)}>
+                    {safeUrl(siteOf.website) ? 'Naar de website' : 'Naar Google Maps'}
+                  </a>
+                  <button type="button" className="btn" onClick={() => setSiteOf(null)}>Annuleren</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="muted">Van deze plek is geen website bekend.</p>
+                <div className="row"><button type="button" className="btn" onClick={() => setSiteOf(null)}>Sluiten</button></div>
+              </>
+            )}
           </div>
         </Overlay>
       )}
