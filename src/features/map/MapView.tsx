@@ -19,8 +19,11 @@ export interface MapViewProps {
   onSelectPerson?: (id: string) => void;
   /** A piste or lift tapped on the map, by edge id. */
   onSelectEdge?: (id: string) => void;
-  /** Navigation: an arrow for you, pointing where you are heading. */
-  me?: { lat: number; lng: number; bearing: number } | null;
+  /**
+   * Navigation: an arrow for you, pointing where you are heading. With `compass` the bearing is where the phone
+   * points, shown with a beam.
+   */
+  me?: { lat: number; lng: number; bearing: number; compass?: boolean } | null;
   /** Keep the map on `me`, turned to its heading and tilted, instead of on the whole route. */
   follow?: boolean;
   /** The user moved the map by hand while following. */
@@ -79,6 +82,7 @@ export function MapView({
   const handlers = useRef({ onSelectPlace, onSelectPerson, onSelectEdge, onFollowBreak });
   handlers.current = { onSelectPlace, onSelectPerson, onSelectEdge, onFollowBreak };
   const marker = useRef<maplibregl.Marker | null>(null);
+  const lastAt = useRef<{ lat: number; lng: number; follow: boolean } | null>(null);
   const following = follow && !!me;
 
   useEffect(() => {
@@ -257,24 +261,35 @@ export function MapView({
       const dot = document.createElement('div');
       dot.className = 'nav-me';
       dot.innerHTML =
-        '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#fff"/><path d="M20 7 L30 31 L20 25 L10 31 Z" fill="#1a73e8"/></svg>';
+        '<svg viewBox="0 0 80 80" width="80" height="80" aria-hidden="true">' +
+        '<defs><radialGradient id="nav-beam" cx="40" cy="40" r="40" gradientUnits="userSpaceOnUse">' +
+        '<stop offset="0.3" stop-color="#1a73e8" stop-opacity="0.55"/><stop offset="1" stop-color="#1a73e8" stop-opacity="0"/>' +
+        '</radialGradient></defs>' +
+        '<path class="nav-me-beam" d="M40 40 L24 2 A40 40 0 0 1 56 2 Z" fill="url(#nav-beam)"/>' +
+        '<circle cx="40" cy="40" r="17" fill="#fff"/><path d="M40 27 L50 51 L40 45 L30 51 Z" fill="#1a73e8"/></svg>';
       marker.current = new maplibregl.Marker({ element: dot, rotationAlignment: 'map', pitchAlignment: 'map' })
         .setLngLat([me.lng, me.lat])
         .addTo(m);
     }
     marker.current.setLngLat([me.lng, me.lat]).setRotation(me.bearing);
+    marker.current.getElement().classList.toggle('compass', !!me.compass);
+    // Only the phone turned: a short, even turn, as the compass sends many small ones.
+    const prev = lastAt.current;
+    const turnedOnly = !!prev && prev.follow === follow && prev.lat === me.lat && prev.lng === me.lng;
+    lastAt.current = { lat: me.lat, lng: me.lng, follow };
     if (follow)
       m.easeTo({
         center: [me.lng, me.lat],
         bearing: me.bearing,
         zoom: Math.max(m.getZoom(), 16),
         pitch: 50,
-        duration: 900,
+        duration: turnedOnly ? 200 : 900,
+        easing: turnedOnly ? (t) => t : undefined,
         offset: [0, 90],
       });
     // Only a new position, heading or follow mode moves the marker, not a new `me` object with the same values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, me?.lat, me?.lng, me?.bearing, follow]);
+  }, [ready, me?.lat, me?.lng, me?.bearing, me?.compass, follow]);
 
   useEffect(
     () => () => {

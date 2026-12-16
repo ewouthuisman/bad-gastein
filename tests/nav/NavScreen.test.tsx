@@ -85,4 +85,14 @@ describe('NavScreen', () => {
     );
     expect(screen.getByText('📍 Wachten op je locatie…')).toBeInTheDocument();
   });
+
+  it('turns the compass off and on from its button', async () => {
+    localStorage.removeItem('nav-compass');
+    render(
+      <NavScreen plan={plan} replan={vi.fn()} position={null} graph={null} places={[]} people={[]} onClose={vi.fn()} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Kompas uit' }));
+    expect(localStorage.getItem('nav-compass')).toBe('0');
+    expect(screen.getByRole('button', { name: 'Kompas aan' })).toHaveAttribute('aria-pressed', 'false');
+  });
 });
