@@ -4,6 +4,7 @@ import { MapView } from '../map/LazyMapView';
 import type { AppPlace } from '../map/places';
 import type { MapPerson } from '../map/layers';
 import type { MyPosition } from '../location/useLocationSharing';
+import { requestCompass, turn, useCompass } from './compass';
 import { bearing, cumulative, distanceLabel, guidanceAt, pointAt, progressOn, STEP_ICON } from './guidance';
 import type { Plan } from './plan';
 import type { SkiGraph } from './types';
@@ -23,16 +24,38 @@ export interface NavScreenProps {
 }
 
 const VOICE_PREF = 'nav-voice';
+const COMPASS_PREF = 'nav-compass';
+/** Facing further than this from the way to go: a hint to turn. */
+const TURN_HINT_DEG = 50;
 /** Further than this from the route (or the GPS accuracy, when worse) counts as off the route. */
 const OFF_ROUTE_M = 50;
 const REPLAN_EVERY_MS = 15_000;
 
-function voicePref(): boolean {
+function pref(key: string): boolean {
   try {
-    return localStorage.getItem(VOICE_PREF) !== '0';
+    return localStorage.getItem(key) !== '0';
   } catch {
     return true;
   }
+}
+
+function savePref(key: string, on: boolean) {
+  try {
+    localStorage.setItem(key, on ? '1' : '0');
+  } catch {
+    /* preference not saved */
+  }
+}
+
+/** Whether navigation uses the compass (on unless turned off). */
+export const compassWanted = () => pref(COMPASS_PREF);
+
+/** Which way to turn, facing `heading`, to face `want`; null when you already face about that way. */
+export function turnHint(heading: number, want: number): string | null {
+  const d = turn(heading, want);
+  if (Math.abs(d) < TURN_HINT_DEG) return null;
+  if (Math.abs(d) > 135) return '↩︎ Draai je om';
+  return d > 0 ? '↱ Draai naar rechts' : '↰ Draai naar links';
 }
 
 function speak(text: string) {
@@ -53,7 +76,10 @@ const hhmmOf = (d: Date) => d.toLocaleTimeString('nl-NL', { hour: '2-digit', min
 export function NavScreen({ plan: initial, replan, position, graph, places, people, onClose, now }: NavScreenProps) {
   const [plan, setPlan] = useState(initial);
   const [follow, setFollow] = useState(true);
-  const [voice, setVoice] = useState(voicePref);
+  const [voice, setVoice] = useState(() => pref(VOICE_PREF));
+  const [compassOn, setCompassOn] = useState(() => pref(COMPASS_PREF));
+  const [compassDenied, setCompassDenied] = useState(false);
+  const heading = useCompass(compassOn && !compassDenied);
   const [showSteps, setShowSteps] = useState(false);
   const [rerouted, setRerouted] = useState(false);
   const along = useRef(0);
@@ -130,15 +156,25 @@ export function NavScreen({ plan: initial, replan, position, graph, places, peop
     };
   }, [onClose]);
 
-  // You on the route (snapped when close), pointing the way the route goes.
-  const me = useMemo(() => {
+  // The way to go from here: along the route, or back to it when off it.
+  const way = useMemo(() => {
     if (!position || !guide.line.length) return null;
     const here = offRoute ? position : pointAt(guide.line, cum, alongM);
     const ahead = pointAt(guide.line, cum, alongM + 40);
     const from = pointAt(guide.line, cum, Math.max(0, alongM - 5));
     const b = offRoute ? bearing(position, pointAt(guide.line, cum, alongM)) : bearing(from, ahead);
-    return { lat: here.lat, lng: here.lng, bearing: Math.round(b) };
+    return { here, bearing: Math.round(b) };
   }, [position, guide, cum, alongM, offRoute]);
+
+  // You on the route (snapped when close), pointing where the phone points; without a compass, the way to go.
+  const me = useMemo(
+    () => way && { lat: way.here.lat, lng: way.here.lng, bearing: heading ?? way.bearing, compass: heading != null },
+    [way, heading],
+  );
+  const hint =
+    way && heading != null && !g.arrived && g.current?.kind !== 'lift' && g.current?.kind !== 'bus'
+      ? turnHint(heading, way.bearing)
+      : null;
 
   const share = guide.lengthM ? g.remainingM / guide.lengthM : 0;
   const minutesLeft = Math.max(0, Math.round(plan.route.minutes * share));
@@ -198,6 +234,12 @@ export function NavScreen({ plan: initial, replan, position, graph, places, peop
         {!position && <div className="nav-chip">📍 Wachten op je locatie…</div>}
         {offRoute && !rerouted && <div className="nav-chip warn">Je bent van de route af</div>}
         {rerouted && <div className="nav-chip">Route opnieuw berekend</div>}
+        {hint && (
+          <div className="nav-chip turn" aria-live="polite">
+            {hint}
+          </div>
+        )}
+        {compassDenied && <div className="nav-chip">🧭 Kompas niet toegestaan</div>}
       </div>
 
       {!follow && me && (
@@ -247,14 +289,26 @@ export function NavScreen({ plan: initial, replan, position, graph, places, peop
                   /* no voice */
                 }
               }
-              try {
-                localStorage.setItem(VOICE_PREF, v ? '1' : '0');
-              } catch {
-                /* preference not saved */
-              }
+              savePref(VOICE_PREF, v);
             }}
           >
             {voice ? '🔊' : '🔇'}
+          </button>
+          <button
+            type="button"
+            className="nav-round"
+            aria-label={compassOn ? 'Kompas uit' : 'Kompas aan'}
+            aria-pressed={compassOn && !compassDenied}
+            onClick={() => {
+              const v = !(compassOn && !compassDenied);
+              setCompassOn(v);
+              savePref(COMPASS_PREF, v);
+              setCompassDenied(false);
+              // Asked straight from the tap: the iPhone only shows its question then.
+              if (v) void requestCompass().then((ok) => setCompassDenied(!ok));
+            }}
+          >
+            {compassOn && !compassDenied ? '🧭' : <span className="off">🧭</span>}
           </button>
         </div>
       </div>

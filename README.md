@@ -132,6 +132,10 @@ npm run dev
   van nu en de volgende, onderaan resterende tijd, afstand en aankomsttijd. Ben je twee GPS-metingen achter elkaar
   meer dan 50 m van de route, dan rekent hij opnieuw vanaf je locatie (hooguit elke 15 s). Gesproken aanwijzingen
   (aan/uit onderaan) en het scherm blijft aan zolang de browser dat toelaat.
+  Kompas (`src/features/nav/compass.ts`, 🧭 onderaan aan/uit): de pijl en de kaart draaien mee met waar de telefoon
+  naar wijst, met een lichtbundel in die richting; kijk je meer dan 50° de verkeerde kant op (niet in een lift of bus),
+  dan zegt een blauwe melding 'draai naar links/rechts' of 'draai je om'. Zonder kompas wijst de pijl de route op.
+  Op de iPhone vraagt Safari eenmaal toestemming, bij het tikken op *Start route* (of op 🧭).
 - Busdienstregeling vervangen: zet het PDF in `data/` (bijv. `data/linie-550-winter-2026-27.pdf`), draai `npx tsx scripts/build-bus.ts data/<bestand>.pdf` (vereist `pdftotext`, pakket `poppler-utils`) en commit het resultaat `public/data/bus.json`. Het wordt automatisch gedeployed; Soipie leest het na een push naar `main` binnen 6 uur van GitHub (geen nieuwe deploy van de functie nodig).
   Nu staat er Postbus lijn 550/553, dienstregeling vanaf 13-12-2026 (`data/linie-550-winter-2026-27.pdf`). De voetnoten
   (22 = alleen 19-12 t/m 26-02, 50/51 = zomer/winter, S/F = schooldag/schoolvrij, SA/SoF), de Salzburger schoolvakanties

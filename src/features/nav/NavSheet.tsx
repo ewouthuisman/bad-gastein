@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { closedStatus } from './closedStatus';
 import { NavPanel } from './NavPanel';
-import { NavScreen, type NavScreenProps } from './NavScreen';
+import { compassWanted, NavScreen, type NavScreenProps } from './NavScreen';
+import { requestCompass } from './compass';
 import { StreetRouter } from './streets';
 import type { BusData } from './bus';
 import type { GEdge, SkiGraph } from './types';
@@ -95,7 +96,11 @@ export function NavSheet(p: NavSheetProps) {
             streets={streets}
             now={now}
             statusNote={stale ? 'Liftstatus is verouderd; de route houdt geen rekening met dichte liften.' : undefined}
-            onStart={(plan, replan) => setNavigating({ plan, replan })}
+            onStart={(plan, replan) => {
+              // From the tap on "Start route": the only moment the iPhone asks for the compass.
+              if (compassWanted()) void requestCompass();
+              setNavigating({ plan, replan });
+            }}
           />
         ) : (
           <p className="muted">Pistenetwerk laden…</p>

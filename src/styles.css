@@ -827,9 +827,20 @@ a {
   inset: 0;
 }
 .nav-me {
-  width: 40px;
-  height: 40px;
+  width: 80px;
+  height: 80px;
+  pointer-events: none;
+}
+.nav-me svg circle,
+.nav-me svg > path:last-child {
   filter: drop-shadow(0 2px 4px #0006);
+}
+/* The beam shows where the phone points; only with a compass. */
+.nav-me-beam {
+  display: none;
+}
+.nav-me.compass .nav-me-beam {
+  display: inline;
 }
 .nav-top {
   position: absolute;
@@ -900,6 +911,17 @@ a {
 }
 .nav-chip.warn {
   background: #7a2626;
+}
+.nav-chip.turn {
+  background: #1a73e8;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  padding: 8px 16px;
+}
+.nav-round .off {
+  opacity: 0.35;
+  filter: grayscale(1);
 }
 .nav-recenter {
   position: absolute;
