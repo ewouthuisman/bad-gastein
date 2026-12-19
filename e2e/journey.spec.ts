@@ -97,16 +97,15 @@ async function swipe(target: Locator, dx: number) {
     const r = el.getBoundingClientRect();
     const x = r.left + r.width / 2;
     const y = r.top + Math.min(r.height / 2, 200);
-    const touch = (cx: number) => new Touch({ identifier: 1, target: el, clientX: cx, clientY: y });
-    const fire = (type: string, cx: number) =>
-      el.dispatchEvent(
-        new TouchEvent(type, {
-          bubbles: true,
-          cancelable: true,
-          touches: type === 'touchend' ? [] : [touch(cx)],
-          changedTouches: [touch(cx)],
-        }),
-      );
+    // A plain event with touch lists: WebKit outside a real phone has no Touch constructor. React only reads
+    // touches and changedTouches.
+    const touch = (cx: number) => ({ identifier: 1, target: el, clientX: cx, clientY: y });
+    const fire = (type: string, cx: number) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'touches', { value: type === 'touchend' ? [] : [touch(cx)] });
+      Object.defineProperty(e, 'changedTouches', { value: [touch(cx)] });
+      el.dispatchEvent(e);
+    };
     fire('touchstart', x);
     for (let i = 1; i <= 5; i++) fire('touchmove', x + (dx * i) / 5);
     fire('touchend', x + dx);
