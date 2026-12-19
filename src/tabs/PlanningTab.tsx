@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
+import { Slicer } from '../lib/Slicer';
+import { SwipePane } from '../lib/SwipePane';
 import { defaultTripDay, tripDays } from '../lib/time';
 import { usePlanning } from '../features/planning/usePlanning';
 import { PollCard, type Poll, type PollKind } from '../features/planning/PollCard';
@@ -98,87 +100,80 @@ export function PlanningTab() {
   return (
     <section className="page">
       <h1>Planning</h1>
-      <div className="day-strip" role="tablist" aria-label="Dagen">
-        {days.map((d) => (
-          <button
-            key={d.date}
-            type="button"
-            role="tab"
-            aria-selected={d.date === day}
-            className={`chip ${d.date === day ? 'on' : ''}`}
-            onClick={() => setDay(d.date)}
-          >
-            {d.label}
-          </button>
-        ))}
-      </div>
-      {planning.error && <p className="error">{planning.error}</p>}
-      {planning.votesWaiting && <p className="muted">📶 Je stem gaat mee zodra je weer bereik hebt.</p>}
+      <Slicer label="Dagen" items={days.map((d) => ({ key: d.date, label: d.label }))} value={day} onChange={setDay} />
+      <SwipePane
+        index={days.findIndex((d) => d.date === day)}
+        count={days.length}
+        onIndex={(i) => setDay(days[i].date)}
+      >
+        {planning.error && <p className="error">{planning.error}</p>}
+        {planning.votesWaiting && <p className="muted">📶 Je stem gaat mee zodra je weer bereik hebt.</p>}
 
-      {!current.isSkiDay && (
-        <div className="card">
-          <p>{renderPlaceholders(QUIET_DAY[day] ?? '')}</p>
-        </div>
-      )}
+        {!current.isSkiDay && (
+          <div className="card">
+            <p>{renderPlaceholders(QUIET_DAY[day] ?? '')}</p>
+          </div>
+        )}
 
-      {BLOCKS.filter(allowed).map((b) => {
-        const polls = b.kinds.map((k) => byKind.get(k)).filter(Boolean) as Poll[];
-        if (!polls.length) {
-          if (current.isSkiDay || !isAdmin) return null;
+        {BLOCKS.filter(allowed).map((b) => {
+          const polls = b.kinds.map((k) => byKind.get(k)).filter(Boolean) as Poll[];
+          if (!polls.length) {
+            if (current.isSkiDay || !isAdmin) return null;
+            return (
+              <div key={b.key} className="timeline-block muted">
+                <h2>
+                  {b.icon} {b.title}
+                </h2>
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => b.kinds.forEach((k) => void planning.addPoll(day, k))}
+                >
+                  Stemming toevoegen
+                </button>
+              </div>
+            );
+          }
+          if (b.group) {
+            return (
+              <PollGroup
+                key={b.key}
+                title={b.title}
+                icon={b.icon}
+                polls={polls}
+                decidable={b.group.decidable}
+                options={planning.options}
+                votes={planning.votes}
+                names={planning.names}
+                myUserId={userId}
+                isAdmin={isAdmin}
+                places={places}
+                area={area}
+                onVote={(pollId, o) => void planning.vote(userId, pollId, o)}
+                onDecide={(pollId, o) => void planning.decide(pollId, o)}
+                onUndecide={(pollId) => void planning.undecide(pollId)}
+                onReset={(pollId) => void planning.reset(pollId)}
+                onPropose={(poll, p) => void planning.propose(userId, poll, p)}
+                onRemoveOption={(o) => void planning.removeOption(o)}
+                onRoute={onRoute}
+              />
+            );
+          }
           return (
-            <div key={b.key} className="timeline-block muted">
+            <div key={b.key} className="timeline-block">
               <h2>
                 {b.icon} {b.title}
               </h2>
-              <button
-                type="button"
-                className="btn small"
-                onClick={() => b.kinds.forEach((k) => void planning.addPoll(day, k))}
-              >
-                Stemming toevoegen
-              </button>
+              {polls.map(card)}
             </div>
           );
-        }
-        if (b.group) {
-          return (
-            <PollGroup
-              key={b.key}
-              title={b.title}
-              icon={b.icon}
-              polls={polls}
-              decidable={b.group.decidable}
-              options={planning.options}
-              votes={planning.votes}
-              names={planning.names}
-              myUserId={userId}
-              isAdmin={isAdmin}
-              places={places}
-              area={area}
-              onVote={(pollId, o) => void planning.vote(userId, pollId, o)}
-              onDecide={(pollId, o) => void planning.decide(pollId, o)}
-              onUndecide={(pollId) => void planning.undecide(pollId)}
-              onReset={(pollId) => void planning.reset(pollId)}
-              onPropose={(poll, p) => void planning.propose(userId, poll, p)}
-              onRemoveOption={(o) => void planning.removeOption(o)}
-              onRoute={onRoute}
-            />
-          );
-        }
-        return (
-          <div key={b.key} className="timeline-block">
-            <h2>
-              {b.icon} {b.title}
-            </h2>
-            {polls.map(card)}
+        })}
+        {current.isSkiDay && (
+          <div className="timeline-block muted">
+            <h2>😴 Slapen</h2>
           </div>
-        );
-      })}
-      {current.isSkiDay && (
-        <div className="timeline-block muted">
-          <h2>😴 Slapen</h2>
-        </div>
-      )}
+        )}
+      </SwipePane>
     </section>
   );
 }

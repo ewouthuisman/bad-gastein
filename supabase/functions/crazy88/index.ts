@@ -1,11 +1,11 @@
 // Called by a database trigger on every new Crazy 88 submission and every change of its status.
-// New: in review mode 'ai' Gemini looks at the photo (and approves it when it is sure); whatever stays pending is
+// New: in review mode 'ai' Gemini looks at the photo (and approves or rejects it when it is sure); whatever stays pending is
 // announced to the admins. Status: the people on the submission hear that it was approved, the submitter that it was not.
 import { adminClient, json, setting } from '../_shared/supabase.ts';
 import { serve, requireInternal, parseBody, field } from '../_shared/http.ts';
 import { sendPush } from '../_shared/push.ts';
 import { GEMINI, logAttempt } from '../_shared/llm.ts';
-import { aiApproves, parseVerdict, reviewMode, verdictPrompt, type C88Task, type Verdict } from '../_shared/crazy88.ts';
+import { aiDecision, parseVerdict, reviewMode, verdictPrompt, type C88Task, type Verdict } from '../_shared/crazy88.ts';
 import type { Db } from '../_shared/db.ts';
 
 const URL_TAB = './#/crazy88';
@@ -87,7 +87,7 @@ serve(async (req) => {
   const db = adminClient();
   const { data: sub } = await db
     .from('crazy88_submissions')
-    .select('id, task_id, submitted_by, photo_path, note, status, review_note, reviewed_by')
+    .select('id, task_id, submitted_by, photo_path, note, status, review_note, reviewed_by, ai_note')
     .eq('id', id)
     .maybeSingle();
   if (!sub) return json({ skipped: 'gone' });
@@ -115,9 +115,12 @@ serve(async (req) => {
       return json({ notified: 'approved', ...res });
     }
     if (sub.status === 'rejected') {
+      // Rejected by the AI (no reviewer): its explanation is the reason, and an admin can still turn it round.
+      const byAi = !sub.reviewed_by && !!sub.ai_note;
+      const reason = sub.review_note ?? (byAi ? sub.ai_note : null);
       const res = await deps.sendPush(db, [sub.submitted_by], {
-        title: '📸 Crazy 88: afgekeurd',
-        body: `${label}${sub.review_note ? ` — ${sub.review_note}` : ''}`,
+        title: byAi ? '📸 Crazy 88: afgekeurd door de AI' : '📸 Crazy 88: afgekeurd',
+        body: `${label}${reason ? ` — ${reason}` : ''}${byAi ? ' Klopt dat niet? Vraag een admin.' : ''}`,
         url: URL_TAB,
       });
       return json({ notified: 'rejected', ...res });
@@ -144,18 +147,19 @@ serve(async (req) => {
     aiNote = verdict
       ? `${verdict.reason || (verdict.approved ? 'Ziet er goed uit.' : 'Twijfel.')} (${Math.round(verdict.confidence * 100)}% zeker)`
       : 'De AI kon de foto niet beoordelen.';
-    const approve = aiApproves(verdict);
-    // Only while still pending: an admin may have been quicker.
+    const decision = aiDecision(verdict);
+    // Only while still pending: an admin may have been quicker. reviewed_by stays empty: that is how the app tells
+    // an AI decision from an admin's, and shows it to the admins to overrule.
     await db
       .from('crazy88_submissions')
       .update({
         ai_note: aiNote,
-        ...(approve ? { status: 'approved', reviewed_at: new Date().toISOString() } : {}),
+        ...(decision ? { status: decision, reviewed_at: new Date().toISOString() } : {}),
       })
       .eq('id', id)
       .eq('status', 'pending');
     // The status change calls this function again, which tells the people on it.
-    if (approve) return json({ ai: 'approved' });
+    if (decision) return json({ ai: decision });
   }
 
   const admins = (profiles ?? []).filter((p) => p.role === 'admin').map((p) => p.id as string);

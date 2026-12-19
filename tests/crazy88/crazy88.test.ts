@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aiApproves,
+  aiDecision,
   parseVerdict,
   reviewMode,
   standings,
@@ -90,11 +90,12 @@ describe('AI verdict', () => {
     expect(parseVerdict('{"zekerheid": 0.9}')).toBeNull();
   });
 
-  it('approves only a sure yes; never rejects on its own', () => {
-    expect(aiApproves({ approved: true, confidence: 0.9, reason: '' })).toBe(true);
-    expect(aiApproves({ approved: true, confidence: 0.5, reason: '' })).toBe(false);
-    expect(aiApproves({ approved: false, confidence: 1, reason: '' })).toBe(false);
-    expect(aiApproves(null)).toBe(false);
+  it('approves a sure yes, rejects only a very sure no, and leaves doubt to an admin', () => {
+    expect(aiDecision({ approved: true, confidence: 0.9, reason: '' })).toBe('approved');
+    expect(aiDecision({ approved: true, confidence: 0.5, reason: '' })).toBeNull();
+    expect(aiDecision({ approved: false, confidence: 1, reason: '' })).toBe('rejected');
+    expect(aiDecision({ approved: false, confidence: 0.8, reason: '' })).toBeNull();
+    expect(aiDecision(null)).toBeNull();
   });
 
   it('tells the model the task, the people and how many are needed', () => {

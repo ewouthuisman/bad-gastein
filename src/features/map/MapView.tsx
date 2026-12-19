@@ -284,7 +284,9 @@ export function MapView({
         zoom: Math.max(m.getZoom(), 16),
         pitch: 50,
         duration: turnedOnly ? 200 : 900,
-        easing: turnedOnly ? (t) => t : undefined,
+        // Leave `easing` out rather than undefined: maplibre copies the key over its default and then calls it
+        // ("this._easeOptions.easing is not a function").
+        ...(turnedOnly ? { easing: (t: number) => t } : {}),
         offset: [0, 90],
       });
     // Only a new position, heading or follow mode moves the marker, not a new `me` object with the same values.

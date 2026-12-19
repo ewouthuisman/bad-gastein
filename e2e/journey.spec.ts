@@ -91,6 +91,28 @@ function setup() {
   return backend;
 }
 
+/** A sideways finger swipe over `target` (negative dx: to the left, i.e. to the next item). */
+async function swipe(target: Locator, dx: number) {
+  await target.evaluate((el, dx) => {
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + Math.min(r.height / 2, 200);
+    const touch = (cx: number) => new Touch({ identifier: 1, target: el, clientX: cx, clientY: y });
+    const fire = (type: string, cx: number) =>
+      el.dispatchEvent(
+        new TouchEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          touches: type === 'touchend' ? [] : [touch(cx)],
+          changedTouches: [touch(cx)],
+        }),
+      );
+    fire('touchstart', x);
+    for (let i = 1; i <= 5; i++) fire('touchmove', x + (dx * i) / 5);
+    fire('touchend', x + dx);
+  }, dx);
+}
+
 async function logIn(page: Page, backend: Backend) {
   await backend.attach(page);
   // The "put it on your home screen" banner has its own unit tests; it would only stand in front of the welcome.
@@ -160,6 +182,16 @@ test('log in → map → vote → Soipie', async ({ page }) => {
     await expectReachable(page, dialog);
     for (const button of await dialog.getByRole('button').all()) await expectReachable(page, button);
     await page.keyboard.press('Escape');
+
+    // Swiping walks through the days: to the left the next day, to the right back.
+    const days = page.getByRole('tablist', { name: 'Dagen' }).getByRole('tab');
+    const chosen = () => days.evaluateAll((els) => els.findIndex((e) => e.getAttribute('aria-selected') === 'true'));
+    const at = await chosen();
+    const step = at === (await days.count()) - 1 ? -1 : 1;
+    await swipe(page.locator('.swipe-pane'), step === 1 ? -150 : 150);
+    await expect.poll(chosen).toBe(at + step);
+    await swipe(page.locator('.swipe-pane'), step === 1 ? 150 : -150);
+    await expect.poll(chosen).toBe(at);
   });
 
   await test.step('Berg: lift table', async () => {
@@ -249,6 +281,12 @@ test('log in → map → vote → Soipie', async ({ page }) => {
     await page.getByRole('button', { name: 'Sluiten' }).click();
     await tabs.getByRole('link', { name: /Planning/ }).click();
     await tabs.getByRole('link', { name: /Crazy 88/ }).click();
+    await expect(page.getByRole('tab', { name: 'Opdrachten' })).toHaveAttribute('aria-selected', 'true');
+    // A swipe to the left goes from Opdrachten to Klassement (and back to the right).
+    await swipe(page.locator('.swipe-pane'), -150);
+    await expect(page.getByRole('tab', { name: 'Klassement' })).toHaveAttribute('aria-selected', 'true');
+    await swipe(page.locator('.swipe-pane'), 150);
+    await expect(page.getByRole('tab', { name: 'Opdrachten' })).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('tab', { name: 'Klassement' }).click();
     const ranking = page.locator('.c88-ranking');
     await expect(ranking.locator('li')).toHaveCount(2);
