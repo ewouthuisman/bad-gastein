@@ -28,7 +28,9 @@ iemand anders had de opdracht al), dan zie je dat onderin.
 
 **Crazy 88:** 88 opdrachten, solo (🙋) of in een groep (👥, met een minimum aantal mensen). Tik een opdracht aan, maak
 of kies een foto en lever in; bij een groepsopdracht vink je aan wie er meededen. Iedereen op een goedgekeurde foto krijgt
-de punten, één keer per opdracht. Onder *Klassement* staan de stand en de laatste foto's. Je krijgt een melding als je
+de punten, één keer per opdracht. Onder *Klassement* staan de stand en de laatste foto's (veeg naar links of rechts om
+tussen *Opdrachten* en *Klassement* te wisselen; het knopje rechts kiest tussen *Alles* en *Nog te doen*). In *Planning*
+veeg je zo naar de vorige of volgende dag. Je krijgt een melding als je
 foto is goedgekeurd. Foto's worden verkleind (max. 1600 px, zonder GPS-gegevens) en zijn alleen voor de groep te zien.
 
 Soipie kan ook dingen voor je dóen: een stemming klaarzetten ("zet een stemming klaar voor avondeten morgen, iets met
@@ -40,9 +42,10 @@ pas na ✅ gebeurt het. Een kaart die je 30 minuten laat liggen verloopt.
 
 - **Huisinfo aanvullen:** Soipie-tab → onderaan *Het huis* openklappen → *Bewerken* bij een blok. Alles met `[PLACEHOLDER]` moet nog ingevuld worden.
   Zet de Booking-link in het blok *Boeking*; dan verschijnt de knop *Open in Booking*.
-- **Crazy 88 beoordelen:** Crazy 88-tab → *Beoordelen*. Daar kies je ook hoe er beoordeeld wordt:
-  *AI* (standaard: Gemini bekijkt de foto; is hij zeker van zijn zaak, dan telt hij meteen, anders komt hij bij jullie
-  terecht met de uitleg van de AI erbij, met een melding — de AI keurt nooit zelf af), *Handmatig* (een admin keurt elke
+- **Crazy 88 beoordelen:** Crazy 88-tab → de balk *Beoordelen* onder *Opdrachten / Klassement* (alleen voor admins). Daar kies je ook hoe er beoordeeld wordt:
+  *AI* (standaard: Gemini bekijkt de foto; is hij zeker van zijn zaak, dan keurt hij zelf goed of af (afkeuren alleen als
+  hij héél zeker is), anders komt de foto bij jullie terecht met de uitleg van de AI erbij, met een melding). Wat de AI
+  zelf besliste staat onder *Beoordelen* → *Door de AI beslist*; daar draai je het terug als hij het mis had, *Handmatig* (een admin keurt elke
   foto goed of af; admins krijgen een melding bij elke nieuwe foto) of *Vertrouwen* (telt meteen, jullie keuren achteraf af wat niet klopt).
   Wisselen kan op elk moment. Opdrachten (titel, punten, minimum aantal mensen) pas je aan via *Bewerken* in een opdracht.
   Zonder `GEMINI_API_KEY` (of als Gemini niet antwoordt) komt elke foto gewoon bij de admins terecht.

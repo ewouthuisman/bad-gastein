@@ -368,23 +368,6 @@ a {
   overflow: auto;
 }
 
-.day-strip {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  scrollbar-width: none;
-}
-.day-strip .chip {
-  border: 0;
-  cursor: pointer;
-  white-space: nowrap;
-  color: var(--text);
-  padding: 8px 12px;
-}
-.day-strip .chip.on {
-  color: var(--accent-ink);
-}
 .timeline-block {
   border-left: 3px solid var(--surface-2);
   padding-left: 12px;
@@ -1159,13 +1142,11 @@ button.chip::after {
   color: var(--accent);
   line-height: 1;
 }
-.day-strip button.chip,
 .c88-filters button.chip {
   border: 0;
   cursor: pointer;
   color: var(--text);
 }
-.day-strip button.chip.on,
 .c88-filters button.chip.on {
   color: var(--accent-ink);
 }
@@ -1678,4 +1659,138 @@ button.chip::after {
   height: min(60vh, 520px);
   border-radius: 10px;
   overflow: hidden;
+}
+
+/* Slicer: a horizontal strip of tabs with a sliding pill (Crazy 88, Planning). */
+.slicer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.slicer {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.slicer::-webkit-scrollbar {
+  display: none;
+}
+.slicer button {
+  position: relative;
+  z-index: 1;
+  flex: 1 0 auto;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.slicer button.on {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.slicer-pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  transition:
+    transform 0.25s ease,
+    width 0.25s ease;
+}
+.slicer-filter {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--surface-2);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 8px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.slicer-filter.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.review-bar {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -2px 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.review-bar.on {
+  border-color: var(--accent);
+  background: #ffb5471a;
+}
+.review-bar .badge {
+  min-width: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-align: center;
+}
+.swipe-pane {
+  min-height: 55vh;
+  overflow-x: clip;
+}
+.swipe-pane > div {
+  transition: transform 0.2s ease;
+}
+.slide-in-next {
+  animation: slide-in-next 0.22s ease-out;
+}
+.slide-in-prev {
+  animation: slide-in-prev 0.22s ease-out;
+}
+@keyframes slide-in-next {
+  from {
+    opacity: 0.3;
+    transform: translateX(40px);
+  }
+}
+@keyframes slide-in-prev {
+  from {
+    opacity: 0.3;
+    transform: translateX(-40px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide-in-next,
+  .slide-in-prev {
+    animation: none;
+  }
+  .slicer-pill {
+    transition: none;
+  }
 }

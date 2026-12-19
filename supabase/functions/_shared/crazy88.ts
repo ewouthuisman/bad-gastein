@@ -93,8 +93,10 @@ export interface Verdict {
   reason: string;
 }
 
-/** The AI only approves when it is at least this sure; anything else goes to an admin. */
+/** The AI approves on its own when it says yes and is at least this sure. */
 export const AI_MIN_CONFIDENCE = 0.7;
+/** The AI rejects on its own only when it says no and is at least this sure; a wrong no stings more. */
+export const AI_REJECT_CONFIDENCE = 0.85;
 
 export function verdictPrompt(task: C88Task, people: string[], note: string | null): string {
   return [
@@ -124,7 +126,13 @@ export function parseVerdict(text: string): Verdict | null {
   }
 }
 
-/** Approve only when the AI says yes and is sure enough. */
-export function aiApproves(v: Verdict | null): boolean {
-  return !!v && v.approved && v.confidence >= AI_MIN_CONFIDENCE;
+/**
+ * What the AI decides on its own: approve a sure yes, reject a sure no. Null (doubt, or no verdict): an admin decides.
+ * Either way an admin can overrule it afterwards.
+ */
+export function aiDecision(v: Verdict | null): 'approved' | 'rejected' | null {
+  if (!v) return null;
+  if (v.approved && v.confidence >= AI_MIN_CONFIDENCE) return 'approved';
+  if (!v.approved && v.confidence >= AI_REJECT_CONFIDENCE) return 'rejected';
+  return null;
 }

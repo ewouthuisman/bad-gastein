@@ -98,6 +98,31 @@ Deno.test('crazy88 in AI mode approves a sure yes, and leaves the push to the st
   assertEquals(s.ai_note, 'Twee mensen, één fondue. (90% zeker)');
 });
 
+Deno.test('crazy88 in AI mode rejects a sure no, and leaves the push to the status event', async () => {
+  const db = world('ai');
+  const { body, sent } = await run(
+    db,
+    { id: S1, event: 'new' },
+    { approved: false, confidence: 0.95, reason: 'Dit is een screenshot.' },
+  );
+  assertEquals(body, { ai: 'rejected' });
+  assertEquals(sent, []);
+  const s = db.table('crazy88_submissions')[0];
+  assertEquals(s.status, 'rejected');
+  assertEquals(s.reviewed_by, null);
+  assertEquals(s.ai_note, 'Dit is een screenshot. (95% zeker)');
+});
+
+Deno.test('crazy88 tells the submitter an AI rejection with its reason, and that an admin can overrule', async () => {
+  const db = world('ai', 'rejected');
+  db.table('crazy88_submissions')[0].ai_note = 'Dit is een screenshot. (95% zeker)';
+  const { sent } = await run(db, { id: S1, event: 'status' });
+  assertEquals(sent[0].to, ['u-anna']);
+  assertEquals(sent[0].payload.title, '📸 Crazy 88: afgekeurd door de AI');
+  assertStringIncludes(sent[0].payload.body, 'Dit is een screenshot.');
+  assertStringIncludes(sent[0].payload.body, 'admin');
+});
+
 Deno.test('crazy88 in AI mode sends doubt to the admins, without rejecting', async () => {
   const db = world('ai');
   const { sent } = await run(
